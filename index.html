@@ -595,13 +595,14 @@ async function claim(ab){
     const s=await ref.get();const cur=s.exists?s.data():{};
     if(cur.gm&&cur.gm!==S.uid){toast("That team was just taken.");return}
     const old=myTeam();
+    if(old&&S.d.status!=="lobby"){toast("Teams are locked once the draft starts.");return}
     if(old&&old!==ab&&!rosterOf(old).length)await S.db.doc(`drafts/${S.code}/teams/${old}`).set({gm:null,cpu:!!S.mock});
     await ref.set({gm:S.uid,cpu:false});
-    toast(`You're the GM of the ${TM[ab].name}.`);
+    toast(`You're the GM of the ${TM[ab].name}.`);S.tab="draft";renderAll();
   }catch(e){toast(e?.code==="invalid_argument"?"You need edit access to this page to claim a team.":"Could not claim that team. Try again.")}
 }
 function leaveTeam(ab){
-  const live=S.d.status!=="lobby";
+  if(S.d.status!=="lobby")return toast("Teams are locked once the draft starts.");const live=false;
   ask({danger:true,title:"Leave the "+TM[ab].name+"?",yes:"Yes, leave team",body:`<p style="margin-top:0">${live?"The CPU will draft for this team until someone else claims it. Players already drafted stay on the roster.":"The team goes back to open so someone else can claim it."} You can claim an open team again any time.</p>`,go:()=>setTeam(ab,{gm:null,cpu:live,...(live?{}:{keep:[]})})});
 }
 async function setTeam(ab,v){try{await S.db.doc(`drafts/${S.code}/teams/${ab}`).set(v)}catch{toast("Could not update that team.")}}
@@ -803,14 +804,15 @@ $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){S.tab=b.dataset
 
 function renderLobby(){
   const d=S.d,me=myTeam(),comm=isComm();renderKeepers();
-  $("lobbyNote").innerHTML=d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the NHL team you want to run. Each team can only have one GM."):`The draft has started. Open teams can still be claimed to take over from the CPU.`;
+  $("lobbyNote").innerHTML=d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the NHL team you want to run. Each team can only have one GM."):(me?`The draft has started, so teams are locked. You're the GM of the <b>${esc(TM[me].name)}</b>.`:`The draft has started. Teams are locked, but you can still take over an open or CPU team.`);
   $("teamGrid").innerHTML=TEAMS.map(([ab,name])=>{
     const t=S.teams[ab]||{},mine=t.gm&&t.gm===S.uid;
     let act="";
-    if(!t.gm)act=`<button class="sm" data-claim="${ab}">${me?"Switch here":"Claim"}</button>`;
+    const locked=d.status!=="lobby";
+    if(!t.gm&&!(me&&locked))act=`<button class="sm" data-claim="${ab}">${me?"Switch here":"Claim"}</button>`;
     if(comm&&!t.gm&&d.status==="lobby")act+=`<button class="ghost sm" data-cpu="${ab}">${t.cpu?"Remove CPU":"Make CPU"}</button>`;
     if(comm&&t.gm&&!mine)act+=`<button class="ghost sm" data-kick="${ab}">Remove</button>`;
-    if(mine&&!S.mock)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
+    if(mine&&!S.mock&&!locked)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
     return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?esc(nm(t.gm)):t.cpu?"CPU":"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
   const o=order();
   $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?esc(nm(S.teams[ab].gm)):"CPU"}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
