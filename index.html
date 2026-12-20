@@ -123,7 +123,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px}
 .err{color:var(--red);font-size:14px;min-height:1.2em}
 .budget{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:10px}.bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bgrid div{display:flex;flex-direction:column;gap:2px}.bgrid b{font-size:15px}
-details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>summary::-webkit-details-marker{display:none}details>summary::after{content:"";margin-left:auto;flex:none;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .15s}details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}.adv{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.advIn{display:flex;flex-direction:column;gap:10px;margin-top:8px}.advIn .adv{background:var(--card);padding:8px 10px}.advWrap{padding:10px}.advIn .trow input{padding-left:8px;padding-right:6px}.advIn input[type=number]{-moz-appearance:textfield}.advIn input[type=number]::-webkit-inner-spin-button,.advIn input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.adv summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}.tiers{display:flex;flex-direction:column;gap:6px}.trow{display:grid;grid-template-columns:1fr auto 1fr 1.3fr auto;gap:6px;align-items:center}.trow input{width:100%;min-width:0}.trow span{font-size:13px}.thead{font-size:12px;color:var(--mute)}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tchips span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}.tchips .full{border-color:var(--red);color:#ff8a95}
+details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>summary::-webkit-details-marker{display:none}details>summary::after{content:"";margin-left:auto;flex:none;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .15s}details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}button[data-over]{opacity:.45}.capfix{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,196,0,.12);border:1px solid rgba(255,196,0,.45);color:#ffd866}.capfix .small{color:var(--mute)}.adv{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.advIn{display:flex;flex-direction:column;gap:10px;margin-top:8px}.advIn .adv{background:var(--card);padding:8px 10px}.advWrap{padding:10px}.advIn .trow input{padding-left:8px;padding-right:6px}.advIn input[type=number]{-moz-appearance:textfield}.advIn input[type=number]::-webkit-inner-spin-button,.advIn input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.adv summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}.tiers{display:flex;flex-direction:column;gap:6px}.trow{display:grid;grid-template-columns:1fr auto 1fr 1.3fr auto;gap:6px;align-items:center}.trow input{width:100%;min-width:0}.trow span{font-size:13px}.thead{font-size:12px;color:var(--mute)}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tchips span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}.tchips .full{border-color:var(--red);color:#ff8a95}
 .cbadge{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px Inter,sans-serif;text-align:center;padding:0 5px;margin-left:4px;vertical-align:2px}
 .chatlog{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding:4px 2px;margin-bottom:10px}
 .chatlog.big{max-height:min(60vh,560px);min-height:240px}
@@ -544,6 +544,13 @@ function tierCount(ab,t){return rosterOf(ab).filter(x=>{const o=x.pl?.o||0;retur
 function tierOk(ab,p){return tiersOf().filter(t=>(p?.o||0)>=t.lo&&(p?.o||0)<=t.hi).every(t=>tierCount(ab,t)<t.max)}
 function posOk(ab,p){if(!S.d?.posOn)return true;const nd=needs(ab);if(nd[posGroup(p?.p)]>0)return true;return nd.F+nd.D+nd.G<=slotsLeft(ab)-1}
 function canAdd(ab,p,price){return fitsCap(ab,p,price)&&tierOk(ab,p)&&posOk(ab,p)}
+function capBlock(ab,p){
+  const n=slotsLeft(ab),left=S.d.cap-spent(ab),mx=Math.max(0,left-(n-1)*MIN_SAL),avg=Math.max(0,left/n),mine=ab===myTeam(),who=mine?"You":`The ${TM[ab].name}`;
+  const body=`${pinfo(p)}<p><b>${money(capOf(p))}</b> cap hit is more than the <b>${money(mx)}</b> max ${mine?"you":"they"} can take right now.</p>
+  <p style="margin-bottom:0">${who} ha${mine?"ve":"s"} <b>${money(Math.max(0,left))}</b> of cap room and need${mine?"":"s"} <b>${n} more player${n===1?"":"s"}</b>.${n>1?` Each pick must leave ${money(MIN_SAL)} for every other open spot.`:""}</p>
+  <div class="capfix">Pick a player with a cap hit of <b>${money(mx)} or less</b>${n>1?`<br><span class="small">That averages about ${money(avg)} for each of the ${n} spots.</span>`:""}</div>`;
+  ask(mine?{title:`Can't fit ${p.n} under the cap`,yes:"Show players I can afford",body,go:()=>{$("fits").checked=true;$("capMax").value="";S.tab="draft";renderAll();toast(`Showing players that fit. Max cap hit: ${money(mx)}.`)}}:{solo:true,title:`${p.n} doesn't fit the ${TM[ab].name} cap`,yes:"OK",body});
+}
 function posMsg(ab){const nd=needs(ab);return `${TM[ab].name} still needs ${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")} to meet the position minimums.`}
 function readPos(p){return {posOn:$(p+"PosOn").checked,minF:Math.max(0,Math.round(+$(p+"MinF").value||0)),minD:Math.max(0,Math.round(+$(p+"MinD").value||0)),minG:Math.max(0,Math.round(+$(p+"MinG").value||0))}}
 function tierChips(ab){const T=tiersOf();if(!T.length)return "";return `<div class="tchips">${T.map(t=>{const c=tierCount(ab,t);return `<span class="${c>=t.max?"full":""}">${t.lo}–${t.hi}: ${c}/${t.max}</span>`}).join("")}</div>`}
@@ -612,7 +619,7 @@ async function makePick(pid,auto){
   const d=S.d,n=d.pick,ab=teamAt(n);
   if(d.status!=="live"||n>=totalPicks())return;
   const p=S.by.get(String(pid));if(!p||takenSet().has(String(pid)))return toast("That player is already taken.");
-  if(!fitsCap(ab,p))return toast("That player doesn't fit under the cap.");
+  if(!fitsCap(ab,p))return capBlock(ab,p);
   if(!tierOk(ab,p))return toast(`${TM[ab].name} already has the max players rated ${tierOf(p).lo}–${tierOf(p).hi}.`);
   if(!posOk(ab,p))return toast(posMsg(ab));
   const ref=S.db.doc(`drafts/${S.code}/picks/p${n}`);
@@ -639,7 +646,7 @@ async function nominate(pid,amt){
   const d=S.d,ab=nominator();if(!ab||d.cur||d.status!=="live")return;
   const p=S.by.get(String(pid));if(!p||takenSet().has(String(pid)))return toast("That player is already taken.");
   amt=Math.max(MINB(),amt||MINB());
-  if(isBud()&&!fitsCap(ab,p))return toast(`${p.n}’s cap hit doesn’t fit under the ${TM[ab].name} cap.`);
+  if(isBud()&&!fitsCap(ab,p))return capBlock(ab,p);
   if(amt>maxBid(ab))return toast("Not enough cap room for that opening bid.");
   if(!tierOk(ab,p))return toast("You're already at the max for that overall range.");
   if(!posOk(ab,p))return toast(posMsg(ab));
@@ -657,7 +664,7 @@ async function bid(ab,amt){
   const d=S.d;if(!d.cur||d.status!=="live")return;
   const hi=curBids()[0];
   if(hi&&amt<=hi.amt)return toast("Bid must beat "+bidFmt(hi.amt)+".");
-  if(isBud()&&!fitsCap(ab,S.by.get(String(d.cur.pid))))return toast("That player's real cap hit doesn't fit under your cap.");
+  if(isBud()&&!fitsCap(ab,S.by.get(String(d.cur.pid))))return capBlock(ab,S.by.get(String(d.cur.pid)));
   if(slotsLeft(ab)<=0)return toast("Your roster is full.");
   if(amt>maxBid(ab))return toast("That bid would put you over the cap.");
   if(!tierOk(ab,S.by.get(String(d.cur.pid))))return toast("You're already at the max for that overall range.");
@@ -866,7 +873,7 @@ function renderDraft(){
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${esc(gmOf(tk))}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"disabled title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Fill your required positions first\"":""}>${snakeTurn===me?"Draft":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Fill your required positions first\"":""}>${snakeTurn===me?"Draft":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
@@ -1012,17 +1019,19 @@ $("autoForm").onsubmit=async e=>{
 
 /* ---------- pick confirms ---------- */
 let CF=null;
-function ask(o){CF=o;$("cfH").textContent=o.title;$("cfBody").innerHTML=o.body;$("cfYes").textContent=o.yes;$("cfYes").className=o.danger?"red":"";if(!$("cfDlg").open)$("cfDlg").showModal();$("cfH").focus({preventScroll:true})}
+function ask(o){CF=o;$("cfNo").hidden=!!o.solo;$("cfH").textContent=o.title;$("cfBody").innerHTML=o.body;$("cfYes").textContent=o.yes;$("cfYes").className=o.danger?"red":"";if(!$("cfDlg").open)$("cfDlg").showModal();$("cfH").focus({preventScroll:true})}
 const cfClose=()=>{CF=null;if($("cfDlg").open)$("cfDlg").close()};
 $("cfNo").onclick=$("cfX").onclick=cfClose;
-$("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!==turnKey())return toast("Too late. That turn already ended.");o.go()};
+$("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!==turnKey())return toast("Too late. That turn already ended.");o.go?.()};
 const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":""))+S.d.status:"";
 function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
+  if(!fitsCap(ab,p))return capBlock(ab,p);
   if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}`,go:()=>makePick(pid)});
   const r=remaining();if(r!=null&&r<=10000)return makePick(pid);
   ask({key,title:"Draft this player?",yes:"Yes, draft",body:pinfo(p),go:()=>makePick(pid)})}
 function confirmNom(pid){const p=S.by.get(String(pid)),ab=nominator(),me=myTeam(),key=turnKey();if(!p)return;
+  if(isBud()&&!fitsCap(ab,p))return capBlock(ab,p);
   if(ab!==me)return ask({key,danger:true,title:"Force nomination?",yes:"Yes, force nominate",body:`<p style="margin-top:0">It isn't your turn. This nominates the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}`,go:()=>nominate(pid,MINB())});
   const r=remaining();if(r!=null&&r<=10000)return nominate(pid,MINB());
   ask({key,title:"Nominate this player?",yes:"Yes, nominate",body:pinfo(p),go:()=>nominate(pid,MINB())})}
