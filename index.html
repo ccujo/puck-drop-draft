@@ -123,7 +123,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px}
 .err{color:var(--red);font-size:14px;min-height:1.2em}
 .budget{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:10px}.bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bgrid div{display:flex;flex-direction:column;gap:2px}.bgrid b{font-size:15px}
-.adv{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.adv summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}.tiers{display:flex;flex-direction:column;gap:6px}.trow{display:grid;grid-template-columns:1fr auto 1fr 1.3fr auto;gap:6px;align-items:center}.trow input{width:100%;min-width:0}.trow span{font-size:13px}.thead{font-size:12px;color:var(--mute)}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tchips span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}.tchips .full{border-color:var(--red);color:#ff8a95}
+.adv{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.advIn{display:flex;flex-direction:column;gap:10px;margin-top:8px}.advIn .adv{background:var(--card);padding:8px 10px}.advWrap{padding:10px}.advIn .trow input{padding-left:8px;padding-right:6px}.advIn input[type=number]{-moz-appearance:textfield}.advIn input[type=number]::-webkit-inner-spin-button,.advIn input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.adv summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}.tiers{display:flex;flex-direction:column;gap:6px}.trow{display:grid;grid-template-columns:1fr auto 1fr 1.3fr auto;gap:6px;align-items:center}.trow input{width:100%;min-width:0}.trow span{font-size:13px}.thead{font-size:12px;color:var(--mute)}.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tchips span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:12px}.tchips .full{border-color:var(--red);color:#ff8a95}
 .cbadge{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px Inter,sans-serif;text-align:center;padding:0 5px;margin-left:4px;vertical-align:2px}
 .chatlog{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding:4px 2px;margin-bottom:10px}
 .chatlog.big{max-height:min(60vh,560px);min-height:240px}
@@ -223,22 +223,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <p id="cBudNote" class="small mute hide" style="grid-column:1/-1;margin:0">Budget auction: every GM bids with draft-only dollars (unspent budget expires). Players keep their real NHL 27 cap hits, and the salary cap below is checked against those cap hits so nobody can build a superteam.</p>
         <label>Salary cap ($M)<input id="cCap" type="number" min="1" step="0.1" value="104"></label>
         <label class="chk" style="align-self:end"><input type="checkbox" id="cCapOn" checked>Enforce the salary cap</label>
-      <details class="adv" id="cAdv" style="grid-column:1/-1"><summary>Advanced: max players per overall range</summary>
+      <details class="adv advWrap" id="cAdvAll" style="grid-column:1/-1"><summary>Advanced</summary><div class="advIn"><details class="adv" id="cAdv" style="grid-column:1/-1"><summary>Max players per overall range</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="cTierOn">Limit how many players each team can have in each overall range</label>
         <div id="cTiers" class="tiers"></div>
         <div class="row" style="margin-top:8px"><button type="button" class="ghost sm" data-tadd="c">Add range</button><button type="button" class="ghost sm" data-treset="c">Reset to default</button></div>
         <p class="small mute" style="margin:8px 0 0">Players below every range are unlimited. Unrated players count as below every range.</p>
       </details>
-      <details class="adv" id="cPosAdv" style="grid-column:1/-1"><summary>Advanced: position minimums</summary>
+      <details class="adv" id="cPosAdv" style="grid-column:1/-1"><summary>Position minimums</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="cPosOn">Every team must draft at least this many at each position</label>
         <div class="grid3"><label>Forwards<input id="cMinF" type="number" min="0" max="40" value="12"></label><label>Defense<input id="cMinD" type="number" min="0" max="40" value="6"></label><label>Goalies<input id="cMinG" type="number" min="0" max="10" value="2"></label></div>
         <p class="small mute" style="margin:8px 0 0">Once a team's open spots only cover what it still needs, it can only take those positions. The total can't be more than the number of rounds.</p>
       </details>
-      <details class="adv" id="cKeepAdv" style="grid-column:1/-1"><summary>Advanced: keepers</summary>
+      <details class="adv" id="cKeepAdv" style="grid-column:1/-1"><summary>Keepers</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="cKeepOn">Let each team protect players from its real NHL roster before the draft</label>
         <label>Keepers per team<input id="cKeepN" type="number" min="1" max="10" value="3"></label>
         <p class="small mute" style="margin:8px 0 0">GMs choose keepers on the Teams tab while the draft is in the lobby. CPU teams keep their best players. Keepers use the player's real cap hit and fill that team's first rounds.</p>
-      </details>
+      </details></div></details>
       </div>
       <p class="err" id="cErr"></p>
       <div class="row"><button type="submit" id="cGo" disabled>Create draft</button><button type="button" class="ghost" id="cMock">Mock draft (practice)</button></div>
@@ -358,22 +358,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <label>Auction budget ($)<input id="sBud" type="number" min="10" max="100000"></label>
     <label>Salary cap ($M)<input id="sCap" type="number" min="1" step="0.1"></label>
     <label class="chk" style="align-self:end"><input type="checkbox" id="sCapOn">Enforce cap</label>
-    <details class="adv" id="sAdv" style="grid-column:1/-1"><summary>Advanced: max players per overall range</summary>
+    <details class="adv advWrap" id="sAdvAll" style="grid-column:1/-1"><summary>Advanced</summary><div class="advIn"><details class="adv" id="sAdv" style="grid-column:1/-1"><summary>Max players per overall range</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="sTierOn">Limit how many players each team can have in each overall range</label>
         <div id="sTiers" class="tiers"></div>
         <div class="row" style="margin-top:8px"><button type="button" class="ghost sm" data-tadd="s">Add range</button><button type="button" class="ghost sm" data-treset="s">Reset to default</button></div>
         <p class="small mute" style="margin:8px 0 0">Players below every range are unlimited. Unrated players count as below every range.</p>
       </details>
-    <details class="adv" id="sPosAdv" style="grid-column:1/-1"><summary>Advanced: position minimums</summary>
+    <details class="adv" id="sPosAdv" style="grid-column:1/-1"><summary>Position minimums</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="sPosOn">Every team must draft at least this many at each position</label>
         <div class="grid3"><label>Forwards<input id="sMinF" type="number" min="0" max="40" value="12"></label><label>Defense<input id="sMinD" type="number" min="0" max="40" value="6"></label><label>Goalies<input id="sMinG" type="number" min="0" max="10" value="2"></label></div>
         <p class="small mute" style="margin:8px 0 0">Once a team's open spots only cover what it still needs, it can only take those positions. The total can't be more than the number of rounds.</p>
       </details>
-    <details class="adv" id="sKeepAdv" style="grid-column:1/-1"><summary>Advanced: keepers</summary>
+    <details class="adv" id="sKeepAdv" style="grid-column:1/-1"><summary>Keepers</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="sKeepOn">Let each team protect players from its real NHL roster before the draft</label>
         <label>Keepers per team<input id="sKeepN" type="number" min="1" max="10" value="3"></label>
         <p class="small mute" style="margin:8px 0 0">GMs choose keepers on the Teams tab while the draft is in the lobby. CPU teams keep their best players. Keepers use the player's real cap hit and fill that team's first rounds.</p>
-      </details>
+      </details></div></details>
   </div>
   <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" value="cancel" type="button" id="sCancel">Cancel</button><button id="sSave" type="submit">Save</button></div>
 </form></dialog>
@@ -485,7 +485,7 @@ $("cMode").onchange=()=>{const a=$("cMode").value!=="snake",bu=$("cMode").value=
 $("createForm").onsubmit=async e=>{
   e.preventDefault();if(!S.db||!S.uid)return;
   const rounds=Math.max(1,Math.min(40,+$("cRounds").value||23));
-  {const pz=readPos("c");if(pz.posOn&&pz.minF+pz.minD+pz.minG>rounds){$("cErr").textContent=`Position minimums add up to ${pz.minF+pz.minD+pz.minG}, more than ${rounds} rounds.`;$("cPosAdv").open=true;return}}
+  {const pz=readPos("c");if(pz.posOn&&pz.minF+pz.minD+pz.minG>rounds){$("cErr").textContent=`Position minimums add up to ${pz.minF+pz.minD+pz.minG}, more than ${rounds} rounds.`;$("cAdvAll").open=$("cPosAdv").open=true;return}}
   const code=Math.random().toString(36).slice(2,8);
   const d={name:$("cName").value.trim()||"Draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.max(0,+$("cTimer").value||0),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:[],pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now()};
   $("cGo").disabled=true;
@@ -944,12 +944,12 @@ $("commCtl").onclick=async e=>{
     if((a==="restart"||a==="delete")&&isComm())openManage(a);
   }catch{}
 };
-function openSettings(){const d=S.d;$("sName").value=d.name;$("sMode").value=d.bud?"budget":d.mode;$("sBud").value=d.budget||1000;$("sRounds").value=d.rounds;$("sTimer").value=d.timer;$("sBid").value=d.bidSecs;$("sCap").value=d.cap/1e6;$("sCapOn").checked=d.capOn;$("sTierOn").checked=!!d.tiersOn;tierRows("s",Array.isArray(d.tiers)?d.tiers:DEF_TIERS);$("sAdv").open=!!d.tiersOn;$("sKeepOn").checked=!!d.keepOn;$("sKeepN").value=d.keepN||3;$("sKeepOn").disabled=$("sKeepN").disabled=d.status!=="lobby";$("sKeepAdv").open=!!d.keepOn;$("sPosOn").checked=!!d.posOn;$("sMinF").value=d.minF??12;$("sMinD").value=d.minD??6;$("sMinG").value=d.minG??2;$("sPosAdv").open=!!d.posOn;$("sMode").disabled=S.picks.length>0;$("setDlg").showModal();$("setH").focus({preventScroll:true});$("setDlg").scrollTop=0}
+function openSettings(){const d=S.d;$("sName").value=d.name;$("sMode").value=d.bud?"budget":d.mode;$("sBud").value=d.budget||1000;$("sRounds").value=d.rounds;$("sTimer").value=d.timer;$("sBid").value=d.bidSecs;$("sCap").value=d.cap/1e6;$("sCapOn").checked=d.capOn;$("sTierOn").checked=!!d.tiersOn;tierRows("s",Array.isArray(d.tiers)?d.tiers:DEF_TIERS);$("sAdv").open=!!d.tiersOn;$("sKeepOn").checked=!!d.keepOn;$("sKeepN").value=d.keepN||3;$("sKeepOn").disabled=$("sKeepN").disabled=d.status!=="lobby";$("sKeepAdv").open=!!d.keepOn;$("sPosOn").checked=!!d.posOn;$("sMinF").value=d.minF??12;$("sMinD").value=d.minD??6;$("sMinG").value=d.minG??2;$("sPosAdv").open=!!d.posOn;$("sAdvAll").open=!!(d.tiersOn||d.keepOn||d.posOn);$("sMode").disabled=S.picks.length>0;$("setDlg").showModal();$("setH").focus({preventScroll:true});$("setDlg").scrollTop=0}
 $("sCancel").onclick=$("sX").onclick=()=>$("setDlg").close();
 $("setDlg").addEventListener("pointerdown",e=>{if(!e.target.closest("input,select,textarea,button")&&document.activeElement?.blur)document.activeElement.blur()});
 $("pDlg").addEventListener("click",e=>{if(e.target===$("pDlg"))$("pDlg").close()});
 $("setForm").onsubmit=async e=>{e.preventDefault();document.activeElement?.blur?.();
-  {const pz=readPos("s"),R=Math.max(1,Math.min(40,+$("sRounds").value||23));if(pz.posOn&&pz.minF+pz.minD+pz.minG>R){$("sPosAdv").open=true;return toast(`Position minimums add up to more than ${R} rounds.`)}}await upd({name:$("sName").value.trim()||S.d.name,mode:$("sMode").value==="snake"?"snake":"auction",...(S.picks.length?{}:{bud:$("sMode").value==="budget"}),budget:Math.max(10,Math.round(+$("sBud").value||1000)),rounds:Math.max(1,Math.min(40,+$("sRounds").value||23)),timer:Math.max(0,+$("sTimer").value||0),bidSecs:Math.max(5,+$("sBid").value||15),cap:Math.round((+$("sCap").value||104)*1e6),capOn:$("sCapOn").checked,tiersOn:$("sTierOn").checked,tiers:readTiers("s"),...(S.d.status==="lobby"?{keepOn:$("sKeepOn").checked,keepN:clampN($("sKeepN").value)}:{}),...readPos("s")}).catch(()=>{});$("setDlg").close()};
+  {const pz=readPos("s"),R=Math.max(1,Math.min(40,+$("sRounds").value||23));if(pz.posOn&&pz.minF+pz.minD+pz.minG>R){$("sAdvAll").open=$("sPosAdv").open=true;return toast(`Position minimums add up to more than ${R} rounds.`)}}await upd({name:$("sName").value.trim()||S.d.name,mode:$("sMode").value==="snake"?"snake":"auction",...(S.picks.length?{}:{bud:$("sMode").value==="budget"}),budget:Math.max(10,Math.round(+$("sBud").value||1000)),rounds:Math.max(1,Math.min(40,+$("sRounds").value||23)),timer:Math.max(0,+$("sTimer").value||0),bidSecs:Math.max(5,+$("sBid").value||15),cap:Math.round((+$("sCap").value||104)*1e6),capOn:$("sCapOn").checked,tiersOn:$("sTierOn").checked,tiers:readTiers("s"),...(S.d.status==="lobby"?{keepOn:$("sKeepOn").checked,keepN:clampN($("sKeepN").value)}:{}),...readPos("s")}).catch(()=>{});$("setDlg").close()};
 
 /* auto draft */
 function openAuto(){$("autoMsg").textContent="";$("aGo").disabled=false;$("autoDlg").showModal();$("autoH").focus({preventScroll:true})}
