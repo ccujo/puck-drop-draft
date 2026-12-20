@@ -1,0 +1,1 @@
+window.PD_FIREBASE={apiKey:"AIzaSyD6ubz7bWOLRmtyOn8AzRGyf_HOiye9_9U",authDomain:"nhl-27-connected-franchise.firebaseapp.com",projectId:"nhl-27-connected-franchise",storageBucket:"nhl-27-connected-franchise.firebasestorage.app",messagingSenderId:"404481573856",appId:"1:404481573856:web:51a1ec4ba8205b5da3e185"};
