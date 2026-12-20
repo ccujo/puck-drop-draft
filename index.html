@@ -600,6 +600,10 @@ async function claim(ab){
     toast(`You're the GM of the ${TM[ab].name}.`);
   }catch(e){toast(e?.code==="invalid_argument"?"You need edit access to this page to claim a team.":"Could not claim that team. Try again.")}
 }
+function leaveTeam(ab){
+  const live=S.d.status!=="lobby";
+  ask({danger:true,title:"Leave the "+TM[ab].name+"?",yes:"Yes, leave team",body:`<p style="margin-top:0">${live?"The CPU will draft for this team until someone else claims it. Players already drafted stay on the roster.":"The team goes back to open so someone else can claim it."} You can claim an open team again any time.</p>`,go:()=>setTeam(ab,{gm:null,cpu:live,...(live?{}:{keep:[]})})});
+}
 async function setTeam(ab,v){try{await S.db.doc(`drafts/${S.code}/teams/${ab}`).set(v)}catch{toast("Could not update that team.")}}
 async function upd(v){try{await S.db.doc("drafts/"+S.code).update(v)}catch(e){toast("Could not update the draft.");throw e}}
 
@@ -736,7 +740,7 @@ function tickClock(){
 }
 
 /* ---------- render ---------- */
-function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();if(CF&&CF.key!==turnKey())cfClose()}
+function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
 
 function renderHead(){
   const d=S.d,me=myTeam();
@@ -806,6 +810,7 @@ function renderLobby(){
     if(!t.gm)act=`<button class="sm" data-claim="${ab}">${me?"Switch here":"Claim"}</button>`;
     if(comm&&!t.gm&&d.status==="lobby")act+=`<button class="ghost sm" data-cpu="${ab}">${t.cpu?"Remove CPU":"Make CPU"}</button>`;
     if(comm&&t.gm&&!mine)act+=`<button class="ghost sm" data-kick="${ab}">Remove</button>`;
+    if(mine&&!S.mock)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
     return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?esc(nm(t.gm)):t.cpu?"CPU":"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
   const o=order();
   $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?esc(nm(S.teams[ab].gm)):"CPU"}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
@@ -814,6 +819,7 @@ $("tLobby").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
   if(ds.claim)claim(ds.claim);
   if(ds.cpu)setTeam(ds.cpu,{gm:null,cpu:!S.teams[ds.cpu]?.cpu});
+  if(ds.leave)leaveTeam(ds.leave);
   if(ds.kick)setTeam(ds.kick,{gm:null,cpu:S.d.status!=="lobby"});
   if(ds.up)moveOrder(ds.up,-1);if(ds.down)moveOrder(ds.down,1);
   if(ds.a==="shuffle")shuffle();
@@ -1007,7 +1013,7 @@ let CF=null;
 function ask(o){CF=o;$("cfH").textContent=o.title;$("cfBody").innerHTML=o.body;$("cfYes").textContent=o.yes;$("cfYes").className=o.danger?"red":"";if(!$("cfDlg").open)$("cfDlg").showModal();$("cfH").focus({preventScroll:true})}
 const cfClose=()=>{CF=null;if($("cfDlg").open)$("cfDlg").close()};
 $("cfNo").onclick=$("cfX").onclick=cfClose;
-$("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!==turnKey())return toast("Too late. That turn already ended.");o.go()};
+$("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!==turnKey())return toast("Too late. That turn already ended.");o.go()};
 const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":""))+S.d.status:"";
 function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
