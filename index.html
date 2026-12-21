@@ -229,7 +229,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <label style="grid-column:1/-1">Draft name<input id="cName" maxlength="40" value="Friday night franchise"></label>
         <label>Draft type<select id="cMode"><option value="snake">Snake</option><option value="auction" hidden>Salary auction</option><option value="budget">Budget auction</option></select></label>
         <label>Rounds (roster size)<input id="cRounds" type="number" min="1" max="40" value="23"></label>
-        <label id="cTimerL">Pick timer (seconds, 0 = none)<input id="cTimer" type="number" min="0" max="3600" value="90"></label>
+        <label id="cTimerL">Pick timer (seconds, 0 = none)<input id="cTimer" type="number" min="0" max="10000" value="90"></label>
         <label id="cBidL" class="hide">Bid clock (seconds)<input id="cBid" type="number" min="5" max="120" value="15"></label>
         <label id="cBudL" class="hide">Auction budget per GM ($)<input id="cBud" type="number" min="10" max="100000" value="1000"></label>
         <p id="cBudNote" class="small mute hide" style="grid-column:1/-1;margin:0">Budget auction: every GM bids with draft-only dollars (unspent budget expires). Players keep their real NHL 27 cap hits, and the salary cap below is checked against those cap hits so nobody can build a superteam.</p>
@@ -365,7 +365,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <label style="grid-column:1/-1">Draft name<input id="sName" maxlength="40"></label>
     <label>Draft type<select id="sMode"><option value="snake">Snake</option><option value="auction" hidden>Salary auction</option><option value="budget">Budget auction</option></select></label>
     <label>Rounds<input id="sRounds" type="number" min="1" max="40"></label>
-    <label>Pick timer (s)<input id="sTimer" type="number" min="0" max="3600"></label>
+    <label>Pick timer (s)<input id="sTimer" type="number" min="0" max="10000"></label>
     <label>Bid clock (s)<input id="sBid" type="number" min="5" max="120"></label>
     <label>Auction budget ($)<input id="sBud" type="number" min="10" max="100000"></label>
     <label>Salary cap ($M)<input id="sCap" type="number" min="1" step="0.1"></label>
@@ -499,7 +499,7 @@ $("createForm").onsubmit=async e=>{
   const rounds=Math.max(1,Math.min(40,+$("cRounds").value||23));
   {const pz=readPos("c");if(pz.posOn&&pz.minF+pz.minD+pz.minG>rounds){$("cErr").textContent=`Position minimums add up to ${pz.minF+pz.minD+pz.minG}, more than ${rounds} rounds.`;$("cAdvAll").open=$("cPosAdv").open=true;return}}
   const code=Math.random().toString(36).slice(2,8);
-  const d={name:$("cName").value.trim()||"Draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.max(0,+$("cTimer").value||0),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:[],pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now()};
+  const d={name:$("cName").value.trim()||"Draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:[],pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now()};
   $("cGo").disabled=true;
   try{await S.db.doc("drafts/"+code).set(d);location.hash="d-"+code}catch(err){$("cErr").textContent=err?.code==="invalid_argument"?"You need edit access to this page to create a draft.":"Could not create the draft. Try again."}
   $("cGo").disabled=false;
@@ -782,7 +782,7 @@ function cpuBid(){
 function tickClock(){
   const d=S.d,r=remaining(),el=$("clock");
   if(r==null){el.textContent=d.status==="paused"?"II":"—";el.classList.remove("hot");return}
-  const s=Math.max(0,Math.ceil(r/1000));el.textContent=s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
+  const s=Math.max(0,Math.ceil(r/1000));el.textContent=s>=3600?Math.floor(s/3600)+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0"):s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
   el.classList.toggle("hot",s<=10);
 }
 
@@ -1004,7 +1004,7 @@ $("sCancel").onclick=$("sX").onclick=()=>$("setDlg").close();
 $("setDlg").addEventListener("pointerdown",e=>{if(!e.target.closest("input,select,textarea,button")&&document.activeElement?.blur)document.activeElement.blur()});
 $("pDlg").addEventListener("click",e=>{if(e.target===$("pDlg"))$("pDlg").close()});
 $("setForm").onsubmit=async e=>{e.preventDefault();document.activeElement?.blur?.();
-  {const pz=readPos("s"),R=Math.max(1,Math.min(40,+$("sRounds").value||23));if(pz.posOn&&pz.minF+pz.minD+pz.minG>R){$("sAdvAll").open=$("sPosAdv").open=true;return toast(`Position minimums add up to more than ${R} rounds.`)}}await upd({name:$("sName").value.trim()||S.d.name,mode:$("sMode").value==="snake"?"snake":"auction",...(S.picks.length?{}:{bud:$("sMode").value==="budget"}),budget:Math.max(10,Math.round(+$("sBud").value||1000)),rounds:Math.max(1,Math.min(40,+$("sRounds").value||23)),timer:Math.max(0,+$("sTimer").value||0),bidSecs:Math.max(5,+$("sBid").value||15),cap:Math.round((+$("sCap").value||104)*1e6),capOn:$("sCapOn").checked,tiersOn:$("sTierOn").checked,tiers:readTiers("s"),...(S.d.status==="lobby"?{keepOn:$("sKeepOn").checked,keepN:clampN($("sKeepN").value)}:{}),...readPos("s")}).catch(()=>{});$("setDlg").close()};
+  {const pz=readPos("s"),R=Math.max(1,Math.min(40,+$("sRounds").value||23));if(pz.posOn&&pz.minF+pz.minD+pz.minG>R){$("sAdvAll").open=$("sPosAdv").open=true;return toast(`Position minimums add up to more than ${R} rounds.`)}}await upd({name:$("sName").value.trim()||S.d.name,mode:$("sMode").value==="snake"?"snake":"auction",...(S.picks.length?{}:{bud:$("sMode").value==="budget"}),budget:Math.max(10,Math.round(+$("sBud").value||1000)),rounds:Math.max(1,Math.min(40,+$("sRounds").value||23)),timer:Math.min(10000,Math.max(0,+$("sTimer").value||0)),bidSecs:Math.max(5,+$("sBid").value||15),cap:Math.round((+$("sCap").value||104)*1e6),capOn:$("sCapOn").checked,tiersOn:$("sTierOn").checked,tiers:readTiers("s"),...(S.d.status==="lobby"?{keepOn:$("sKeepOn").checked,keepN:clampN($("sKeepN").value)}:{}),...readPos("s")}).catch(()=>{});$("setDlg").close()};
 
 /* auto draft */
 function openAuto(){$("autoMsg").textContent="";$("aGo").disabled=false;$("autoDlg").showModal();$("autoH").focus({preventScroll:true})}
@@ -1415,7 +1415,7 @@ $("cMock").onclick=async()=>{
   if(!S.uid)return toast("Sign in first.");
   const mem=memDb(),rounds=Math.max(1,Math.min(40,+$("cRounds").value||23));
   const o=TEAMS.map(t=>t[0]);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
-  const d={name:"Mock draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.max(0,+$("cTimer").value||0),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:o,pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now(),cpuMs:500};
+  const d={name:"Mock draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:o,pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now(),cpuMs:500};
   await mem.doc("drafts/mock").set(d);
   for(const ab of o)await mem.doc(`drafts/mock/teams/${ab}`).set({gm:null,cpu:true});
   S.realDb=S.realDb||S.db;S.db=mem;S.mock=true;S.code=null;
