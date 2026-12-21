@@ -153,6 +153,7 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}/* card shown after every pick; clicks pass through it so it never gets in the way */
 .pkcard{position:fixed;left:20px;bottom:20px;z-index:9;width:min(380px,calc(100vw - 32px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#0b0e13;border:1px solid var(--line);border-left:5px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none;animation:pkin .25s ease-out}
 .pkcard .grow{flex:1}.pkcard .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkcard .cond{font-size:24px}@keyframes pkin{from{opacity:0;transform:translateY(12px)}}
+#pool button[data-brk]{background:none;border:1px solid var(--red);color:#ff8a95}
 #luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
 .lucell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 3px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
 .lucell.open{background:none;border:1px dashed var(--line);color:var(--mute);font-weight:500}
@@ -463,7 +464,7 @@ function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");
 function showPick(x){
   const p=S.by.get(String(x.pid)),t=TM[x.team],el=$("pkCard");if(!p||!t||S.autoBusy)return;
   const T=order().length,when=S.d.mode==="auction"?`Won for ${bidFmt(x.price)}`:`Round ${Math.floor(x.n/T)+1}, pick ${x.n%T+1}`;
-  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}</div></div>${badge(x.team)}`;
+  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}${x.forced?" · forced":""}</div></div>${badge(x.team)}`;
   el.classList.add("hide");void el.offsetWidth;el.classList.remove("hide");
   clearTimeout(showPick.t);showPick.t=setTimeout(hidePick,5000)}
 function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
@@ -547,7 +548,7 @@ function openDraft(code){
   const base="drafts/"+code;
   S.unsub.push(S.db.doc(base).onSnapshot(s=>{if(!s.exists){if(!s.metadata.fromCache)$("rName").textContent="This draft no longer exists";return}S.d=s.data();checkLottery();if(!S.tabSet){S.tab=S.d.status==="lobby"?"lobby":"draft";S.tabSet=true}names([S.d.comm]);renderAll()}));
   S.unsub.push(S.db.collection(base+"/teams").onSnapshot(s=>{S.teams={};s.docs.forEach(d=>S.teams[d.id]=d.data());names(Object.values(S.teams).map(t=>t.gm));renderAll()}));
-  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
+  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(!first&&nw.length===1&&nw[0].forced){const q=S.by.get(String(nw[0].pid));if(q)toast(`The commissioner forced ${q.n} to the ${TM[nw[0].team].name}.`)}else if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
   S.unsub.push(S.db.collection(base+"/bids").onSnapshot(s=>{S.bids=s.docs.map(d=>({...d.data(),_id:d.id}));renderAll()}));
   S.unsub.push(S.db.collection(base+"/chat").onSnapshot(s=>{const m=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);const fresh=S.chatLoaded?m.filter(x=>!S.chat.some(y=>y.id===x.id)&&x.uid!==S.uid):[];S.chat=m;if(!S.chatLoaded){S.chatLoaded=true;S.chatSeen=m.length}names(m.map(x=>x.uid));if(fresh.length&&S.tab!=="chat"&&!(S.tab==="draft"&&innerWidth>900))toast(`${nm(fresh[fresh.length-1].uid)}: ${fresh[fresh.length-1].text}`.slice(0,140));renderAll()}));
   S.unsub.push(S.db.collection(base+"/trades").onSnapshot(s=>{S.trades=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);renderAll()}));
@@ -729,20 +730,30 @@ function leaveTeam(ab){
 async function setTeam(ab,v){try{await S.db.doc(`drafts/${S.code}/teams/${ab}`).set(v)}catch{toast("Could not update that team.")}}
 async function upd(v){try{await S.db.doc("drafts/"+S.code).update(v)}catch(e){toast("Could not update the draft.");throw e}}
 
-async function makePick(pid,auto){
+/* which draft rules a pick would break, for the commissioner's override */
+function brokenRules(ab,p){
+  const out=[],over=spent(ab)+capOf(p)-S.d.cap,nd=needs(ab);
+  if(!fitsCap(ab,p))out.push(over>0?`Puts them ${overBy(over)} over the ${money(S.d.cap)} cap`:"Leaves too little cap room to fill their other spots");
+  if(!tierOk(ab,p)){const t=tierOf(p);out.push(`Goes past the max of ${t.max} player${t.max===1?"":"s"} rated ${t.lo}–${t.hi}`)}
+  if(!goalieOk(ab,p))out.push(`Goes past the max of ${maxG()} goalies`);
+  else if(!posOk(ab,p))out.push(`Leaves them short of the position minimums (still need ${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")})`);
+  return out}
+async function makePick(pid,auto,force){force=!!force&&isComm();
   const d=S.d,n=d.pick,ab=teamAt(n);
   if(d.status!=="live"||n>=totalPicks())return;
   const p=S.by.get(String(pid));if(!p||takenSet().has(String(pid)))return toast("That player is already taken.");
+  if(!force){
   if(!fitsCap(ab,p))return capBlock(ab,p);
   if(!tierOk(ab,p))return toast(`${TM[ab].name} already has the max players rated ${tierOf(p).lo}–${tierOf(p).hi}.`);
   if(!posOk(ab,p))return toast(posMsg(ab,p));
+  }
   const ref=S.db.doc(`drafts/${S.code}/picks/p${n}`);
   if(S.busy)return;S.busy=true;
   try{
     const l=await ref.acquire({holder:S.uid||"x",ttlMs:5000});
     if(!l.acquired)return;
     const s=await ref.get();if(s.exists)return;
-    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:Date.now(),auto:!!auto,by:S.uid||null});
+    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:Date.now(),auto:!!auto,by:S.uid||null,...(force?{forced:true}:{})});
     const nx=nextOpen(n+1),done=nx>=totalPicks();
     await upd({pick:nx,clock:Date.now(),status:done?"done":"live"});
     const q=S.queues[ab];if(q?.includes(String(pid)))S.db.doc(`drafts/${S.code}/queues/${ab}`).set({ids:q.filter(x=>x!==String(pid))}).catch(()=>{});
@@ -997,7 +1008,7 @@ function renderDraft(){
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
@@ -1150,6 +1161,7 @@ $("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!
 const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":""))+S.d.status:"";
 function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
+  if(ab!==me&&isComm()&&!canAdd(ab,p))return ask({key,danger:true,title:"Break the rules for this pick?",yes:"Force it anyway",body:`<p style="margin-top:0">This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}<div class="capfix"><b>This pick breaks the draft rules:</b><br>${brokenRules(ab,p).map(x=>"• "+esc(x)).join("<br>")}</div><p class="small mute" style="margin-bottom:0">Only the commissioner can do this. Everyone sees that the pick was forced.</p>`,go:()=>makePick(pid,false,true)});
   if(!fitsCap(ab,p))return capBlock(ab,p);
   const lr=lastResort(ab),warn=lr?`<div class="capfix">${lr.html}</div>`:"";
   if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}${warn}`,go:()=>makePick(pid)});
