@@ -150,6 +150,11 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .cmpt .best{color:var(--ok);font-weight:800}.cmpt .grp td{background:var(--soft);font-weight:700;color:var(--ink)}
 .lines{display:grid;gap:10px}.lline{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px;align-items:center}.lline.d{grid-template-columns:44px repeat(2,minmax(0,1fr))}.lline.g{grid-template-columns:44px repeat(2,minmax(0,1fr))}
 .lline b{font-family:"Saira Condensed";font-size:18px;color:var(--mute)}.lline select{font-size:13px;padding:8px 6px;min-height:40px}
+.clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}#luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
+.lucell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 3px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.lucell.open{background:none;border:1px dashed var(--line);color:var(--mute);font-weight:500}
+.lucell .ovr{width:32px;height:24px;font-size:15px}
+#luTurn{border-left:4px solid var(--red);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
 .lot{display:flex;flex-direction:column;gap:6px;margin-top:12px}.lot .li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--soft);animation:lotin .5s ease-out}
 .lot .li b.n{font-family:"Saira Condensed";font-size:24px;width:44px;color:var(--gold)}
 .drumWrap{position:relative;margin-top:12px;display:flex;gap:14px;align-items:center}.drumWrap.hide{display:none}
@@ -192,6 +197,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clock{font-size:34px}
   .oc .cond{font-size:19px!important}
   .oc .badge{width:32px;height:32px}
+  #luBtn{grid-column:1;grid-row:2;min-height:40px;padding:6px 8px}
+  .clockbar .oc{grid-column:2;grid-row:1/3}
+  .clockbar .ctl:not(:empty){grid-column:1/-1;grid-row:3}
+  .clockbar .ctl:empty{display:none}
   #rHead h1{font-size:30px!important}
   #commCtl{width:100%}#commCtl button{flex:1}
   .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -282,6 +291,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="clock" id="clock">--</div>
       <div class="oc" id="onclock"></div>
       <div class="ctl row" id="clockCtl"></div>
+      <button class="ghost sm hide" id="luBtn" type="button" aria-haspopup="dialog">My lineup</button>
     </div>
   </div></div>
   <div class="wrap">
@@ -409,6 +419,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </div></dialog>
 <dialog id="cmpDlg" style="max-width:860px"><div class="dlgx"><h2 tabindex="-1" id="cmpH">Compare players</h2><button class="ghost sm" type="button" id="cmpX" aria-label="Close">✕</button></div><div class="scroll" id="cmpBody"></div></dialog>
 <dialog id="linesDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="linesH">Lines</h2><button class="ghost sm" type="button" id="linesX" aria-label="Close">✕</button></div><div id="linesBody"></div></dialog>
+<dialog id="luDlg" style="max-width:560px"><div class="dlgx"><h2 tabindex="-1" id="luH">My lineup</h2><button class="ghost sm" type="button" id="luX" aria-label="Close">✕</button></div><div class="note hide" id="luTurn"><span id="luMsg"></span><span id="luClock"></span></div><div id="luBody"></div></dialog>
 <dialog id="recapDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="recapH">Draft recap</h2><button class="ghost sm" type="button" id="recapX" aria-label="Close">✕</button></div><p class="small mute" style="margin-top:0">Save it, then post it in your group chat. On a phone you can also press and hold the image.</p><img id="recapImg" alt="Draft recap" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="recapDl">Save image</button></div></dialog>
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
@@ -782,7 +793,8 @@ function cpuBid(){
   if(!cands.length)return;S.lastAuto=key;
   bid(cands[Math.floor(Math.random()*cands.length)],nxt);
 }
-function tickClock(){
+function tickClock(){tickTime();$("luClock").textContent=$("clock").textContent}
+function tickTime(){
   const d=S.d,r=remaining(),el=$("clock");
   if(r==null){el.textContent=d.status==="paused"?"II":"—";el.classList.remove("hot");return}
   const s=Math.max(0,Math.ceil(r/1000));el.textContent=s>=3600?Math.floor(s/3600)+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0"):s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
@@ -790,7 +802,7 @@ function tickClock(){
 }
 
 /* ---------- render ---------- */
-function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
+function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
 
 function renderHead(){
   const d=S.d,me=myTeam();
@@ -1129,6 +1141,32 @@ $("linesBody").addEventListener("click",async e=>{const a=e.target.closest("[dat
   if(a==="cancel")$("linesDlg").close();
   if(a==="save"){try{await S.db.doc(`drafts/${S.code}/teams/${LN.ab}`).update({lines:LN.sel});$("linesDlg").close();toast("Lines saved.")}catch{toast("Couldn't save lines.")}}});
 $("linesX").onclick=()=>$("linesDlg").close();
+
+/* ---------- my lineup (quick view from the clock bar) ---------- */
+/* Saved lines come first, then everyone else goes to the best open spot at their own position. */
+function lineupOf(ab){const out=linesOf(ab),used=new Set(Object.values(out).map(x=>x.id)),extra=[];
+  for(const x of rosterOf(ab).filter(x=>!used.has(x.id)).sort((a,b)=>(b.pl?.o||0)-(a.pl?.o||0))){
+    const p=x.pl?.p,sl=p==="G"?LSLOTS.G:p==="D"?LSLOTS.D:LSLOTS.F.filter(k=>k.slice(2)===p),k=sl.find(k=>!out[k]);
+    if(k)out[k]=x;else extra.push(x)}
+  return {out,extra}}
+let luHtml="";
+function renderLineup(){const me=myTeam(),dl=$("luDlg");$("luBtn").classList.toggle("hide",!me);
+  if(!dl.open)return;if(!me)return dl.close();
+  const d=S.d,r=rosterOf(me),nd=needs(me),sp=spent(me),{out,extra}=lineupOf(me);
+  const turn=d.status==="live"&&!S.teams[me]?.away&&(d.mode==="snake"?d.pick<totalPicks()&&teamAt(d.pick)===me:!d.cur&&nominator()===me);
+  $("luTurn").classList.toggle("hide",!turn);$("luMsg").textContent=d.mode==="snake"?"You're on the clock":"Your turn to nominate";
+  const full=x=>`<button type="button" class="lucell" data-info="${esc(x.pid)}"><span class="ovr ${ovrCls(x.pl?.o)}">${x.pl?.o||"—"}</span><span>${esc(x.pl?.n)}</span></button>`;
+  const cell=(k,l)=>out[k]?full(out[k]):`<div class="lucell open">${l}</div>`;
+  const need=[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ");
+  const h=`<p class="small mute" style="margin:0 0 12px">${esc(TM[me].name)} · ${r.length}/${d.rounds} players${need?` · need ${need}`:""}${d.capOn?` · ${money(d.cap-sp)} cap left`:""}</p>
+  <div class="lines">${[1,2,3,4].map(i=>`<div class="lline"><b>L${i}</b>${["LW","C","RW"].map(p=>cell(`L${i}${p}`,p)).join("")}</div>`).join("")}${[1,2,3].map(i=>`<div class="lline d"><b>D${i}</b>${cell(`D${i}L`,"D")}${cell(`D${i}R`,"D")}</div>`).join("")}<div class="lline g"><b>G</b>${cell("G1","G")}${cell("G2","G")}</div></div>
+  ${extra.length?`<h3 style="margin:16px 0 8px">Extra players</h3><div class="lines" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${extra.map(x=>full({...x,pl:{...x.pl,n:`${x.pl?.n} (${x.pl?.p})`}})).join("")}</div>`:""}`;
+  if(h!==luHtml||!$("luBody").innerHTML)$("luBody").innerHTML=luHtml=h}
+$("luBtn").onclick=()=>{$("luDlg").showModal();renderLineup();$("luH").focus({preventScroll:true});$("luDlg").scrollTop=0};
+$("luX").onclick=()=>$("luDlg").close();
+$("luDlg").onclick=e=>{if(e.target===$("luDlg")){const q=$("luDlg").getBoundingClientRect();if(e.clientY<q.top||e.clientY>q.bottom||e.clientX<q.left||e.clientX>q.right)$("luDlg").close();return}
+  const b=e.target.closest("[data-info]");if(b)showPlayer(b.dataset.info)};
+addEventListener("hashchange",()=>{if($("luDlg").open)$("luDlg").close()});
 
 /* ---------- recap image ---------- */
 async function makeRecap(){
