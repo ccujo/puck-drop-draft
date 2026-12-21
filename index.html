@@ -153,6 +153,9 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}/* card shown after every pick; clicks pass through it so it never gets in the way */
 .pkcard{position:fixed;left:20px;bottom:20px;z-index:9;width:min(380px,calc(100vw - 32px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#0b0e13;border:1px solid var(--line);border-left:5px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none;animation:pkin .25s ease-out}
 .pkcard .grow{flex:1}.pkcard .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkcard .cond{font-size:24px}@keyframes pkin{from{opacity:0;transform:translateY(12px)}}
+.grtop{display:flex;align-items:center;gap:16px;background:var(--soft);border-radius:14px;padding:14px 16px}.grtop .gr{font-size:72px;line-height:1;width:auto;min-width:84px}
+.grtop .grow{flex:1}.grrow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+#pool button[data-brk]{background:none;border:1px solid var(--red);color:#ff8a95}
 #luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
 .lucell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 3px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
 .lucell.open{background:none;border:1px dashed var(--line);color:var(--mute);font-weight:500}
@@ -307,7 +310,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button role="tab" data-t="draft">Draft room</button>
       <button role="tab" data-t="board">Board</button>
       <button role="tab" data-t="rosters">Rosters</button>
-      <button role="tab" data-t="trades">Trades</button>
       <button role="tab" data-t="chat">Chat<span id="chatBadge" class="cbadge hide"></span></button>
     </div>
   </div>
@@ -427,7 +429,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </div></dialog>
 <dialog id="cmpDlg" style="max-width:860px"><div class="dlgx"><h2 tabindex="-1" id="cmpH">Compare players</h2><button class="ghost sm" type="button" id="cmpX" aria-label="Close">✕</button></div><div class="scroll" id="cmpBody"></div></dialog>
 <dialog id="linesDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="linesH">Lines</h2><button class="ghost sm" type="button" id="linesX" aria-label="Close">✕</button></div><div id="linesBody"></div></dialog>
-<dialog id="luDlg" style="max-width:560px"><div class="dlgx"><h2 tabindex="-1" id="luH">My lineup</h2><button class="ghost sm" type="button" id="luX" aria-label="Close">✕</button></div><div class="note hide" id="luTurn"><span id="luMsg"></span><span id="luClock"></span></div><div id="luBody"></div></dialog>
+<dialog id="luDlg" style="max-width:560px"><div class="dlgx"><h2 tabindex="-1" id="luH">My lineup</h2><button class="ghost sm" type="button" id="luX" aria-label="Close">✕</button></div><div class="note hide" id="luTurn"><span id="luMsg"></span><span id="luClock"></span></div><div id="luBody"></div><button class="ghost" type="button" id="luSet" style="width:100%;margin-top:14px">Set lines</button></dialog>
+<dialog id="grDlg" style="max-width:480px"><div class="dlgx"><h2 tabindex="-1" id="grH">Your draft grade</h2><button class="ghost sm" type="button" id="grX" aria-label="Close">✕</button></div><div id="grBody"></div><button type="button" id="grGo" style="width:100%;margin-top:16px">Go to rosters</button></dialog>
 <dialog id="recapDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="recapH">Draft recap</h2><button class="ghost sm" type="button" id="recapX" aria-label="Close">✕</button></div><p class="small mute" style="margin-top:0">Save it, then post it in your group chat. On a phone you can also press and hold the image.</p><img id="recapImg" alt="Draft recap" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="recapDl">Save image</button></div></dialog>
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
@@ -463,7 +466,7 @@ function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");
 function showPick(x){
   const p=S.by.get(String(x.pid)),t=TM[x.team],el=$("pkCard");if(!p||!t||S.autoBusy)return;
   const T=order().length,when=S.d.mode==="auction"?`Won for ${bidFmt(x.price)}`:`Round ${Math.floor(x.n/T)+1}, pick ${x.n%T+1}`;
-  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}</div></div>${badge(x.team)}`;
+  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}${x.forced?" · forced":""}</div></div>${badge(x.team)}`;
   el.classList.add("hide");void el.offsetWidth;el.classList.remove("hide");
   clearTimeout(showPick.t);showPick.t=setTimeout(hidePick,5000)}
 function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
@@ -541,13 +544,13 @@ $("createForm").onsubmit=async e=>{
 function openDraft(code){
   if(S.code===code)return;
   S.unsub.forEach(u=>u());S.unsub=[];
-  hidePick();Object.assign(S,{code,d:null,teams:{},picks:[],picksIn:false,bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
+  hidePick();Object.assign(S,{code,d:null,teams:{},picks:[],picksIn:false,lastStatus:null,bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
   $("vHome").classList.add("hide");$("vRoom").classList.remove("hide");
   $("rName").textContent="Loading draft…";
   const base="drafts/"+code;
   S.unsub.push(S.db.doc(base).onSnapshot(s=>{if(!s.exists){if(!s.metadata.fromCache)$("rName").textContent="This draft no longer exists";return}S.d=s.data();checkLottery();if(!S.tabSet){S.tab=S.d.status==="lobby"?"lobby":"draft";S.tabSet=true}names([S.d.comm]);renderAll()}));
   S.unsub.push(S.db.collection(base+"/teams").onSnapshot(s=>{S.teams={};s.docs.forEach(d=>S.teams[d.id]=d.data());names(Object.values(S.teams).map(t=>t.gm));renderAll()}));
-  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
+  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(!first&&nw.length===1&&nw[0].forced){const q=S.by.get(String(nw[0].pid));if(q)toast(`The commissioner forced ${q.n} to the ${TM[nw[0].team].name}.`)}else if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
   S.unsub.push(S.db.collection(base+"/bids").onSnapshot(s=>{S.bids=s.docs.map(d=>({...d.data(),_id:d.id}));renderAll()}));
   S.unsub.push(S.db.collection(base+"/chat").onSnapshot(s=>{const m=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);const fresh=S.chatLoaded?m.filter(x=>!S.chat.some(y=>y.id===x.id)&&x.uid!==S.uid):[];S.chat=m;if(!S.chatLoaded){S.chatLoaded=true;S.chatSeen=m.length}names(m.map(x=>x.uid));if(fresh.length&&S.tab!=="chat"&&!(S.tab==="draft"&&innerWidth>900))toast(`${nm(fresh[fresh.length-1].uid)}: ${fresh[fresh.length-1].text}`.slice(0,140));renderAll()}));
   S.unsub.push(S.db.collection(base+"/trades").onSnapshot(s=>{S.trades=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);renderAll()}));
@@ -729,20 +732,30 @@ function leaveTeam(ab){
 async function setTeam(ab,v){try{await S.db.doc(`drafts/${S.code}/teams/${ab}`).set(v)}catch{toast("Could not update that team.")}}
 async function upd(v){try{await S.db.doc("drafts/"+S.code).update(v)}catch(e){toast("Could not update the draft.");throw e}}
 
-async function makePick(pid,auto){
+/* which draft rules a pick would break, for the commissioner's override */
+function brokenRules(ab,p){
+  const out=[],over=spent(ab)+capOf(p)-S.d.cap,nd=needs(ab);
+  if(!fitsCap(ab,p))out.push(over>0?`Puts them ${overBy(over)} over the ${money(S.d.cap)} cap`:"Leaves too little cap room to fill their other spots");
+  if(!tierOk(ab,p)){const t=tierOf(p);out.push(`Goes past the max of ${t.max} player${t.max===1?"":"s"} rated ${t.lo}–${t.hi}`)}
+  if(!goalieOk(ab,p))out.push(`Goes past the max of ${maxG()} goalies`);
+  else if(!posOk(ab,p))out.push(`Leaves them short of the position minimums (still need ${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")})`);
+  return out}
+async function makePick(pid,auto,force){force=!!force&&isComm();
   const d=S.d,n=d.pick,ab=teamAt(n);
   if(d.status!=="live"||n>=totalPicks())return;
   const p=S.by.get(String(pid));if(!p||takenSet().has(String(pid)))return toast("That player is already taken.");
+  if(!force){
   if(!fitsCap(ab,p))return capBlock(ab,p);
   if(!tierOk(ab,p))return toast(`${TM[ab].name} already has the max players rated ${tierOf(p).lo}–${tierOf(p).hi}.`);
   if(!posOk(ab,p))return toast(posMsg(ab,p));
+  }
   const ref=S.db.doc(`drafts/${S.code}/picks/p${n}`);
   if(S.busy)return;S.busy=true;
   try{
     const l=await ref.acquire({holder:S.uid||"x",ttlMs:5000});
     if(!l.acquired)return;
     const s=await ref.get();if(s.exists)return;
-    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:Date.now(),auto:!!auto,by:S.uid||null});
+    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:Date.now(),auto:!!auto,by:S.uid||null,...(force?{forced:true}:{})});
     const nx=nextOpen(n+1),done=nx>=totalPicks();
     await upd({pick:nx,clock:Date.now(),status:done?"done":"live"});
     const q=S.queues[ab];if(q?.includes(String(pid)))S.db.doc(`drafts/${S.code}/queues/${ab}`).set({ids:q.filter(x=>x!==String(pid))}).catch(()=>{});
@@ -870,7 +883,7 @@ function tickTime(){
 }
 
 /* ---------- render ---------- */
-function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
+function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}checkDone();renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
 
 function renderHead(){
   const d=S.d,me=myTeam();
@@ -887,6 +900,7 @@ function renderHead(){
   if(!S.mock)it.push(mi("copylink","Copy invite link"));
   if(isComm()){const r=[];if(d.status!=="done")r.push(mi("autodraft","Auto draft…"));if(!S.mock){r.push(mi("restart","Restart draft…"));r.push(mi("delete","Delete league…","danger"))}
     if(r.length)it.push(`<hr>`,...r)}
+  if(d.status==="done"&&me)cc.push(`<button class="ghost sm" data-a="lineup">My lineup</button>`);
   cc.push(`<button class="ghost sm icon" data-a="sound" aria-pressed="${S.sound}" aria-label="${S.sound?"Turn turn alerts off":"Turn turn alerts on"}" title="${S.sound?"Alerts on: sound and tab flash on your turn":"Alerts off"}">${S.sound?"🔔":"🔕"}</button>`);
   if(it.length)cc.push(`<span class="mwrap"><button class="ghost sm icon dots" data-a="menu" aria-haspopup="menu" aria-expanded="${!!S.menuOpen}" aria-label="More options" title="More options">⋯</button>${S.menuOpen?`<div class="menu" role="menu">${it.join("")}</div>`:""}</span>`);
   $("commCtl").innerHTML=cc.join("");
@@ -997,7 +1011,7 @@ function renderDraft(){
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
@@ -1076,7 +1090,7 @@ $("commCtl").onclick=async e=>{
     if(a==="start")await startDraft();if(a==="pause")await pause();if(a==="resume")await resume();if(a==="undo")await undo();
     if(a==="sound"){S.sound=!S.sound;try{localStorage.setItem("pd_sound",S.sound?"1":"0")}catch{}if(S.sound)beep();renderHead()}
     if(a==="copylink"){try{const u=location.href.split("#")[0]+"#d-"+S.code;await navigator.clipboard.writeText(`Join my NHL 27 draft "${S.d.name}": ${u}`);toast("Invite link copied.")}catch{toast("Link: "+location.href.split("#")[0]+"#d-"+S.code)}}
-    if(a==="settings")openSettings();
+    if(a==="settings")openSettings();if(a==="lineup")openLineup();
     if(a==="autodraft"&&isComm())openAuto();
     if(a==="menu"){S.menuOpen=!S.menuOpen;renderHead();return}
     if(S.menuOpen){S.menuOpen=false;renderHead()}
@@ -1150,6 +1164,7 @@ $("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!
 const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":""))+S.d.status:"";
 function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
+  if(ab!==me&&isComm()&&!canAdd(ab,p))return ask({key,danger:true,title:"Break the rules for this pick?",yes:"Force it anyway",body:`<p style="margin-top:0">This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}<div class="capfix"><b>This pick breaks the draft rules:</b><br>${brokenRules(ab,p).map(x=>"• "+esc(x)).join("<br>")}</div><p class="small mute" style="margin-bottom:0">Only the commissioner can do this. Everyone sees that the pick was forced.</p>`,go:()=>makePick(pid,false,true)});
   if(!fitsCap(ab,p))return capBlock(ab,p);
   const lr=lastResort(ab),warn=lr?`<div class="capfix">${lr.html}</div>`:"";
   if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}${warn}`,go:()=>makePick(pid)});
@@ -1232,7 +1247,9 @@ function renderLineup(){const me=myTeam(),dl=$("luDlg");$("luBtn").classList.tog
   <div class="lines">${[1,2,3,4].map(i=>`<div class="lline"><b>L${i}</b>${["LW","C","RW"].map(p=>cell(`L${i}${p}`,p)).join("")}</div>`).join("")}${[1,2,3].map(i=>`<div class="lline d"><b>D${i}</b>${cell(`D${i}L`,"D")}${cell(`D${i}R`,"D")}</div>`).join("")}<div class="lline g"><b>G</b>${cell("G1","G")}${cell("G2","G")}</div></div>
   ${extra.length?`<h3 style="margin:16px 0 8px">Extra players</h3><div class="lines" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${extra.map(x=>full({...x,pl:{...x.pl,n:`${x.pl?.n} (${x.pl?.p})`}})).join("")}</div>`:""}`;
   if(h!==luHtml||!$("luBody").innerHTML)$("luBody").innerHTML=luHtml=h}
-$("luBtn").onclick=()=>{$("luDlg").showModal();renderLineup();$("luH").focus({preventScroll:true});$("luDlg").scrollTop=0};
+$("luBtn").onclick=openLineup;
+function openLineup(){$("luDlg").showModal();renderLineup();$("luH").focus({preventScroll:true});$("luDlg").scrollTop=0};
+$("luSet").onclick=()=>{const me=myTeam();$("luDlg").close();if(me)openLines(me)};
 $("luX").onclick=()=>$("luDlg").close();
 $("luDlg").onclick=e=>{if(e.target===$("luDlg")){const q=$("luDlg").getBoundingClientRect();if(e.clientY<q.top||e.clientY>q.bottom||e.clientX<q.left||e.clientX>q.right)$("luDlg").close();return}
   const b=e.target.closest("[data-info]");if(b)showPlayer(b.dataset.info)};
@@ -1298,7 +1315,7 @@ $("lotX").onclick=()=>{clearInterval(lotT);$("lotDlg").close()};
 let MG=null;
 function openManage(act){MG=act;const del=act==="delete";
   $("mgH").textContent=del?"Delete league?":"Restart draft?";
-  $("mgQ").textContent=del?`Are you sure you want to delete "${S.d.name}" for everyone? Teams, picks, trades and chat are removed. This can't be undone.`:`Are you sure you want to restart "${S.d.name}"? Every pick, bid and trade is cleared and everyone goes back to the lobby. Teams, GMs, keepers, settings and chat stay.`;
+  $("mgQ").textContent=del?`Are you sure you want to delete "${S.d.name}" for everyone? Teams, picks and chat are removed. This can't be undone.`:`Are you sure you want to restart "${S.d.name}"? Every pick, bid and trade is cleared and everyone goes back to the lobby. Teams, GMs, keepers, settings and chat stay.`;
   $("mgYes").textContent=del?"Yes, delete league":"Yes, restart draft";$("mgMsg").textContent="";$("mgDlg").showModal();$("mgH").focus({preventScroll:true})}
 document.addEventListener("click",e=>{if(S.menuOpen&&!e.target.closest(".mwrap")){S.menuOpen=false;renderHead()}});
 $("mgX").onclick=()=>{if(!S.mgBusy)$("mgDlg").close()};
@@ -1474,6 +1491,28 @@ function renderGrades(){
   <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>Grade</th><th>Team</th><th class="num">Top 6 F</th><th class="num">Top 4 D</th><th class="num">Starting G</th><th class="num hidem">Depth</th>${d.capOn?`<th class="num hidem">Cap left</th>`:""}</tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td><span class="gr ${r.g[0]}">${r.g}</span></td><td><span class="row" style="flex-wrap:nowrap">${badge(r.ab,1)}<span>${esc(TM[r.ab].name)}<br><span class="small mute">${gmH(r.ab)}</span></span></span></td><td class="num">${f(r.f6)}</td><td class="num">${f(r.d4)}</td><td class="num">${f(r.g1)}</td><td class="num hidem">${f(r.depth)}</td>${d.capOn?`<td class="num hidem">${money(r.left)}</td>`:""}</tr>`).join("")}</tbody></table></div>
   <p class="small mute" style="margin:8px 0 0">Score = average OVR of the top 6 forwards (45%), top 4 defense (30%) and starting goalie (25%), plus a small bonus for depth. Teams that set lines are graded on their top 2 lines, top 2 pairs and G1. Empty spots count as 60. Grades are curved against the other teams in this draft.</p></details>`;
 }
+
+/* pop-up when a draft finishes while you're watching; closing it opens Rosters */
+const nth=n=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"})[n%10]||"th");
+function checkDone(){
+  const d=S.d,was=S.lastStatus;S.lastStatus=d.status;
+  if(d.status!=="done"){clearTimeout(S.grT);if($("grDlg").open){S.grSkip=true;$("grDlg").close()}return}
+  if(was&&was!=="done"){const code=S.code;clearTimeout(S.grT);S.grT=setTimeout(()=>{if(S.code===code&&S.d?.status==="done"&&S.picks.length)openGrade()},1500)}
+}
+function openGrade(){
+  const R=gradeRows(),me=myTeam(),i=R.findIndex(r=>r.ab===me),r=R[i],w=R[0];if(!w)return;
+  const place=k=>nth(R.filter(x=>(x[k]??0)>(r[k]??0)).length+1),win=`<div class="grrow"><span>🏆 Won the draft</span><b>${esc(TM[w.ab].name)} (${w.g})</b></div>`;
+  $("grH").textContent=r?"Your draft grade":"Draft complete";
+  $("grBody").innerHTML=r?`<div class="grtop"><span class="gr ${r.g[0]}">${r.g}</span><div class="grow"><div class="cond" style="font-size:26px">${esc(TM[me].name)}</div><div class="mute">${nth(i+1)} of ${R.length} teams</div></div>${badge(me)}</div>
+  <div style="margin-top:8px">${[["Top 6 forwards","f6"],["Top 4 defense","d4"],["Starting goalie","g1"],["Depth","depth"]].map(([l,k])=>`<div class="grrow"><span>${l}</span><span><b>${r[k]==null?"—":r[k].toFixed(1)}</b> <span class="mute small">${r[k]==null?"":place(k)}</span></span></div>`).join("")}${i?win:""}</div>
+  ${i?"":`<p style="margin:12px 0 0"><b>🏆 You won the draft!</b></p>`}<p class="small mute" style="margin:10px 0 0">Numbers are average overall. Grades are curved against the other teams in this draft.</p>`:win;
+  for(const id of ["luDlg","pDlg","cmpDlg"])if($(id).open)$(id).close();cfClose();hidePick();
+  if(!$("grDlg").open)$("grDlg").showModal();$("grH").focus({preventScroll:true});$("grDlg").scrollTop=0;
+}
+$("grX").onclick=$("grGo").onclick=()=>$("grDlg").close();
+$("grDlg").addEventListener("click",e=>{if(e.target===$("grDlg")){const q=$("grDlg").getBoundingClientRect();if(e.clientY<q.top||e.clientY>q.bottom||e.clientX<q.left||e.clientX>q.right)$("grDlg").close()}});
+$("grDlg").addEventListener("close",()=>{if(S.grSkip){S.grSkip=false;return}if(!S.code||S.d?.status!=="done")return;S.tab="rosters";renderAll();scrollTo(0,0)});
+addEventListener("hashchange",()=>{clearTimeout(S.grT);if($("grDlg").open){S.grSkip=true;$("grDlg").close()}});
 
 /* ---------- keepers ---------- */
 function keeperCheck(ab,ids){
