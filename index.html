@@ -580,19 +580,53 @@ function needs(ab){
 function fitsCap(ab,p,price){
   if(!S.d.capOn)return true;
   const cost=S.d.bud?capOf(p):(price??capOf(p));
-  return spent(ab)+cost+(slotsLeft(ab)-1)*MIN_SAL<=S.d.cap;
+  if(ruleLevel(ab)===3)return cost<=lastPrice(ab);
+  return spent(ab)+cost+holdFor(ab,posGroup(p?.p))<=S.d.cap;
 }
+/* Cap room to keep for a team's other open spots, priced from the cheapest players really still available
+   (the minimum-salary ones run out, and goalies start above it). ruleLevel eases off so a team always has a legal pick:
+   0 = also allow for other teams taking cheap players first, 1 = just enough at today's prices,
+   2 = position minimums can't be met, so they're waived, 3 = nobody fits the cap, so only the cheapest option is allowed. */
+let PC=null;
+function poolCaps(){
+  if(PC&&PC.arr===S.picks&&PC.len===S.picks.length&&PC.d===S.d&&PC.ps===S.players)return PC;
+  const t=takenSet(),av=S.players.filter(p=>!t.has(String(p.id))),caps={F:[],D:[],G:[]};
+  av.forEach(p=>caps[posGroup(p.p)].push(capOf(p)));Object.values(caps).forEach(c=>c.sort((a,b)=>a-b));
+  const o=order(),nd={},sl={};o.forEach(ab=>{nd[ab]=needs(ab);sl[ab]=Math.max(0,slotsLeft(ab))});
+  return PC={arr:S.picks,len:S.picks.length,d:S.d,ps:S.players,av,caps,all:av.map(capOf).sort((a,b)=>a-b),nd,sl,hold:{},lv:{}};
+}
+function holdAt(ab,g,lv){
+  const c=poolCaps(),key=ab+g+lv;if(key in c.hold)return c.hold[key];
+  let k=Math.max(0,slotsLeft(ab)-1),sum=0;
+  const rivals=Object.keys(c.sl).filter(o=>o!==ab),take=(l,n,want)=>{const off=lv?0:Math.max(0,Math.min(rivals.reduce((s,o)=>s+Math.min(RIVAL,want(o)),0),l.length-n));
+    for(let i=0;i<n;i++)sum+=Math.max(MIN_SAL,l[off+i]??MIN_SAL);k-=n};
+  if(S.d.posOn&&lv<2){const nd={...needs(ab)};if(nd[g]>0)nd[g]--;for(const x of ["G","D","F"])take(c.caps[x],Math.min(nd[x],k),o=>c.nd[o][x])}
+  take(c.all,k,o=>c.sl[o]);
+  return c.hold[key]=sum;
+}
+const RIVAL=8; // cheap players each other team might take first
+function ruleLevel(ab){
+  if(!S.players.length||slotsLeft(ab)<=0)return 0;
+  const c=poolCaps();if(ab in c.lv)return c.lv[ab];
+  const room=S.d.capOn?S.d.cap-spent(ab):Infinity,flat=S.d.mode==="auction"&&!S.d.bud;
+  const can=lv=>c.av.some(p=>(lv===2||posMin(ab,p))&&(flat?MIN_SAL:capOf(p))+holdAt(ab,posGroup(p.p),lv)<=room&&tierOk(ab,p));
+  return c.lv[ab]=can(0)?0:can(1)?1:can(2)?2:3;
+}
+/* level 3 only: the lowest cap hit this team can still draft */
+function lastPrice(ab){const c=poolCaps(),k="$"+ab;if(!(k in c.lv)){const l=c.av.filter(p=>tierOk(ab,p)),m=l.filter(p=>posMin(ab,p));c.lv[k]=Math.min(...(m.length?m:l).map(capOf))}return c.lv[k]}
+const holdFor=(ab,g)=>holdAt(ab,g||"",ruleLevel(ab));
 const DEF_TIERS=[{lo:95,hi:99,max:1},{lo:90,hi:94,max:2},{lo:87,hi:89,max:3},{lo:85,hi:86,max:5},{lo:80,hi:84,max:10}];
 const tiersOf=()=>S.d?.tiersOn&&Array.isArray(S.d.tiers)?S.d.tiers:[];
 function tierOf(p){const o=p?.o||0;return tiersOf().find(t=>o>=t.lo&&o<=t.hi)||null}
 function tierCount(ab,t){return rosterOf(ab).filter(x=>{const o=x.pl?.o||0;return o>=t.lo&&o<=t.hi}).length}
 function tierOk(ab,p){return tiersOf().filter(t=>(p?.o||0)>=t.lo&&(p?.o||0)<=t.hi).every(t=>tierCount(ab,t)<t.max)}
-function posOk(ab,p){if(!S.d?.posOn)return true;const nd=needs(ab);if(nd[posGroup(p?.p)]>0)return true;return nd.F+nd.D+nd.G<=slotsLeft(ab)-1}
+function posOk(ab,p){return posMin(ab,p)||ruleLevel(ab)===2}
+function posMin(ab,p){if(!S.d?.posOn)return true;const nd=needs(ab);if(nd[posGroup(p?.p)]>0)return true;return nd.F+nd.D+nd.G<=slotsLeft(ab)-1}
 function canAdd(ab,p,price){return fitsCap(ab,p,price)&&tierOk(ab,p)&&posOk(ab,p)}
 function capBlock(ab,p){
-  const n=slotsLeft(ab),left=S.d.cap-spent(ab),mx=Math.max(0,left-(n-1)*MIN_SAL),avg=Math.max(0,left/n),mine=ab===myTeam(),who=mine?"You":`The ${TM[ab].name}`;
+  const n=slotsLeft(ab),left=S.d.cap-spent(ab),hold=holdFor(ab,posGroup(p?.p)),mx=ruleLevel(ab)===3?lastPrice(ab):Math.max(0,left-hold),avg=Math.max(0,left/n),mine=ab===myTeam(),who=mine?"You":`The ${TM[ab].name}`;
   const body=`${pinfo(p)}<p><b>${money(capOf(p))}</b> cap hit is more than the <b>${money(mx)}</b> max ${mine?"you":"they"} can take right now.</p>
-  <p style="margin-bottom:0">${who} ha${mine?"ve":"s"} <b>${money(Math.max(0,left))}</b> of cap room and need${mine?"":"s"} <b>${n} more player${n===1?"":"s"}</b>.${n>1?` Each pick must leave ${money(MIN_SAL)} for every other open spot.`:""}</p>
+  <p style="margin-bottom:0">${who} ha${mine?"ve":"s"} <b>${money(Math.max(0,left))}</b> of cap room and need${mine?"":"s"} <b>${n} more player${n===1?"":"s"}</b>.${n>1?` This pick must leave ${money(hold)} for the other ${n-1} open spot${n===2?"":"s"}.`:""}</p>
   <div class="capfix">Pick a player with a cap hit of <b>${money(mx)} or less</b>${n>1?`<br><span class="small">That averages about ${money(avg)} for each of the ${n} spots.</span>`:""}</div>`;
   ask(mine?{title:`Can't fit ${p.n} under the cap`,yes:"Show players I can afford",body,go:()=>{$("fits").checked=true;$("capMax").value="";S.tab="draft";renderAll();toast(`Showing players that fit. Max cap hit: ${money(mx)}.`)}}:{solo:true,title:`${p.n} doesn't fit the ${TM[ab].name} cap`,yes:"OK",body});
 }
@@ -608,16 +642,16 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-tadd]"),r=
   if(r)tierRows(r.dataset.treset,DEF_TIERS);
   if(x)x.closest(".trow").remove()});
 tierRows("c",DEF_TIERS);
-function maxBid(ab){if(isBud())return (S.d.budget||1000)-budSpent(ab)-(slotsLeft(ab)-1);if(!S.d.capOn)return Infinity;return S.d.cap-spent(ab)-(slotsLeft(ab)-1)*MIN_SAL}
+function maxBid(ab){if(isBud())return (S.d.budget||1000)-budSpent(ab)-(slotsLeft(ab)-1);if(!S.d.capOn)return Infinity;return S.d.cap-spent(ab)-holdFor(ab)}
 function budgetHtml(ab,compact){
   const d=S.d,n=slotsLeft(ab);
   if(n<=0)return `<div class="budget small"><b>Roster full</b></div>`;
   const nd=needs(ab),need=`${n} more player${n===1?"":"s"}`+` (${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")||"any position"})`;
   const bud=isBud()?(()=>{const bl=(d.budget||1000)-budSpent(ab);return `<div class="bgrid" style="margin-top:8px">${[["Budget left",bidFmt(bl)],["Avg per player",bidFmt(Math.floor(bl/n))],["Max bid",bidFmt(Math.max(0,maxBid(ab)))]].map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>`})():"";
   if(!d.capOn)return `<div class="budget small">Need <b>${need}</b>${bud}</div>`;
-  const left=d.cap-spent(ab),avg=left/n,mx=left-(n-1)*MIN_SAL;
+  const left=d.cap-spent(ab),avg=left/n,hold=holdFor(ab),mx=left-hold;
   const cells=isBud()?[["Cap room",money(Math.max(0,left))],["Avg cap hit",money(Math.max(0,avg))],["Max cap hit",money(Math.max(0,mx))]]:[["Still need",n],["Avg per player",money(Math.max(0,avg))],["Max on one player",money(Math.max(0,mx))]];
-  return `<div class="budget small">${compact?"":`<div style="margin-bottom:6px">Need <b>${need}</b></div>`}${isBud()?`<div class="mute" style="margin-bottom:4px">Auction budget</div>${bud.replace('style="margin-top:8px"','')}<div class="mute" style="margin:8px 0 4px">Real NHL cap</div>`:""}<div class="bgrid">${cells.map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>${n>1&&!compact?`<div class="mute" style="margin-top:6px">Max keeps ${money(MIN_SAL)} for each of your other ${n-1} spots.</div>`:""}</div>`;
+  return `<div class="budget small">${compact?"":`<div style="margin-bottom:6px">Need <b>${need}</b></div>`}${isBud()?`<div class="mute" style="margin-bottom:4px">Auction budget</div>${bud.replace('style="margin-top:8px"','')}<div class="mute" style="margin:8px 0 4px">Real NHL cap</div>`:""}<div class="bgrid">${cells.map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>${n>1&&!compact?`<div class="mute" style="margin-top:6px">Max keeps ${money(hold)} for your other ${n-1} spot${n===2?"":"s"}.</div>`:""}</div>`;
 }
 
 /* snake helpers */
@@ -683,7 +717,7 @@ async function makePick(pid,auto){
 }
 
 function bestFor(ab,priceFn){
-  const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl;
+  const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl&&ruleLevel(ab)<2;
   const ok=p=>!taken.has(String(p.id))&&(!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,priceFn?priceFn(p):undefined)&&(!S.d.cur||String(S.d.cur.pid)!==String(p.id));
   for(const id of (S.queues[ab]||[])){const p=S.by.get(id);if(p&&ok(p))return p}
   return S.players.filter(ok).sort((a,b)=>(b.o||0)-(a.o||0)||(b.c||0)-(a.c||0))[0]||null;
