@@ -150,6 +150,18 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .lline b{font-family:"Saira Condensed";font-size:18px;color:var(--mute)}.lline select{font-size:13px;padding:8px 6px;min-height:40px}
 .lot{display:flex;flex-direction:column;gap:6px;margin-top:12px}.lot .li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--soft);animation:lotin .5s ease-out}
 .lot .li b.n{font-family:"Saira Condensed";font-size:24px;width:44px;color:var(--gold)}
+.drumWrap{position:relative;margin-top:12px;display:flex;gap:14px;align-items:center}.drumWrap.hide{display:none}
+.drum{position:relative;flex:1;height:130px;border-radius:65px;background:radial-gradient(ellipse at 50% 30%,#2a3550,#0d1320 70%);border:2px solid #3b4a6b;overflow:hidden;box-shadow:inset 0 -10px 30px #0008,0 0 24px #4f7cff22}
+.drum::after{content:"";position:absolute;inset:6px 20% auto;height:28px;border-radius:50%;background:linear-gradient(#ffffff22,transparent)}
+.ball{position:absolute;left:var(--x);top:var(--y);width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d9dee8 60%,#9aa3b5);display:grid;place-items:center;box-shadow:0 2px 6px #0007;animation:tumble var(--s) ease-in-out var(--d) infinite alternate;transition:opacity .3s,transform .3s}
+.ball .badge,.lotPop .badge{background:none;border:0;width:24px;height:24px;padding:0}.ball img{width:22px;height:22px}
+.ball.gone{opacity:0;transform:scale(.2)}
+@keyframes tumble{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--tx),calc(var(--ty)*-1)) rotate(180deg)}100%{transform:translate(calc(var(--tx)*-1),var(--ty)) rotate(360deg)}}
+.lotPop{width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 35% 30%,#fff,#dfe3ec 60%,#a3acbe);box-shadow:0 6px 20px #0009;color:#0b0f17;opacity:0;transform:scale(.3)}
+.lotPop.show{animation:popball .55s cubic-bezier(.2,1.4,.4,1) forwards}.lotPop img{width:46px;height:46px}.lotPop .pn{font-family:"Saira Condensed";font-weight:700;font-size:16px;line-height:1}
+.lotPop .badge{width:48px;height:48px}
+@keyframes popball{from{opacity:0;transform:translateY(-40px) scale(.3)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ball{animation:none}.lotPop.show{animation:none;opacity:1;transform:none}}
 @keyframes lotin{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.lot .li{animation:none}}
 #pool td button.sm{white-space:nowrap}
@@ -395,7 +407,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="cmpDlg" style="max-width:860px"><div class="dlgx"><h2 tabindex="-1" id="cmpH">Compare players</h2><button class="ghost sm" type="button" id="cmpX" aria-label="Close">✕</button></div><div class="scroll" id="cmpBody"></div></dialog>
 <dialog id="linesDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="linesH">Lines</h2><button class="ghost sm" type="button" id="linesX" aria-label="Close">✕</button></div><div id="linesBody"></div></dialog>
 <dialog id="recapDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="recapH">Draft recap</h2><button class="ghost sm" type="button" id="recapX" aria-label="Close">✕</button></div><p class="small mute" style="margin-top:0">Save it, then post it in your group chat. On a phone you can also press and hold the image.</p><img id="recapImg" alt="Draft recap" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="recapDl">Save image</button></div></dialog>
-<dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="lot" id="lotList"></div></dialog>
+<dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
 <dialog id="cfDlg"><div class="dlgx"><h2 tabindex="-1" id="cfH"></h2><button class="ghost sm" type="button" id="cfX" aria-label="Close">✕</button></div><div id="cfBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" type="button" id="cfNo">Cancel</button><button type="button" id="cfYes"></button></div></dialog>
 <div class="toast hide" id="toast" role="status"></div>
@@ -710,9 +722,15 @@ async function finalizeLot(){
 async function startDraft(){
   const t=inDraft();if(t.length<2)return toast("You need at least two teams. Have friends claim teams or add CPU teams.");
   let o=(S.d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});
+  if(S.d.mode==="snake"&&S.d.status==="lobby"&&!S.picks.length&&S.d.lotStart!==false&&!S.d.lottery?.pending){
+    for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+    const iv=o.length>16?700:1100,dur=LOT_INTRO+o.length*iv+LOT_HOLD;
+    await upd({order:o,lottery:{at:Date.now(),order:o,iv,dur,pending:true}});
+    clearTimeout(S.lotGo);S.lotGo=setTimeout(()=>startDraft(),dur);return;
+  }
   let first=S.picks.length&&S.d.mode==="snake"?S.d.pick:0;
   if(S.d.status==="lobby"&&S.d.keepOn&&!S.picks.length){const f=await applyKeepers(o);if(S.d.mode==="snake"){while(f.has(first))first++}}
-  await upd({order:o,status:"live",pick:first,clock:Date.now()});S.tab="draft";renderAll();
+  await upd({order:o,status:"live",pick:first,clock:Date.now(),...(S.d.lottery?.pending?{lottery:{...S.d.lottery,pending:false}}:{})});S.tab="draft";renderAll();
 }
 async function pause(){const r=remaining();await upd({status:"paused",left:r??0})}
 async function resume(){const d=S.d,now=Date.now();
@@ -777,7 +795,7 @@ function renderHead(){
   $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span>Commissioner: ${esc(nm(d.comm))}</span>${me?`<span>Your team: <b>${esc(TM[me].name)}</b> (${esc(nm(S.uid))})</span>`:""}`;
   const cc=[],it=[],mi=(a,l,c)=>`<button role="menuitem" ${c?`class="${c}"`:""} data-a="${a}">${l}</button>`;
   if(isComm()){
-    if(d.status==="lobby")cc.push(`<button class="sm" data-a="start">Start draft</button>`);
+    if(d.status==="lobby")cc.push(`<button class="sm" data-a="start">${d.lottery?.pending?"Finish lottery & start":"Start draft"}</button>`);
     if(d.status==="live")cc.push(`<button class="ghost sm" data-a="pause">Pause</button>`);
     if(d.status==="paused")cc.push(`<button class="sm" data-a="resume">Resume</button>`);
     if(d.status==="lobby"||d.status==="paused")it.push(mi("settings","Draft settings"));
@@ -843,7 +861,7 @@ function renderLobby(){
     if(mine&&!S.mock&&!locked)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
     return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?nmH(t.gm):t.cpu?"CPU":"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
   const o=order();
-  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):"CPU"}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
+  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<button class="ghost sm" data-a="lotStart" style="margin-bottom:8px">${d.lotStart!==false?"🎱 Lottery draw at start: On":"🎱 Lottery draw at start: Off"}</button><p class="small mute" style="margin:0 0 8px">${d.lotStart!==false?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||d.lotStart===false)?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):"CPU"}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
 }
 $("tLobby").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
@@ -854,6 +872,7 @@ $("tLobby").onclick=e=>{
   if(ds.up)moveOrder(ds.up,-1);if(ds.down)moveOrder(ds.down,1);
   if(ds.a==="shuffle")shuffle();
   if(ds.a==="lottery"&&isComm())runLottery();
+  if(ds.a==="lotStart"&&isComm())upd({lotStart:S.d.lotStart===false}).catch(()=>{});
 };
 
 /* pool */
@@ -1141,13 +1160,28 @@ $("recapX").onclick=()=>$("recapDlg").close();
 async function runLottery(){const o=order().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}await upd({order:o,lottery:{at:Date.now(),order:o}})}
 let lotT=null;
 function checkLottery(){const L=S.d?.lottery;if(S.lotSeen===undefined){S.lotSeen=L&&Date.now()-L.at>=60000?L.at:null;if(!L||S.lotSeen)return}if(!L||L.at===S.lotSeen)return;S.lotSeen=L.at;if(Date.now()-L.at<60000)playLottery(L)}
-function playLottery(L){clearInterval(lotT);const o=L.order||[],n=o.length;$("lotList").innerHTML="";$("lotSub").textContent=`Revealing the order from pick ${n} up to pick 1…`;
+const LOT_INTRO=3000,LOT_HOLD=3500;
+let lotT2=null;
+function playLottery(L){clearInterval(lotT);clearTimeout(lotT2);const o=L.order||[],n=o.length,iv=L.iv||(n>16?700:1100),balls=!!L.dur;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("lotList").innerHTML="";$("lotPop").className="lotPop";$("lotPop").innerHTML="";$("lotStage").classList.toggle("hide",!balls);
+  $("lotH").textContent=balls?"Draft lottery":"Draft lottery";
+  if(balls){const rnd=()=>Math.random();$("lotDrum").innerHTML=o.map(ab=>`<span class="ball" data-ab="${ab}" style="--x:${(5+rnd()*82).toFixed(1)}%;--y:${(10+rnd()*55).toFixed(1)}%;--tx:${(rnd()*40-20).toFixed(0)}px;--ty:${(rnd()*24+8).toFixed(0)}px;--s:${(0.5+rnd()*0.6).toFixed(2)}s;--d:-${(rnd()).toFixed(2)}s">${badge(ab,1)}</span>`).join("")}
   if(!$("lotDlg").open)$("lotDlg").showModal();$("lotH").focus({preventScroll:true});
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;let i=n-1;
-  const step=()=>{if(i<0){clearInterval(lotT);$("lotSub").textContent=`${TM[o[0]].name} pick first.`;return}
-    const ab=o[i];$("lotList").insertAdjacentHTML("afterbegin",`<div class="li"><b class="n">${i+1}</b>${badge(ab,1)}<span class="grow"><b>${esc(TM[ab].name)}</b><br><span class="small mute">${gmH(ab)}</span></span></div>`);i--};
-  if(reduce){while(i>=0)step();step();return}
-  step();lotT=setInterval(step,n>16?600:1000)}
+  let i=n-1;
+  const row=k=>{const ab=o[k];$("lotList").insertAdjacentHTML("afterbegin",`<div class="li"><b class="n">${k+1}</b>${badge(ab,1)}<span class="grow"><b>${esc(TM[ab].name)}</b><br><span class="small mute">${gmH(ab)}</span></span></div>`);
+    if(balls){$("lotDrum").querySelector(`[data-ab="${ab}"]`)?.classList.add("gone");const pp=$("lotPop");pp.className="lotPop";void pp.offsetWidth;pp.innerHTML=`<div>${badge(ab)}<div class="pn">#${k+1}</div></div>`;pp.className="lotPop show"}};
+  const finish=()=>{clearInterval(lotT);$("lotSub").textContent=`${TM[o[0]].name} pick first.${balls?" The draft starts in a moment.":""}`;if(balls)lotT2=setTimeout(()=>{if($("lotDlg").open)$("lotDlg").close();S.tab="draft";renderAll()},LOT_HOLD)};
+  const step=()=>{if(i<0)return finish();row(i);i--;$("lotSub").textContent=`Revealing pick ${i+2}…`};
+  if(reduce||!balls&&reduce){while(i>=0)row(i--);return finish()}
+  if(balls){
+    // catch up if this screen joined late
+    const el=Date.now()-L.at;let done=Math.max(0,Math.floor((el-LOT_INTRO)/iv)+1);
+    if(el>=LOT_INTRO){done=Math.min(n,done);while(done-->0&&i>=0)row(i--);if(i<0)return finish();step();lotT=setInterval(step,iv);return}
+    $("lotSub").textContent=`Mixing the lottery balls… revealing the order from pick ${n} up to pick 1.`;
+    lotT2=setTimeout(()=>{step();lotT=setInterval(step,iv)},LOT_INTRO-el);return}
+  $("lotSub").textContent=`Revealing the order from pick ${n} up to pick 1…`;
+  step();lotT=setInterval(step,iv)}
 $("lotX").onclick=()=>{clearInterval(lotT);$("lotDlg").close()};
 /* ---------- manage league ---------- */
 let MG=null;
