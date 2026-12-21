@@ -88,7 +88,7 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .moves{display:grid;gap:12px;margin-top:14px}
 .mvc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .mvc .kind{font-family:"Saira Condensed";font-weight:800;font-size:15px;padding:4px 10px;border-radius:8px;height:max-content;text-align:center;min-width:86px}
-.k-trade{background:var(--red);color:#fff}.k-sign{background:var(--ok);color:#06210f}.k-waiv{background:var(--gold);color:#111}.k-call{background:var(--blue);color:#fff}
+.k-trade{background:var(--red);color:#fff}.k-sign{background:var(--ok);color:#06210f}.k-waiv{background:var(--gold);color:#111}
 .mvc .when{font-size:13px;color:var(--mute)}
 .swap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
 .swap div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
@@ -279,7 +279,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
   <form class="dlg" id="fMove">
     <h3 id="mT">Log a move</h3>
     <div class="g2">
-      <label>Type<select id="mKind"><option value="trade">Trade</option><option value="sign">Signing</option><option value="waiv">Waivers</option><option value="call">Call-up</option></select></label>
+      <label>Type<select id="mKind"><option value="trade">Trade</option><option value="sign">Signing</option><option value="waiv">Waivers</option></select></label>
       <label>Date<input id="mDate" type="date" required></label>
       <label>GM<select id="mGm"></select></label>
       <label id="mGm2L">Trade partner<select id="mGm2"></select></label>
@@ -344,17 +344,15 @@ const lastDate=()=>{const gs=allGames().filter(g=>g.s===CUR);return gs.length?gs
 /* ---------- sample moves (season 3) ---------- */
 const MOVES=[
  {d:"2026-10-08",k:"sign",gm:"wheels",gets:"Free agent F Jonathan Marchessault, 1 yr"},
- {d:"2026-10-19",k:"trade",gm:"snipes",gm2:"tank",gets:"Cale Makar",gives:"Jason Robertson, 1st-round pick"},
- {d:"2026-10-27",k:"call",gm:"moose",gets:"G called up from the AHL after two losses in a row"},
+ {d:"2026-10-19",k:"trade",gm:"snipes",gm2:"tank",gets:"Cale Makar",gives:"Jason Robertson, 1st-round pick"},,
  {d:"2026-11-03",k:"trade",gm:"ducky",gm2:"bender",gets:"Mitch Marner",gives:"Brandon Hagel, Lane Hutson"},
  {d:"2026-11-10",k:"waiv",gm:"chewy",gets:"Claimed a D off waivers"},,
  {d:"2026-11-21",k:"trade",gm:"grinder",gm2:"flash",gets:"Igor Shesterkin",gives:"Thatcher Demko, 2nd-round pick"},
  {d:"2026-12-02",k:"sign",gm:"biscuit",gets:"Free agent D, 2 yrs"},
- {d:"2026-12-09",k:"trade",gm:"duster",gm2:"mojo",gets:"Leon Draisaitl",gives:"Nazem Kadri, Miro Heiskanen"},
- {d:"2026-12-15",k:"call",gm:"flash",gets:"Top prospect called up for the stretch"},
+ {d:"2026-12-09",k:"trade",gm:"duster",gm2:"mojo",gets:"Leon Draisaitl",gives:"Nazem Kadri, Miro Heiskanen"},,
  {d:"2026-12-19",k:"trade",gm:"moose",gm2:"wheels",gets:"Erik Karlsson",gives:"Martin Necas"}
 ];
-const KIND={trade:"Trade",sign:"Signing",waiv:"Waivers",call:"Call-up"};
+const KIND={trade:"Trade",sign:"Signing",waiv:"Waivers"};
 
 /* ---------- helpers ---------- */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -568,7 +566,7 @@ function renderMoves(){
   const ms=allMoves().filter(m=>moveFilter==="all"||m.k===moveFilter);
   const cnt=k=>allMoves().filter(m=>k==="all"||m.k===k).length;
   $("v-moves").innerHTML=`
-  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing, waiver claim, and call-up this season.</p></div><span class="sp"></span><button type="button" class="sm" data-open="ovMove">Log a move</button></div>
+  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing, and waiver claim this season.</p></div><span class="sp"></span><button type="button" class="sm" data-open="ovMove">Log a move</button></div>
   <div class="chips" role="group" aria-label="Filter moves">${[["all","All"],...Object.entries(KIND)].map(([k,n])=>`<button type="button" data-mf="${k}" aria-pressed="${moveFilter===k}">${n} (${cnt(k)})</button>`).join("")}</div>
   <div class="moves">${ms.length?ms.map(m=>`<article class="mvc"><span class="kind k-${m.k}">${KIND[m.k]}</span><div>
     <div class="when">${fmt(m.d)}</div>
