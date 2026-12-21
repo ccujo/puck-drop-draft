@@ -566,7 +566,7 @@ function renderMoves(){
   const ms=allMoves().filter(m=>moveFilter==="all"||m.k===moveFilter);
   const cnt=k=>allMoves().filter(m=>k==="all"||m.k===k).length;
   $("v-moves").innerHTML=`
-  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing, and waiver claim this season.</p></div><span class="sp"></span><button type="button" class="sm" data-open="ovMove">Log a move</button></div>
+  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing and waiver claim this season.</p></div><span class="sp"></span><button type="button" class="sm" data-open="ovMove">Log a move</button></div>
   <div class="chips" role="group" aria-label="Filter moves">${[["all","All"],...Object.entries(KIND)].map(([k,n])=>`<button type="button" data-mf="${k}" aria-pressed="${moveFilter===k}">${n} (${cnt(k)})</button>`).join("")}</div>
   <div class="moves">${ms.length?ms.map(m=>`<article class="mvc"><span class="kind k-${m.k}">${KIND[m.k]}</span><div>
     <div class="when">${fmt(m.d)}</div>
