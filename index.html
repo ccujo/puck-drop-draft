@@ -430,6 +430,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="cmpDlg" style="max-width:860px"><div class="dlgx"><h2 tabindex="-1" id="cmpH">Compare players</h2><button class="ghost sm" type="button" id="cmpX" aria-label="Close">✕</button></div><div class="scroll" id="cmpBody"></div></dialog>
 <dialog id="linesDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="linesH">Lines</h2><button class="ghost sm" type="button" id="linesX" aria-label="Close">✕</button></div><div id="linesBody"></div></dialog>
 <dialog id="luDlg" style="max-width:560px"><div class="dlgx"><h2 tabindex="-1" id="luH">My lineup</h2><button class="ghost sm" type="button" id="luX" aria-label="Close">✕</button></div><div class="note hide" id="luTurn"><span id="luMsg"></span><span id="luClock"></span></div><div id="luBody"></div><button class="ghost" type="button" id="luSet" style="width:100%;margin-top:14px">Set lines</button></dialog>
+<dialog id="seatDlg" style="max-width:440px"><form id="seatForm"><div class="dlgx"><h2 tabindex="-1" id="seatH">Assign team</h2><button class="ghost sm" type="button" id="seatX" aria-label="Close">✕</button></div>
+  <label>Name (optional)<input id="seatName" maxlength="24" placeholder="e.g. Jack" autocomplete="off"></label>
+  <p style="margin:16px 0 6px;font-weight:600">Who makes the picks?</p>
+  <label class="chk" style="margin:8px 0"><input type="radio" name="seatWho" id="seatCpu" checked>The CPU picks automatically</label>
+  <label class="chk" id="seatHandL" style="margin:8px 0"><input type="radio" name="seatWho" id="seatHand">I pick for them</label>
+  <p class="small mute" style="margin:8px 0 0">If they show up, they can still claim this team and take over.</p>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" type="button" id="seatCancel">Cancel</button><button type="submit">Save</button></div></form></dialog>
 <dialog id="grDlg" style="max-width:480px"><div class="dlgx"><h2 tabindex="-1" id="grH">Your draft grade</h2><button class="ghost sm" type="button" id="grX" aria-label="Close">✕</button></div><div id="grBody"></div><button type="button" id="grGo" style="width:100%;margin-top:16px">Go to rosters</button></dialog>
 <dialog id="recapDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="recapH">Draft recap</h2><button class="ghost sm" type="button" id="recapX" aria-label="Close">✕</button></div><p class="small mute" style="margin-top:0">Save it, then post it in your group chat. On a phone you can also press and hold the image.</p><img id="recapImg" alt="Draft recap" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="recapDl">Save image</button></div></dialog>
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
@@ -503,8 +510,10 @@ async function names(ids){
   try{const ps=await S.user.profiles(ids);ids.forEach(i=>S.names[i]=ps?.[i]?.name||"A friend");renderAll();if(!S.code)renderHome()}catch{}
 }
 const nm=id=>id===S.uid?(S.names[id]&&S.names[id]!=="A friend"?S.names[id]+" (you)":"You"):(S.names[id]||"A friend");
-const isAuto=ab=>!!S.teams[ab]&&((S.teams[ab].cpu&&!S.teams[ab].gm)||!!S.teams[ab].away);
-const gmOf=ab=>S.teams[ab]?.gm?nm(S.teams[ab].gm)+(S.teams[ab].away?" · CPU simming":""):(S.teams[ab]?.cpu?"CPU":"Open");
+/* A team without a GM can carry a name (label). cpu = the CPU picks for it, hand = the commissioner picks for it (snake only). */
+const isAuto=ab=>!!S.teams[ab]&&(((S.teams[ab].cpu||S.teams[ab].hand&&S.d?.mode==="auction")&&!S.teams[ab].gm)||!!S.teams[ab].away);
+const seatName=ab=>{const t=S.teams[ab];return t?.label?t.label+(isAuto(ab)?" (CPU)":""):t?.hand?"Commissioner picks":"CPU"};
+const gmOf=ab=>S.teams[ab]?.gm?nm(S.teams[ab].gm)+(S.teams[ab].away?" · CPU simming":""):(S.teams[ab]?.cpu||S.teams[ab]?.hand?seatName(ab):"Open");
 
 /* ---------- routing ---------- */
 function route(){
@@ -570,7 +579,7 @@ const nmH=uid=>dot(uid)+esc(nm(uid));
 const gmH=ab=>dot(S.teams[ab]?.gm)+esc(gmOf(ab));
 const isComm=()=>!!S.d&&(S.d.comm===S.uid||S.owner);
 const myTeam=()=>Object.keys(S.teams).find(k=>S.teams[k].gm&&S.teams[k].gm===S.uid)||null;
-const inDraft=()=>Object.keys(S.teams).filter(k=>S.teams[k].gm||S.teams[k].cpu);
+const inDraft=()=>Object.keys(S.teams).filter(k=>S.teams[k].gm||S.teams[k].cpu||S.teams[k].hand);
 const order=()=>{const o=(S.d?.order||[]).filter(k=>inDraft().includes(k));return o.length?o:inDraft()};
 const capOf=p=>p?.c??MIN_SAL;
 /* Free agents with no contract get the average cap hit of signed players within 1 OVR (wider if too few), so nobody is free. */
@@ -815,7 +824,7 @@ async function finalizeLot(){
 
 /* comm controls */
 async function startDraft(){
-  const t=inDraft();if(t.length<2)return toast("You need at least two teams. Have friends claim teams or add CPU teams.");
+  const t=inDraft();if(t.length<2)return toast("You need at least two teams. Have friends claim teams, or assign some yourself.");
   let o=(S.d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});
   if(S.d.mode==="snake"&&S.d.status==="lobby"&&!S.picks.length&&S.d.lotStart!==false&&!S.d.lottery?.pending){
     for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
@@ -911,12 +920,12 @@ function renderHead(){
   if(live&&d.mode==="snake"&&d.pick<totalPicks()){
     const ab=teamAt(d.pick),T=order().length,rd=Math.floor(d.pick/T)+1,gm=S.teams[ab]?.gm;
     const nextAb=d.pick+1<totalPicks()?teamAt(d.pick+1):null;
-    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px">${esc(TM[ab].name)} on the clock</div><div class="small" style="opacity:.8">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · ${gm?nmH(gm):"CPU"}${nextAb?` · next: ${esc(TM[nextAb].name)}`:""}</div></div>`;
+    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px">${esc(TM[ab].name)} on the clock</div><div class="small" style="opacity:.8">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · ${gm?nmH(gm):esc(seatName(ab))}${nextAb?` · next: ${esc(TM[nextAb].name)}`:""}</div></div>`;
     if(ab===me&&d.status==="live")ctl=S.teams[me]?.away?`<span class="pill">CPU simming</span>`:`<span class="pill live">Your pick</span>`;
   }else if(live&&d.mode==="auction"){
     const nab=nominator();
     if(d.cur){const p=S.by.get(String(d.cur.pid)),hi=curBids()[0];oc=`${badge(hi?.team||d.cur.nom)}<div><div class="cond" style="font-size:24px">${esc(p?.n)} · ${bidFmt(hi?.amt)}</div><div class="small" style="opacity:.8">High bid ${hi?esc(TM[hi.team].name)+" ("+esc(gmOf(hi.team))+")":""} · nominated by ${esc(TM[d.cur.nom].name)}</div></div>`}
-    else if(nab)oc=`${badge(nab)}<div><div class="cond" style="font-size:24px">${esc(TM[nab].name)} to nominate</div><div class="small" style="opacity:.8">Lot ${d.lot+1} · ${S.teams[nab]?.gm?nmH(S.teams[nab].gm):"CPU"}</div></div>`;
+    else if(nab)oc=`${badge(nab)}<div><div class="cond" style="font-size:24px">${esc(TM[nab].name)} to nominate</div><div class="small" style="opacity:.8">Lot ${d.lot+1} · ${S.teams[nab]?.gm?nmH(S.teams[nab].gm):esc(seatName(nab))}</div></div>`;
     if(!d.cur&&nab===me&&d.status==="live")ctl=`<span class="pill live">Your nomination</span>`;
   }
   $("onclock").innerHTML=oc;$("clockCtl").innerHTML=ctl;tickClock();
@@ -953,17 +962,31 @@ function renderLobby(){
     let act="";
     const locked=d.status!=="lobby";
     if(!t.gm&&!(me&&locked))act=`<button class="sm" data-claim="${ab}">${me?"Switch here":"Claim"}</button>`;
-    if(comm&&!t.gm&&d.status==="lobby")act+=`<button class="ghost sm" data-cpu="${ab}">${t.cpu?"Remove CPU":"Make CPU"}</button>`;
+    const seat=t.cpu||t.hand;
+    if(comm&&!t.gm&&(d.status==="lobby"||seat&&d.status!=="done"))act+=`<button class="ghost sm" data-seat="${ab}">${seat?"Edit":"Assign"}</button>`;
+    if(comm&&!t.gm&&seat&&d.status==="lobby")act+=`<button class="ghost sm" data-cpu="${ab}">Remove</button>`;
     if(comm&&t.gm&&!mine)act+=`<button class="ghost sm" data-kick="${ab}">Remove</button>`;
     if(mine&&!S.mock&&!locked)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
-    return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?nmH(t.gm):t.cpu?"CPU":"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
+    return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?nmH(t.gm):t.cpu||t.hand?esc(seatName(ab)):"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
   const o=order();
-  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<button class="ghost sm" data-a="lotStart" style="margin-bottom:8px">${d.lotStart!==false?"🎱 Lottery draw at start: On":"🎱 Lottery draw at start: Off"}</button><p class="small mute" style="margin:0 0 8px">${d.lotStart!==false?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||d.lotStart===false)?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):"CPU"}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
+  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<button class="ghost sm" data-a="lotStart" style="margin-bottom:8px">${d.lotStart!==false?"🎱 Lottery draw at start: On":"🎱 Lottery draw at start: Off"}</button><p class="small mute" style="margin:0 0 8px">${d.lotStart!==false?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||d.lotStart===false)?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
 }
+/* assign a team to someone who can't be there, or to the CPU */
+let seatAb=null;
+function openSeat(ab){if(!isComm())return;seatAb=ab;const t=S.teams[ab]||{},auc=S.d.mode==="auction";
+  $("seatH").textContent="Assign the "+TM[ab].name;$("seatName").value=t.label||"";
+  $("seatHand").disabled=auc;$("seatHandL").classList.toggle("hide",auc);$(t.hand&&!auc?"seatHand":"seatCpu").checked=true;
+  $("seatDlg").showModal();$("seatH").focus({preventScroll:true})}
+$("seatX").onclick=$("seatCancel").onclick=()=>$("seatDlg").close();
+$("seatForm").onsubmit=async e=>{e.preventDefault();const ab=seatAb,t=S.teams[ab]||{};if(!ab||!isComm())return;
+  if(t.gm){$("seatDlg").close();return toast("Someone just claimed that team.")}
+  const label=$("seatName").value.trim().slice(0,24),hand=$("seatHand").checked;
+  await setTeam(ab,{gm:null,cpu:!hand,...(hand?{hand:true}:{}),...(label?{label}:{}),...(t.lines?{lines:t.lines}:{})});
+  $("seatDlg").close();toast(`${TM[ab].name}: ${label||(hand?"you pick":"CPU")}${label?hand?", you pick for them":", the CPU picks for them":""}.`)};
 $("tLobby").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
   if(ds.claim)claim(ds.claim);
-  if(ds.cpu)setTeam(ds.cpu,{gm:null,cpu:!S.teams[ds.cpu]?.cpu});
+  if(ds.cpu)setTeam(ds.cpu,{gm:null,cpu:false});if(ds.seat)openSeat(ds.seat);
   if(ds.leave)leaveTeam(ds.leave);
   if(ds.kick)setTeam(ds.kick,{gm:null,cpu:S.d.status!=="lobby"});
   if(ds.up)moveOrder(ds.up,-1);if(ds.down)moveOrder(ds.down,1);
@@ -1007,11 +1030,12 @@ function renderDraft(){
   const live=d.status==="live";
   {const ab=d.status==="live"||d.status==="paused"?d.mode==="snake"?(d.pick<totalPicks()?teamAt(d.pick):null):d.cur?null:nominator():null,x=lastResort(ab),n=$("capNote"),h=x?x.html:"";n.classList.toggle("hide",!x);if(n.dataset.h!==h){n.dataset.h=h;n.innerHTML=h}}
   const snakeTurn=d.mode==="snake"&&live&&d.pick<totalPicks()&&(teamAt(d.pick)===me||isComm())?teamAt(d.pick):null;
+  const handTurn=!!snakeTurn&&snakeTurn!==me&&!S.teams[snakeTurn]?.gm&&!isAuto(snakeTurn);
   const nomTurn=d.mode==="auction"&&live&&!d.cur&&(nominator()===me||isComm())?nominator():null;
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
@@ -1061,7 +1085,7 @@ function renderBoard(){
     const rows=[...S.picks].sort((a,b)=>a.n-b.n);
     $("board").innerHTML=`<table><thead><tr><th>Lot</th><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Won by</th><th class="num">${isBud()?"Bid":"Salary"}</th>${isBud()?`<th class="num hidem">Cap hit</th>`:""}</tr></thead><tbody>${rows.map(x=>{const p=S.by.get(String(x.pid));return `<tr><td>${x.keeper?"Keeper":x.n+1}</td><td>${esc(p?.n)}</td><td>${esc(p?.p)}</td><td class="num">${p?.o||"—"}</td><td><span class="row">${badge(x.team,1)}${esc(TM[x.team].name)} <span class="mute small">${gmH(x.team)}</span></span></td><td class="num">${x.keeper?"Keeper":bidFmt(x.price)}</td>${isBud()?`<td class="num hidem">${money(p?.c)}</td>`:""}</tr>`}).join("")||'<tr><td colspan="6" class="mute">No players sold yet.</td></tr>'}</tbody></table>`;return}
   const byN=new Map(S.picks.map(p=>[p.n,p])),T=o.length;
-  let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(ab)}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):"CPU"}</div></th>`).join("")}</tr></thead><tbody>`;
+  let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(ab)}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
   for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[r%2?T-1-i:i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
   $("board").innerHTML=h+"</tbody></table>";
 }
@@ -1072,13 +1096,13 @@ function renderRosters(){
   $("rgrid").innerHTML=o.map(ab=>{
     const t=TM[ab],r=rosterOf(ab),sp=spent(ab),rated=r.filter(x=>x.pl?.o),avg=rated.length?Math.round(rated.reduce((s,x)=>s+x.pl.o,0)/rated.length):null;
     const grp=g=>r.filter(x=>posGroup(x.pl?.p)===g).sort((a,b)=>(b.pl?.o||0)-(a.pl?.o||0)).map(x=>`<div class="pl" data-info="${esc(x.pid)}" style="cursor:pointer"><span class="ovr ${ovrCls(x.pl?.o)}" style="width:32px;height:24px;font-size:15px">${x.pl?.o||"—"}</span>${head(x.pl,26)}<span class="grow">${esc(x.pl?.n)}</span><span class="mute">${esc(x.pl?.p)}</span><span class="num" style="min-width:58px;text-align:right">${money(d.mode==="auction"&&!d.bud?x.price:x.pl?.c)}</span></div>`).join("")||'<div class="mute small">None yet</div>';
-    return `<div class="tcard"><header style="background:${t.c1};color:${fg(t.c1)};border-bottom:4px solid ${t.c2}"><img class="bg" src="logos/${ab}.svg" alt="">${badge(ab)}<div class="grow"><div class="cond" style="font-size:22px">${esc(t.name)}</div><div class="small" style="opacity:.85">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):"CPU"} · ${r.length}/${d.rounds}${avg?` · avg OVR ${avg}`:""}</div></div></header><div class="body">${d.capOn||d.mode==="auction"?`<div class="small">${money(sp)}${d.capOn?` of ${money(d.cap)}`:""}</div>${d.capOn?`<div class="capbar"><i class="${sp>d.cap?"over":""}" style="width:${Math.min(100,sp/d.cap*100)}%"></i></div>`:""}`:""}${slotsLeft(ab)>0?budgetHtml(ab,1):""}${tierChips(ab)}${r.length?`<button class="ghost sm" data-lines="${ab}" style="margin-top:10px;width:100%">${(S.teams[ab]?.gm===S.uid||isComm())?"Set lines":"View lines"}${Object.keys(linesOf(ab)).length?" ✓":""}</button>`:""}<h4>Forwards</h4>${grp("F")}<h4>Defense</h4>${grp("D")}<h4>Goalies</h4>${grp("G")}</div></div>`}).join("");
+    return `<div class="tcard"><header style="background:${t.c1};color:${fg(t.c1)};border-bottom:4px solid ${t.c2}"><img class="bg" src="logos/${ab}.svg" alt="">${badge(ab)}<div class="grow"><div class="cond" style="font-size:22px">${esc(t.name)}</div><div class="small" style="opacity:.85">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))} · ${r.length}/${d.rounds}${avg?` · avg OVR ${avg}`:""}</div></div></header><div class="body">${d.capOn||d.mode==="auction"?`<div class="small">${money(sp)}${d.capOn?` of ${money(d.cap)}`:""}</div>${d.capOn?`<div class="capbar"><i class="${sp>d.cap?"over":""}" style="width:${Math.min(100,sp/d.cap*100)}%"></i></div>`:""}`:""}${slotsLeft(ab)>0?budgetHtml(ab,1):""}${tierChips(ab)}${r.length?`<button class="ghost sm" data-lines="${ab}" style="margin-top:10px;width:100%">${(S.teams[ab]?.gm===S.uid||isComm())?"Set lines":"View lines"}${Object.keys(linesOf(ab)).length?" ✓":""}</button>`:""}<h4>Forwards</h4>${grp("F")}<h4>Defense</h4>${grp("D")}<h4>Goalies</h4>${grp("G")}</div></div>`}).join("");
 }
 $("board").onclick=e=>{const r=e.target.closest("[data-info]");if(r)showPlayer(r.dataset.info)};
 $("rgrid").onclick=e=>{const l=e.target.closest("[data-lines]");if(l)return openLines(l.dataset.lines);const r=e.target.closest("[data-info]");if(r)showPlayer(r.dataset.info)};
 $("copyCsv").onclick=async()=>{
   const d=S.d,rows=[["Team","GM","Player","Pos","OVR","NHL team","Age",d.mode==="auction"&&!d.bud?"Salary":"Cap hit",...(d.bud?["Auction bid"]:[])]];
-  order().forEach(ab=>rosterOf(ab).forEach(x=>rows.push([TM[ab].name,S.teams[ab]?.gm?nm(S.teams[ab].gm):"CPU",x.pl?.n,x.pl?.p,x.pl?.o||"",x.pl?.t,x.pl?.a||"",d.mode==="auction"&&!d.bud?x.price:(x.pl?.c??"")])));
+  order().forEach(ab=>rosterOf(ab).forEach(x=>rows.push([TM[ab].name,S.teams[ab]?.gm?nm(S.teams[ab].gm):seatName(ab),x.pl?.n,x.pl?.p,x.pl?.o||"",x.pl?.t,x.pl?.a||"",d.mode==="auction"&&!d.bud?x.price:(x.pl?.c??"")])));
   const csv=rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
   try{await navigator.clipboard.writeText(csv);toast("Rosters copied. Paste them into a spreadsheet.")}catch{toast("Copy was blocked by the browser.")}
 };
@@ -1167,6 +1191,7 @@ function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=m
   if(ab!==me&&isComm()&&!canAdd(ab,p))return ask({key,danger:true,title:"Break the rules for this pick?",yes:"Force it anyway",body:`<p style="margin-top:0">This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}<div class="capfix"><b>This pick breaks the draft rules:</b><br>${brokenRules(ab,p).map(x=>"• "+esc(x)).join("<br>")}</div><p class="small mute" style="margin-bottom:0">Only the commissioner can do this. Everyone sees that the pick was forced.</p>`,go:()=>makePick(pid,false,true)});
   if(!fitsCap(ab,p))return capBlock(ab,p);
   const lr=lastResort(ab),warn=lr?`<div class="capfix">${lr.html}</div>`:"";
+  if(ab!==me&&!S.teams[ab]?.gm&&!isAuto(ab))return ask({key,title:`Pick for ${S.teams[ab]?.label||"the "+TM[ab].name}?`,yes:"Yes, draft",body:`<p style="margin-top:0">This drafts the player for <b>${esc(TM[ab].name)}</b>.</p>${pinfo(p)}${warn}`,go:()=>makePick(pid)});
   if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}${warn}`,go:()=>makePick(pid)});
   const r=remaining();if(r!=null&&r<=10000)return makePick(pid);
   ask({key,title:"Draft this player?",yes:"Yes, draft",body:pinfo(p)+warn,go:()=>makePick(pid)})}
@@ -1361,6 +1386,7 @@ function checkAlert(){
     else if(d.mode==="auction"&&!d.cur&&nominator()===me){key="n"+d.lot;msg="Your nomination"}
     else if(d.mode==="auction"&&d.cur&&d.cur.nom!==me&&(S.queues[me]||[]).includes(String(d.cur.pid))){key="q"+d.cur.id;msg="A player you queued is up for bids"}
   }
+  if(!key&&d&&isComm()&&d.status==="live"&&d.mode==="snake"&&d.pick<totalPicks()){const ab=teamAt(d.pick),t=S.teams[ab];if(t?.hand&&!t.gm&&!isAuto(ab)){key="h"+d.pick;msg=`Pick for ${t.label||"the "+TM[ab].name}`}}
   if(!key){if(S.alertKey){S.alertKey=null;stopFlash()}return}
   if(key===S.alertKey)return;
   S.alertKey=key;if(!S.sound)return;
@@ -1540,7 +1566,7 @@ $("keepBox").addEventListener("change",async e=>{const id=e.target.dataset.keep,
   try{await S.db.doc(`drafts/${S.code}/teams/${me}`).update({keep:cur})}catch{toast("Couldn't save your keepers.")}});
 async function applyKeepers(o){
   const d=S.d,filled=new Set(),T=o.length,writes=[];
-  for(const ab of o){const t=S.teams[ab]||{};let ids=(t.gm?(t.keep||[]):t.cpu?cpuKeepers(ab):[]).map(String).filter(id=>S.by.has(id));
+  for(const ab of o){const t=S.teams[ab]||{};let ids=(t.gm?(t.keep||[]):t.cpu||t.hand?cpuKeepers(ab):[]).map(String).filter(id=>S.by.has(id));
     if(keeperCheck(ab,ids))ids=ids.slice(0,d.keepN||3).filter((_,i,a)=>!keeperCheck(ab,a.slice(0,i+1)));
     if(d.mode==="snake"){const slots=[];for(let n=0;n<T*d.rounds&&slots.length<ids.length;n++)if(baseTeamAt(n,o)===ab)slots.push(n);
       ids.forEach((id,i)=>{const n=slots[i];filled.add(n);writes.push([`p${n}`,{n,team:ab,pid:id,price:d.bud&&d.mode==="auction"?0:capOf(S.by.get(id)),at:Date.now(),keeper:true,by:null}])})}
