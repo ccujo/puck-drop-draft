@@ -150,7 +150,10 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .cmpt .best{color:var(--ok);font-weight:800}.cmpt .grp td{background:var(--soft);font-weight:700;color:var(--ink)}
 .lines{display:grid;gap:10px}.lline{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px;align-items:center}.lline.d{grid-template-columns:44px repeat(2,minmax(0,1fr))}.lline.g{grid-template-columns:44px repeat(2,minmax(0,1fr))}
 .lline b{font-family:"Saira Condensed";font-size:18px;color:var(--mute)}.lline select{font-size:13px;padding:8px 6px;min-height:40px}
-.clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}#luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
+.clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}/* card shown after every pick; clicks pass through it so it never gets in the way */
+.pkcard{position:fixed;left:20px;bottom:20px;z-index:9;width:min(380px,calc(100vw - 32px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#0b0e13;border:1px solid var(--line);border-left:5px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none;animation:pkin .25s ease-out}
+.pkcard .grow{flex:1}.pkcard .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkcard .cond{font-size:24px}@keyframes pkin{from{opacity:0;transform:translateY(12px)}}
+#luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
 .lucell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 3px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
 .lucell.open{background:none;border:1px dashed var(--line);color:var(--mute);font-weight:500}
 .lucell .ovr{width:32px;height:24px;font-size:15px}
@@ -201,6 +204,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar .oc{grid-column:2;grid-row:1/3}
   .clockbar .ctl:not(:empty){grid-column:1/-1;grid-row:3}
   .clockbar .ctl:empty{display:none}
+  .pkcard{left:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
+  .pkcard:not(.hide)~.toast{bottom:224px}
   #rHead h1{font-size:30px!important}
   #commCtl{width:100%}#commCtl button{flex:1}
   .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -256,6 +261,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <details class="adv" id="cPosAdv" style="grid-column:1/-1"><summary>Position minimums</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="cPosOn" checked>Every team must draft at least this many at each position</label>
         <div class="grid3"><label>Forwards<input id="cMinF" type="number" min="0" max="40" value="12"></label><label>Defense<input id="cMinD" type="number" min="0" max="40" value="6"></label><label>Goalies<input id="cMinG" type="number" min="0" max="10" value="2"></label></div>
+        <p class="small mute" style="margin:8px 0 0">A team can have up to 2 goalies, or the goalie minimum if you set it higher.</p>
         <p class="small mute" style="margin:8px 0 0">Once a team's open spots only cover what it still needs, it can only take those positions. The total can't be more than the number of rounds.</p>
       </details>
       <details class="adv" id="cKeepAdv" style="grid-column:1/-1"><summary>Keepers</summary>
@@ -315,6 +321,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
   <div class="wrap main hide" id="tDraft">
     <div>
+      <div class="note hide" id="capNote" role="alert" style="border-left:4px solid var(--red);margin:12px 0"></div>
       <div class="filters">
         <input id="q" type="search" placeholder="Search players" aria-label="Search players">
         <select id="sort" aria-label="Sort by"><option value="o">Overall</option></select><button class="ghost sm" id="dir" type="button" aria-label="Sort direction" title="Sort direction" style="min-height:44px">↓ High to low</button>
@@ -392,6 +399,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <details class="adv" id="sPosAdv" style="grid-column:1/-1"><summary>Position minimums</summary>
         <label class="chk" style="margin:10px 0"><input type="checkbox" id="sPosOn">Every team must draft at least this many at each position</label>
         <div class="grid3"><label>Forwards<input id="sMinF" type="number" min="0" max="40" value="12"></label><label>Defense<input id="sMinD" type="number" min="0" max="40" value="6"></label><label>Goalies<input id="sMinG" type="number" min="0" max="10" value="2"></label></div>
+        <p class="small mute" style="margin:8px 0 0">A team can have up to 2 goalies, or the goalie minimum if you set it higher.</p>
         <p class="small mute" style="margin:8px 0 0">Once a team's open spots only cover what it still needs, it can only take those positions. The total can't be more than the number of rounds.</p>
       </details>
     <details class="adv" id="sKeepAdv" style="grid-column:1/-1"><summary>Keepers</summary>
@@ -424,6 +432,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
 <dialog id="cfDlg"><div class="dlgx"><h2 tabindex="-1" id="cfH"></h2><button class="ghost sm" type="button" id="cfX" aria-label="Close">✕</button></div><div id="cfBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" type="button" id="cfNo">Cancel</button><button type="button" id="cfYes"></button></div></dialog>
+<div class="pkcard hide" id="pkCard" role="status"></div>
 <div class="toast hide" id="toast" role="status"></div>
 
 <script src="config.js"></script>
@@ -449,6 +458,15 @@ const posGroup=p=>p==="G"?"G":p==="D"?"D":"F";
 const S={db:null,user:null,uid:null,owner:false,players:[],by:new Map(),drafts:[],code:null,d:null,teams:{},picks:[],bids:[],queues:{},names:{},tab:"draft",pos:"All",limit:60,unsub:[],busy:false,lastAuto:""};
 
 function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hide"),3500)}
+
+/* pick card: headshot, player and the team that took them. A new pick replaces the one showing. */
+function showPick(x){
+  const p=S.by.get(String(x.pid)),t=TM[x.team],el=$("pkCard");if(!p||!t||S.autoBusy)return;
+  const T=order().length,when=S.d.mode==="auction"?`Won for ${bidFmt(x.price)}`:`Round ${Math.floor(x.n/T)+1}, pick ${x.n%T+1}`;
+  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}</div></div>${badge(x.team)}`;
+  el.classList.add("hide");void el.offsetWidth;el.classList.remove("hide");
+  clearTimeout(showPick.t);showPick.t=setTimeout(hidePick,5000)}
+function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
 
 /* ---------- data ---------- */
 fetch("players.json").then(r=>r.json()).then(ps=>{
@@ -493,7 +511,7 @@ function route(){
 }
 addEventListener("hashchange",route);
 $("home").onclick=()=>{location.hash="";showHome()};
-function showHome(){S.unsub.forEach(u=>u());S.unsub=[];S.code=null;S.d=null;if(S.mock){S.mock=false;S.db=S.realDb}stopFlash();$("vHome").classList.remove("hide");$("vRoom").classList.add("hide");renderHome()}
+function showHome(){hidePick();S.unsub.forEach(u=>u());S.unsub=[];S.code=null;S.d=null;if(S.mock){S.mock=false;S.db=S.realDb}stopFlash();$("vHome").classList.remove("hide");$("vRoom").classList.add("hide");renderHome()}
 
 function renderHome(){
   if(!S.draftsLoaded)return;
@@ -523,13 +541,13 @@ $("createForm").onsubmit=async e=>{
 function openDraft(code){
   if(S.code===code)return;
   S.unsub.forEach(u=>u());S.unsub=[];
-  Object.assign(S,{code,d:null,teams:{},picks:[],bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
+  hidePick();Object.assign(S,{code,d:null,teams:{},picks:[],picksIn:false,bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
   $("vHome").classList.add("hide");$("vRoom").classList.remove("hide");
   $("rName").textContent="Loading draft…";
   const base="drafts/"+code;
   S.unsub.push(S.db.doc(base).onSnapshot(s=>{if(!s.exists){if(!s.metadata.fromCache)$("rName").textContent="This draft no longer exists";return}S.d=s.data();checkLottery();if(!S.tabSet){S.tab=S.d.status==="lobby"?"lobby":"draft";S.tabSet=true}names([S.d.comm]);renderAll()}));
   S.unsub.push(S.db.collection(base+"/teams").onSnapshot(s=>{S.teams={};s.docs.forEach(d=>S.teams[d.id]=d.data());names(Object.values(S.teams).map(t=>t.gm));renderAll()}));
-  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll()}));
+  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
   S.unsub.push(S.db.collection(base+"/bids").onSnapshot(s=>{S.bids=s.docs.map(d=>({...d.data(),_id:d.id}));renderAll()}));
   S.unsub.push(S.db.collection(base+"/chat").onSnapshot(s=>{const m=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);const fresh=S.chatLoaded?m.filter(x=>!S.chat.some(y=>y.id===x.id)&&x.uid!==S.uid):[];S.chat=m;if(!S.chatLoaded){S.chatLoaded=true;S.chatSeen=m.length}names(m.map(x=>x.uid));if(fresh.length&&S.tab!=="chat"&&!(S.tab==="draft"&&innerWidth>900))toast(`${nm(fresh[fresh.length-1].uid)}: ${fresh[fresh.length-1].text}`.slice(0,140));renderAll()}));
   S.unsub.push(S.db.collection(base+"/trades").onSnapshot(s=>{S.trades=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);renderAll()}));
@@ -580,23 +598,72 @@ function needs(ab){
 function fitsCap(ab,p,price){
   if(!S.d.capOn)return true;
   const cost=S.d.bud?capOf(p):(price??capOf(p));
-  return spent(ab)+cost+(slotsLeft(ab)-1)*MIN_SAL<=S.d.cap;
+  if(ruleLevel(ab)>=2)return cost<=lastPrice(ab);
+  return spent(ab)+cost+holdFor(ab,posGroup(p?.p))<=S.d.cap;
 }
+/* Cap room to keep for a team's other open spots, priced from the cheapest players really still available
+   (the minimum-salary ones run out, and goalies start above it). ruleLevel eases off so a team always has a legal pick:
+   0 = also allow for other teams taking cheap players first, 1 = just enough at today's prices,
+   2 = nobody it needs fits the cap, so only the cheapest player at a needed position is allowed, 3 = same, ignoring overall-range limits.
+   Position minimums always hold; 4 (waived) happens only if no player at a needed position is left at all. */
+let PC=null;
+function poolCaps(){
+  if(PC&&PC.arr===S.picks&&PC.len===S.picks.length&&PC.d===S.d&&PC.ps===S.players)return PC;
+  const t=takenSet(),av=S.players.filter(p=>!t.has(String(p.id))),caps={F:[],D:[],G:[]};
+  av.forEach(p=>caps[posGroup(p.p)].push(capOf(p)));Object.values(caps).forEach(c=>c.sort((a,b)=>a-b));
+  const o=order(),nd={},sl={};o.forEach(ab=>{nd[ab]=needs(ab);sl[ab]=Math.max(0,slotsLeft(ab))});
+  return PC={arr:S.picks,len:S.picks.length,d:S.d,ps:S.players,av,caps,all:av.map(capOf).sort((a,b)=>a-b),nd,sl,hold:{},lv:{}};
+}
+function holdAt(ab,g,lv){
+  const c=poolCaps(),key=ab+g+lv;if(key in c.hold)return c.hold[key];
+  let k=Math.max(0,slotsLeft(ab)-1),sum=0;
+  const rivals=Object.keys(c.sl).filter(o=>o!==ab),take=(l,n,want)=>{const off=lv?0:Math.max(0,Math.min(rivals.reduce((s,o)=>s+Math.min(RIVAL,want(o)),0),l.length-n));
+    for(let i=0;i<n;i++)sum+=Math.max(MIN_SAL,l[off+i]??MIN_SAL);k-=n};
+  if(S.d.posOn){const nd={...needs(ab)};if(nd[g]>0)nd[g]--;for(const x of ["G","D","F"])take(c.caps[x],Math.min(nd[x],k),o=>c.nd[o][x])}
+  take(c.all,k,o=>c.sl[o]);
+  return c.hold[key]=sum;
+}
+const RIVAL=8; // cheap players each other team might take first
+function ruleLevel(ab){
+  if(!S.players.length||slotsLeft(ab)<=0)return 0;
+  const c=poolCaps();if(ab in c.lv)return c.lv[ab];
+  const room=S.d.capOn?S.d.cap-spent(ab):Infinity,flat=S.d.mode==="auction"&&!S.d.bud;
+  const can=lv=>c.av.some(p=>posMin(ab,p)&&(flat?MIN_SAL:capOf(p))+holdAt(ab,posGroup(p.p),lv)<=room&&tierMax(ab,p));
+  return c.lv[ab]=can(0)?0:can(1)?1:c.av.some(p=>posMin(ab,p)&&tierMax(ab,p))?2:c.av.some(p=>posMin(ab,p))?3:4;
+}
+/* levels 2 to 4: the lowest cap hit this team can still draft */
+function lastPrice(ab){const c=poolCaps(),k="$"+ab,lv=ruleLevel(ab);if(!(k in c.lv))c.lv[k]=Math.min(...c.av.filter(p=>lv===4&&goalieOk(ab,p)||posMin(ab,p)&&(lv===3||tierMax(ab,p))).map(capOf));return c.lv[k]}
+const holdFor=(ab,g)=>holdAt(ab,g||"",ruleLevel(ab));
 const DEF_TIERS=[{lo:95,hi:99,max:1},{lo:90,hi:94,max:2},{lo:87,hi:89,max:3},{lo:85,hi:86,max:5},{lo:80,hi:84,max:10}];
 const tiersOf=()=>S.d?.tiersOn&&Array.isArray(S.d.tiers)?S.d.tiers:[];
 function tierOf(p){const o=p?.o||0;return tiersOf().find(t=>o>=t.lo&&o<=t.hi)||null}
 function tierCount(ab,t){return rosterOf(ab).filter(x=>{const o=x.pl?.o||0;return o>=t.lo&&o<=t.hi}).length}
-function tierOk(ab,p){return tiersOf().filter(t=>(p?.o||0)>=t.lo&&(p?.o||0)<=t.hi).every(t=>tierCount(ab,t)<t.max)}
-function posOk(ab,p){if(!S.d?.posOn)return true;const nd=needs(ab);if(nd[posGroup(p?.p)]>0)return true;return nd.F+nd.D+nd.G<=slotsLeft(ab)-1}
+function tierOk(ab,p){return tierMax(ab,p)||ruleLevel(ab)>=3}
+function tierMax(ab,p){return tiersOf().filter(t=>(p?.o||0)>=t.lo&&(p?.o||0)<=t.hi).every(t=>tierCount(ab,t)<t.max)}
+function posOk(ab,p){return posMin(ab,p)||ruleLevel(ab)===4&&goalieOk(ab,p)}
+/* most goalies one team can have: 2, or the goalie minimum if that's higher */
+function maxG(){const d=S.d;return Math.max(2,d?.posOn?d.minG||0:Math.round((d?.rounds||0)*2/23))}
+const goalies=ab=>rosterOf(ab).filter(x=>x.pl?.p==="G").length;
+function goalieOk(ab,p){return p?.p!=="G"||goalies(ab)<maxG()}
+function posMin(ab,p){if(!goalieOk(ab,p))return false;if(!S.d?.posOn)return true;const nd=needs(ab);if(nd[posGroup(p?.p)]>0)return true;return nd.F+nd.D+nd.G<=slotsLeft(ab)-1}
 function canAdd(ab,p,price){return fitsCap(ab,p,price)&&tierOk(ab,p)&&posOk(ab,p)}
 function capBlock(ab,p){
-  const n=slotsLeft(ab),left=S.d.cap-spent(ab),mx=Math.max(0,left-(n-1)*MIN_SAL),avg=Math.max(0,left/n),mine=ab===myTeam(),who=mine?"You":`The ${TM[ab].name}`;
-  const body=`${pinfo(p)}<p><b>${money(capOf(p))}</b> cap hit is more than the <b>${money(mx)}</b> max ${mine?"you":"they"} can take right now.</p>
-  <p style="margin-bottom:0">${who} ha${mine?"ve":"s"} <b>${money(Math.max(0,left))}</b> of cap room and need${mine?"":"s"} <b>${n} more player${n===1?"":"s"}</b>.${n>1?` Each pick must leave ${money(MIN_SAL)} for every other open spot.`:""}</p>
+  const n=slotsLeft(ab),left=S.d.cap-spent(ab),hold=holdFor(ab,posGroup(p?.p)),mx=ruleLevel(ab)>=2?lastPrice(ab):Math.max(0,left-hold),avg=Math.max(0,left/n),mine=ab===myTeam(),who=mine?"You":`The ${TM[ab].name}`;
+  const lr=lastResort(ab);
+  const body=lr?`${pinfo(p)}<div class="capfix">${lr.html}</div>`:`${pinfo(p)}<p><b>${money(capOf(p))}</b> cap hit is more than the <b>${money(mx)}</b> max ${mine?"you":"they"} can take right now.</p>
+  <p style="margin-bottom:0">${who} ha${mine?"ve":"s"} <b>${money(Math.max(0,left))}</b> of cap room and need${mine?"":"s"} <b>${n} more player${n===1?"":"s"}</b>.${n>1?` This pick must leave ${money(hold)} for the other ${n-1} open spot${n===2?"":"s"}.`:""}</p>
   <div class="capfix">Pick a player with a cap hit of <b>${money(mx)} or less</b>${n>1?`<br><span class="small">That averages about ${money(avg)} for each of the ${n} spots.</span>`:""}</div>`;
-  ask(mine?{title:`Can't fit ${p.n} under the cap`,yes:"Show players I can afford",body,go:()=>{$("fits").checked=true;$("capMax").value="";S.tab="draft";renderAll();toast(`Showing players that fit. Max cap hit: ${money(mx)}.`)}}:{solo:true,title:`${p.n} doesn't fit the ${TM[ab].name} cap`,yes:"OK",body});
+  ask(mine?{title:`Can't fit ${p.n} under the cap`,yes:lr?"Show who I can take":"Show players I can afford",body,go:()=>{$("fits").checked=true;$("capMax").value="";S.tab="draft";renderAll();toast(`Showing players that fit. Max cap hit: ${money(mx)}.`)}}:{solo:true,title:`${p.n} doesn't fit the ${TM[ab].name} cap`,yes:"OK",body});
 }
-function posMsg(ab){const nd=needs(ab);return `${TM[ab].name} still needs ${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")} to meet the position minimums.`}
+function posMsg(ab,p){const nd=needs(ab);if(!goalieOk(ab,p))return `${TM[ab].name} already ${/s$/.test(TM[ab].name)?"have":"has"} ${maxG()} goalies, the most a team can have.`;return `${TM[ab].name} still needs ${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")} to meet the position minimums.`}
+/* last resort: nobody the team needs fits its cap, so only its cheapest option is allowed. Returns what to tell people. */
+const overBy=v=>v>=1e6?money(v):"$"+Math.ceil(v/1000)+"K";
+function needWord(ab){const nd=needs(ab),l=[nd.G&&"goalie",nd.D&&"defenseman",nd.F&&"forward"].filter(Boolean);return S.d.posOn&&nd.F+nd.D+nd.G>=slotsLeft(ab)&&l.length?l.join(" or "):"player"}
+function lastResort(ab){
+  if(!ab||!S.d.capOn||!S.players.length||slotsLeft(ab)<=0||ruleLevel(ab)<2)return null;
+  const l=poolCaps().av.filter(p=>canAdd(ab,p)),mine=ab===myTeam();if(!l.length)return null;
+  const price=capOf(l[0]),over=spent(ab)+price-S.d.cap,w=needWord(ab),nm3=l.slice(0,3).map(p=>esc(p.n)),names=l.length>3?`${nm3.join(", ")} or ${l.length-3} more`:nm3.length>1?`${nm3.slice(0,-1).join(", ")} or ${nm3[nm3.length-1]}`:nm3[0];
+  return {over,html:`<b>${mine?"You":"The "+esc(TM[ab].name)} can't afford a ${w} under the cap.</b><br>${mine?"You":"They"} can only take the cheapest left: <b>${names}</b> (${money(price)}).${over>0?` That puts ${mine?"you":"them"} <b>${overBy(over)} over</b> the ${money(S.d.cap)} cap.`:""}`}}
 function readPos(p){const R=Math.max(1,Math.min(40,+$(p+"Rounds").value||23)),v=k=>Math.max(0,Math.round(+$(p+k).value||0));
   if($(p+"PosOn").checked&&v("MinF")===12&&v("MinD")===6&&v("MinG")===2&&R<20){const g=Math.min(R,Math.max(1,Math.round(R*2/23))),dd=Math.min(R-g,Math.round(R*6/23));return {posOn:true,minG:g,minD:dd,minF:Math.max(0,Math.min(R-g-dd,Math.round(R*12/23)))}}
   return {posOn:$(p+"PosOn").checked,minF:Math.max(0,Math.round(+$(p+"MinF").value||0)),minD:Math.max(0,Math.round(+$(p+"MinD").value||0)),minG:Math.max(0,Math.round(+$(p+"MinG").value||0))}}
@@ -608,16 +675,16 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-tadd]"),r=
   if(r)tierRows(r.dataset.treset,DEF_TIERS);
   if(x)x.closest(".trow").remove()});
 tierRows("c",DEF_TIERS);
-function maxBid(ab){if(isBud())return (S.d.budget||1000)-budSpent(ab)-(slotsLeft(ab)-1);if(!S.d.capOn)return Infinity;return S.d.cap-spent(ab)-(slotsLeft(ab)-1)*MIN_SAL}
+function maxBid(ab){if(isBud())return (S.d.budget||1000)-budSpent(ab)-(slotsLeft(ab)-1);if(!S.d.capOn)return Infinity;return S.d.cap-spent(ab)-holdFor(ab)}
 function budgetHtml(ab,compact){
   const d=S.d,n=slotsLeft(ab);
   if(n<=0)return `<div class="budget small"><b>Roster full</b></div>`;
   const nd=needs(ab),need=`${n} more player${n===1?"":"s"}`+` (${[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ")||"any position"})`;
   const bud=isBud()?(()=>{const bl=(d.budget||1000)-budSpent(ab);return `<div class="bgrid" style="margin-top:8px">${[["Budget left",bidFmt(bl)],["Avg per player",bidFmt(Math.floor(bl/n))],["Max bid",bidFmt(Math.max(0,maxBid(ab)))]].map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>`})():"";
   if(!d.capOn)return `<div class="budget small">Need <b>${need}</b>${bud}</div>`;
-  const left=d.cap-spent(ab),avg=left/n,mx=left-(n-1)*MIN_SAL;
+  const left=d.cap-spent(ab),avg=left/n,hold=holdFor(ab),mx=left-hold;
   const cells=isBud()?[["Cap room",money(Math.max(0,left))],["Avg cap hit",money(Math.max(0,avg))],["Max cap hit",money(Math.max(0,mx))]]:[["Still need",n],["Avg per player",money(Math.max(0,avg))],["Max on one player",money(Math.max(0,mx))]];
-  return `<div class="budget small">${compact?"":`<div style="margin-bottom:6px">Need <b>${need}</b></div>`}${isBud()?`<div class="mute" style="margin-bottom:4px">Auction budget</div>${bud.replace('style="margin-top:8px"','')}<div class="mute" style="margin:8px 0 4px">Real NHL cap</div>`:""}<div class="bgrid">${cells.map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>${n>1&&!compact?`<div class="mute" style="margin-top:6px">Max keeps ${money(MIN_SAL)} for each of your other ${n-1} spots.</div>`:""}</div>`;
+  return `<div class="budget small">${compact?"":`<div style="margin-bottom:6px">Need <b>${need}</b></div>`}${isBud()?`<div class="mute" style="margin-bottom:4px">Auction budget</div>${bud.replace('style="margin-top:8px"','')}<div class="mute" style="margin:8px 0 4px">Real NHL cap</div>`:""}<div class="bgrid">${cells.map(([k,v])=>`<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>${n>1&&!compact?`<div class="mute" style="margin-top:6px">Max keeps ${money(hold)} for your other ${n-1} spot${n===2?"":"s"}.</div>`:""}</div>`;
 }
 
 /* snake helpers */
@@ -668,7 +735,7 @@ async function makePick(pid,auto){
   const p=S.by.get(String(pid));if(!p||takenSet().has(String(pid)))return toast("That player is already taken.");
   if(!fitsCap(ab,p))return capBlock(ab,p);
   if(!tierOk(ab,p))return toast(`${TM[ab].name} already has the max players rated ${tierOf(p).lo}–${tierOf(p).hi}.`);
-  if(!posOk(ab,p))return toast(posMsg(ab));
+  if(!posOk(ab,p))return toast(posMsg(ab,p));
   const ref=S.db.doc(`drafts/${S.code}/picks/p${n}`);
   if(S.busy)return;S.busy=true;
   try{
@@ -683,10 +750,11 @@ async function makePick(pid,auto){
 }
 
 function bestFor(ab,priceFn){
-  const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl;
-  const ok=p=>!taken.has(String(p.id))&&(!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,priceFn?priceFn(p):undefined)&&(!S.d.cur||String(S.d.cur.pid)!==String(p.id));
+  const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl&&ruleLevel(ab)<4;
+  const ok=(p,any)=>!taken.has(String(p.id))&&(any===true||!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,priceFn?priceFn(p):undefined)&&(!S.d.cur||String(S.d.cur.pid)!==String(p.id));
   for(const id of (S.queues[ab]||[])){const p=S.by.get(id);if(p&&ok(p))return p}
-  return S.players.filter(ok).sort((a,b)=>(b.o||0)-(a.o||0)||(b.c||0)-(a.c||0))[0]||null;
+  const l=S.players.filter(p=>ok(p));
+  return (l.length?l:S.players.filter(p=>ok(p,true))).sort((a,b)=>(b.o||0)-(a.o||0)||(b.c||0)-(a.c||0))[0]||null;
 }
 
 async function nominate(pid,amt){
@@ -696,7 +764,7 @@ async function nominate(pid,amt){
   if(isBud()&&!fitsCap(ab,p))return capBlock(ab,p);
   if(amt>maxBid(ab))return toast("Not enough cap room for that opening bid.");
   if(!tierOk(ab,p))return toast("You're already at the max for that overall range.");
-  if(!posOk(ab,p))return toast(posMsg(ab));
+  if(!posOk(ab,p))return toast(posMsg(ab,p));
   const ref=S.db.doc("drafts/"+S.code);
   if(S.busy)return;S.busy=true;
   try{
@@ -715,7 +783,7 @@ async function bid(ab,amt){
   if(slotsLeft(ab)<=0)return toast("Your roster is full.");
   if(amt>maxBid(ab))return toast("That bid would put you over the cap.");
   if(!tierOk(ab,S.by.get(String(d.cur.pid))))return toast("You're already at the max for that overall range.");
-  if(!posOk(ab,S.by.get(String(d.cur.pid))))return toast(posMsg(ab));
+  if(!posOk(ab,S.by.get(String(d.cur.pid))))return toast(posMsg(ab,S.by.get(String(d.cur.pid))));
   if(Date.now()>auctionEnds())return;
   try{await S.db.collection(`drafts/${S.code}/bids`).add({lid:d.cur.id,team:ab,amt,at:Date.now()})}catch{toast("Bid didn't save.")}
 }
@@ -923,12 +991,13 @@ function renderDraft(){
   const l=poolList(),shown=l.slice(0,S.limit),q=new Set(me?S.queues[me]||[]:[]);
   const sk=$("sort").value,sl=sortLabel(sk);$("statH").hidden=!sl;$("statH").textContent=sl||"";
   const live=d.status==="live";
+  {const ab=d.status==="live"||d.status==="paused"?d.mode==="snake"?(d.pick<totalPicks()?teamAt(d.pick):null):d.cur?null:nominator():null,x=lastResort(ab),n=$("capNote"),h=x?x.html:"";n.classList.toggle("hide",!x);if(n.dataset.h!==h){n.dataset.h=h;n.innerHTML=h}}
   const snakeTurn=d.mode==="snake"&&live&&d.pick<totalPicks()&&(teamAt(d.pick)===me||isComm())?teamAt(d.pick):null;
   const nomTurn=d.mode==="auction"&&live&&!d.cur&&(nominator()===me||isComm())?nominator():null;
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Fill your required positions first\"":""}>${snakeTurn===me?"Draft":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me?"":" red"}" ${snakeTurn===me?"":`title="Force pick for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
@@ -1082,9 +1151,10 @@ const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":
 function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
   if(!fitsCap(ab,p))return capBlock(ab,p);
-  if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}`,go:()=>makePick(pid)});
+  const lr=lastResort(ab),warn=lr?`<div class="capfix">${lr.html}</div>`:"";
+  if(ab!==me)return ask({key,danger:true,title:"Force pick?",yes:"Yes, force pick",body:`<p style="margin-top:0">It isn't your turn. This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}${warn}`,go:()=>makePick(pid)});
   const r=remaining();if(r!=null&&r<=10000)return makePick(pid);
-  ask({key,title:"Draft this player?",yes:"Yes, draft",body:pinfo(p),go:()=>makePick(pid)})}
+  ask({key,title:"Draft this player?",yes:"Yes, draft",body:pinfo(p)+warn,go:()=>makePick(pid)})}
 function confirmNom(pid){const p=S.by.get(String(pid)),ab=nominator(),me=myTeam(),key=turnKey();if(!p)return;
   if(isBud()&&!fitsCap(ab,p))return capBlock(ab,p);
   if(ab!==me)return ask({key,danger:true,title:"Force nomination?",yes:"Yes, force nominate",body:`<p style="margin-top:0">It isn't your turn. This nominates the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}`,go:()=>nominate(pid,MINB())});
@@ -1310,8 +1380,10 @@ function tradeCheck(t){
   for(const n of tN)if(n<d.pick||fp.has(n)||teamAt(n)!==t.to)return "A draft pick in this trade has already been used.";
   if(d.mode==="snake"&&d.status!=="done"&&give.length+gN.length!==get.length+tN.length)return "In a snake draft both sides must send the same number of players plus picks, so rosters stay the right size.";
   const after=S.picks.map(p=>give.includes(p.id)?{...p,team:t.to}:get.includes(p.id)?{...p,team:t.from}:p);
+  const gBefore={[t.from]:goalies(t.from),[t.to]:goalies(t.to)};
   return withPicks(after,()=>{
     for(const ab of [t.from,t.to]){
+      if(goalies(ab)>maxG()&&goalies(ab)>gBefore[ab])return `${TM[ab].name} would have more than ${maxG()} goalies.`;
       const extra=d.mode==="snake"&&d.status!=="done"?0:0;
       const cnt=rosterOf(ab).length;if(cnt>d.rounds)return `${TM[ab].name} would have more than ${d.rounds} players.`;
       if(d.capOn){const open=Math.max(0,d.rounds-cnt);if(spent(ab)+open*MIN_SAL>d.cap)return `${TM[ab].name} would go over the cap${open?" once its open spots are filled at the minimum":""}.`}
@@ -1407,6 +1479,7 @@ function renderGrades(){
 function keeperCheck(ab,ids){
   const d=S.d,ps=ids.map(id=>S.by.get(String(id))).filter(Boolean);
   if(ps.length>(d.keepN||3))return `You can keep up to ${d.keepN||3}.`;
+  if(ps.filter(p=>p.p==="G").length>maxG())return `You can keep up to ${maxG()} goalies.`;
   if(d.capOn&&ps.reduce((a,p)=>a+capOf(p),0)+(d.rounds-ps.length)*MIN_SAL>d.cap)return "Those keepers leave too little cap space to fill the rest of the roster.";
   for(const t of tiersOf()){const c=ps.filter(p=>(p.o||0)>=t.lo&&(p.o||0)<=t.hi).length;if(c>t.max)return `Only ${t.max} player${t.max===1?"":"s"} rated ${t.lo}–${t.hi} allowed.`}
   if(d.posOn){const c={F:0,D:0,G:0};ps.forEach(p=>c[posGroup(p.p)]++);const need=Math.max(0,(d.minF||0)-c.F)+Math.max(0,(d.minD||0)-c.D)+Math.max(0,(d.minG||0)-c.G);if(need>d.rounds-ps.length)return "Those keepers leave too few spots to meet the position minimums."}
