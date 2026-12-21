@@ -150,7 +150,10 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px}details>
 .cmpt .best{color:var(--ok);font-weight:800}.cmpt .grp td{background:var(--soft);font-weight:700;color:var(--ink)}
 .lines{display:grid;gap:10px}.lline{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px;align-items:center}.lline.d{grid-template-columns:44px repeat(2,minmax(0,1fr))}.lline.g{grid-template-columns:44px repeat(2,minmax(0,1fr))}
 .lline b{font-family:"Saira Condensed";font-size:18px;color:var(--mute)}.lline select{font-size:13px;padding:8px 6px;min-height:40px}
-.clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}#luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
+.clockbar{grid-template-columns:auto minmax(0,1fr) auto auto}/* card shown after every pick; clicks pass through it so it never gets in the way */
+.pkcard{position:fixed;left:20px;bottom:20px;z-index:9;width:min(380px,calc(100vw - 32px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#0b0e13;border:1px solid var(--line);border-left:5px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none;animation:pkin .25s ease-out}
+.pkcard .grow{flex:1}.pkcard .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkcard .cond{font-size:24px}@keyframes pkin{from{opacity:0;transform:translateY(12px)}}
+#luBtn{white-space:nowrap;border-color:rgba(255,255,255,.3)}#luBody .lines{gap:6px}
 .lucell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 3px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}
 .lucell.open{background:none;border:1px dashed var(--line);color:var(--mute);font-weight:500}
 .lucell .ovr{width:32px;height:24px;font-size:15px}
@@ -201,6 +204,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar .oc{grid-column:2;grid-row:1/3}
   .clockbar .ctl:not(:empty){grid-column:1/-1;grid-row:3}
   .clockbar .ctl:empty{display:none}
+  .pkcard{left:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
+  .pkcard:not(.hide)~.toast{bottom:224px}
   #rHead h1{font-size:30px!important}
   #commCtl{width:100%}#commCtl button{flex:1}
   .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -427,6 +432,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
 <dialog id="cfDlg"><div class="dlgx"><h2 tabindex="-1" id="cfH"></h2><button class="ghost sm" type="button" id="cfX" aria-label="Close">✕</button></div><div id="cfBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" type="button" id="cfNo">Cancel</button><button type="button" id="cfYes"></button></div></dialog>
+<div class="pkcard hide" id="pkCard" role="status"></div>
 <div class="toast hide" id="toast" role="status"></div>
 
 <script src="config.js"></script>
@@ -452,6 +458,15 @@ const posGroup=p=>p==="G"?"G":p==="D"?"D":"F";
 const S={db:null,user:null,uid:null,owner:false,players:[],by:new Map(),drafts:[],code:null,d:null,teams:{},picks:[],bids:[],queues:{},names:{},tab:"draft",pos:"All",limit:60,unsub:[],busy:false,lastAuto:""};
 
 function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hide"),3500)}
+
+/* pick card: headshot, player and the team that took them. A new pick replaces the one showing. */
+function showPick(x){
+  const p=S.by.get(String(x.pid)),t=TM[x.team],el=$("pkCard");if(!p||!t||S.autoBusy)return;
+  const T=order().length,when=S.d.mode==="auction"?`Won for ${bidFmt(x.price)}`:`Round ${Math.floor(x.n/T)+1}, pick ${x.n%T+1}`;
+  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}</div></div>${badge(x.team)}`;
+  el.classList.add("hide");void el.offsetWidth;el.classList.remove("hide");
+  clearTimeout(showPick.t);showPick.t=setTimeout(hidePick,5000)}
+function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
 
 /* ---------- data ---------- */
 fetch("players.json").then(r=>r.json()).then(ps=>{
@@ -496,7 +511,7 @@ function route(){
 }
 addEventListener("hashchange",route);
 $("home").onclick=()=>{location.hash="";showHome()};
-function showHome(){S.unsub.forEach(u=>u());S.unsub=[];S.code=null;S.d=null;if(S.mock){S.mock=false;S.db=S.realDb}stopFlash();$("vHome").classList.remove("hide");$("vRoom").classList.add("hide");renderHome()}
+function showHome(){hidePick();S.unsub.forEach(u=>u());S.unsub=[];S.code=null;S.d=null;if(S.mock){S.mock=false;S.db=S.realDb}stopFlash();$("vHome").classList.remove("hide");$("vRoom").classList.add("hide");renderHome()}
 
 function renderHome(){
   if(!S.draftsLoaded)return;
@@ -526,13 +541,13 @@ $("createForm").onsubmit=async e=>{
 function openDraft(code){
   if(S.code===code)return;
   S.unsub.forEach(u=>u());S.unsub=[];
-  Object.assign(S,{code,d:null,teams:{},picks:[],bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
+  hidePick();Object.assign(S,{code,d:null,teams:{},picks:[],picksIn:false,bids:[],queues:{},limit:60,chat:[],chatLoaded:false,lotSeen:undefined,chatSeen:0,trades:[],tsel:null,alertKey:null});
   $("vHome").classList.add("hide");$("vRoom").classList.remove("hide");
   $("rName").textContent="Loading draft…";
   const base="drafts/"+code;
   S.unsub.push(S.db.doc(base).onSnapshot(s=>{if(!s.exists){if(!s.metadata.fromCache)$("rName").textContent="This draft no longer exists";return}S.d=s.data();checkLottery();if(!S.tabSet){S.tab=S.d.status==="lobby"?"lobby":"draft";S.tabSet=true}names([S.d.comm]);renderAll()}));
   S.unsub.push(S.db.collection(base+"/teams").onSnapshot(s=>{S.teams={};s.docs.forEach(d=>S.teams[d.id]=d.data());names(Object.values(S.teams).map(t=>t.gm));renderAll()}));
-  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id));if(S.d?.capOn&&old.size&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
+  S.unsub.push(S.db.collection(base+"/picks").onSnapshot(s=>{const old=new Set(S.picks.map(p=>p.id));S.picks=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n);renderAll();const nw=S.picks.filter(p=>!old.has(p.id)),first=!S.picksIn;S.picksIn=true;if(!first&&S.d&&nw.length===1&&!nw[0].keeper)showPick(nw[0]);if(S.d?.capOn&&!first&&nw.length===1){const ab=nw[0].team,ov=spent(ab)-S.d.cap,p=S.by.get(String(nw[0].pid));if(ov>0&&p&&!nw[0].keeper)toast(`${TM[ab].name} couldn't afford anyone they needed, so they took the cheapest option, ${p.n}. They're ${overBy(ov)} over the cap.`)}}));
   S.unsub.push(S.db.collection(base+"/bids").onSnapshot(s=>{S.bids=s.docs.map(d=>({...d.data(),_id:d.id}));renderAll()}));
   S.unsub.push(S.db.collection(base+"/chat").onSnapshot(s=>{const m=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);const fresh=S.chatLoaded?m.filter(x=>!S.chat.some(y=>y.id===x.id)&&x.uid!==S.uid):[];S.chat=m;if(!S.chatLoaded){S.chatLoaded=true;S.chatSeen=m.length}names(m.map(x=>x.uid));if(fresh.length&&S.tab!=="chat"&&!(S.tab==="draft"&&innerWidth>900))toast(`${nm(fresh[fresh.length-1].uid)}: ${fresh[fresh.length-1].text}`.slice(0,140));renderAll()}));
   S.unsub.push(S.db.collection(base+"/trades").onSnapshot(s=>{S.trades=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);renderAll()}));
