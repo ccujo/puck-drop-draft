@@ -384,6 +384,19 @@ main:has(#v-player:not([hidden])){padding-top:0}
 .seg{display:inline-flex;border:1px solid #c9cdd2;border-radius:6px;overflow:hidden}.seg button{background:#fff;color:var(--ink);border-radius:0;min-height:34px;padding:4px 14px;font-size:13px}.seg button[aria-pressed=true]{background:#111;color:#fff}
 .pt td,.pt th{padding:8px 8px;font-size:13px}.pt .nw{white-space:nowrap}.pt td small{display:block}.pt tr.tot td{font-weight:800;background:#f3f4f5}
 @media(max-width:700px){.pbw{grid-template-columns:auto minmax(0,1fr);gap:12px}.pbl{display:none}.pbh img{width:110px;height:110px}.pbh .hs{width:96px;height:96px}.psum{grid-template-columns:repeat(4,minmax(0,1fr))}.psl{grid-column:1/-1}.psc b{font-size:22px}}
+
+.awds{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.awd{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+.awi{background:linear-gradient(180deg,#f7f7f8,#e9ebee);display:grid;place-items:center;height:150px}.awi img{height:100%;width:100%;object-fit:contain}
+.awb{padding:14px;display:grid;gap:8px;align-content:start}.awb header{display:flex;gap:8px;align-items:center;justify-content:space-between}.awb h3{font-size:18px}
+.awb .pl{background:var(--soft);border-radius:4px;font-size:11px;font-weight:800;padding:2px 8px;text-transform:uppercase;white-space:nowrap}.awb .pl.po{background:#111;color:#fff}
+.crit{margin:0;font-size:13px;color:var(--mute)}
+.arace{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.arace li{display:grid;grid-template-columns:22px 36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.arace li.win{border-color:#111;background:#fafafa}.arace .ar{font-weight:800;text-align:center}.arace .al{width:36px;height:28px;object-fit:contain}
+.arace .an{display:grid;line-height:1.2;font-weight:700;font-size:14px}.arace .an .plk,.arace .an .lk{font-weight:700;text-align:left;color:var(--ink);text-decoration:none}.arace .an small{font-weight:500;color:var(--mute);font-size:12px}
+.arace .av{font-size:12px;font-weight:700;text-align:right;max-width:150px}
+.tro img{width:100%;height:80px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -927,7 +940,7 @@ function renderPlayer(n,gm){
 }
 /* ---------- player page (NHL.com style) ---------- */
 let PLKEY="",PLPO="",PLSEA=0,BIO=null,bioLoading=false;
-function loadBios(){if(BIO||bioLoading)return;bioLoading=true;fetch("bios.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{BIO=d||{};if(!$("v-player").hidden)renderPlayerPage()})}
+function loadBios(){if(BIO||bioLoading)return;bioLoading=true;fetch("bios.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{BIO=d||{};if(!$("v-player").hidden)renderPlayerPage();if(!$("v-awards").hidden)renderAwards()})}
 /* every game this player appeared in, for any GM (rosters change each season) */
 function logAll(n){
   const out=[];
@@ -1246,7 +1259,7 @@ function renderGMs(){
   const plTbl=mySk.length||myG.length?`<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:8px">Players this season</h3>
     ${mySk.length?`<div class="scroll"><table class="gmpl"><thead><tr><th>Skater</th><th class="num">GP</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th><th class="num">S</th><th class="num">PIM</th></tr></thead><tbody>${mySk.map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}"><td class="pn"><b>${esc(r.n)}</b> <small class="mute">${esc(posOf(r))}</small></td><td class="num">${r.gp}</td><td class="num">${r.g}</td><td class="num">${r.a}</td><td class="num"><b>${r.p}</b></td><td class="num">${r.pm==null?dsh:r.pm>0?"+"+r.pm:r.pm}</td><td class="num">${r.s}</td><td class="num">${r.pim??dsh}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${myG.length?`<div class="scroll" style="margin-top:10px"><table class="gmpl"><thead><tr><th>Goalie</th><th class="num">GP</th><th class="num">W</th><th class="num">L</th><th class="num">OTL</th><th class="num">SA</th><th class="num">SV%</th><th class="num">GAA</th><th class="num">SO</th></tr></thead><tbody>${myG.map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}"><td class="pn"><b>${esc(r.n)}</b></td><td class="num">${r.gp}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num">${r.o}</td><td class="num">${r.sa}</td><td class="num">${r.sa?p3(r.svp):dsh}</td><td class="num">${r.gaa==null?dsh:f2(r.gaa)}</td><td class="num">${r.so}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`:"";
-  const tro=AW.filter(a=>a.gm===id);
+  const tro=AW.filter(a=>a.gm===id).concat(awardWinners().filter(x=>x.gm===id).map(x=>({a:x.d[1],s:CUR,img:x.d[2],who:x.w.r?fullName(x.w.r.n,x.w.r.ab):""})));
   const hist=SEASONS.map(S=>{const t=standings(S.n),i=t.findIndex(x=>x.id===id);return{S,t:t[i],i,v:vs(S.n)[id]}});
   const lastTxt=g=>{const w=winner(g)===id;return `${fmt(g.d,g.s!==CUR)}: ${w?"W":g.ot&&!g.po?"OTL":"L"} ${w?ws(g):ls(g)}–${w?ls(g):ws(g)}${g.po?`, ${g.po}`:""}`};
   const rcard=(h,r,why)=>`<div class="rival"><h4>${h}</h4>${r?`${tm(r.op)}<div class="small">${r.w}-${r.l}-${r.o} in ${r.gp} games · ${r.gf}–${r.ga} goals</div><div class="small mute">${why}</div>`:`<div class="empty">Not enough games yet.</div>`}</div>`;
@@ -1269,7 +1282,7 @@ function renderGMs(){
     </div>
     <div>
       <h3 style="margin-bottom:10px">Trophy case</h3>
-      ${tro.length?`<div class="trophies">${tro.map(t=>`<div class="tro">${cup(TROPHY[t.a])}<b>${esc(t.a)}</b><span class="mute">Season ${t.s}</span></div>`).join("")}</div>`:`<p class="empty">The shelf is empty. For now.</p>`}
+      ${tro.length?`<div class="trophies">${tro.map(t=>`<div class="tro">${t.img?`<img src="${NHLIMG+t.img}.png" alt="" loading="lazy">`:cup(TROPHY[t.a])}<b>${esc(t.a)}</b>${t.who?`<span>${esc(t.who)}</span>`:""}<span class="mute">Season ${t.s}</span></div>`).join("")}</div>`:`<p class="empty">The shelf is empty. For now.</p>`}
       <h3 style="margin:20px 0 10px">Season by season</h3>
       <div class="panel scroll"><table><thead><tr><th>Season</th><th>Team</th><th class="num">Record</th><th class="num">P%</th><th class="num">Finish</th></tr></thead><tbody>
       ${hist.map(h=>`<tr><td>S${h.S.n}${h.S.cur?" (now)":""}</td><td><span class="tm"><img src="${logo(TEAMOF[h.S.n][id])}" alt=""><small class="hide-s">${esc(TEAM[TEAMOF[h.S.n][id]][0])}</small></span></td><td class="num">${recStr(h.t)}</td><td class="num">${p3(h.t.pp)}</td><td class="num">${ord(h.i+1)}</td></tr>`).join("")}
@@ -1299,6 +1312,66 @@ function records(){
   R.push({h:"Stingiest defence",v:(stg.x.ga/stg.x.gp).toFixed(2),t:`Goals against per game. ${GM[stg.x.id].n}, season ${stg.s}`});}
   return R;
 }
+/* ---------- NHL awards, by formula ----------
+   Regular-season awards show a top-3 race and lock when the regular season is over (every scheduled game played, or playoffs started).
+   The Stanley Cup and Conn Smythe lock when the Final is won. */
+const NHLIMG="https://media.d3.nhle.com/image/private/t_ratio16_9-size30/f_png/";
+const AWD=[
+ ["cup","Stanley Cup","v1695924863/prd/ebp3poz5fofjcmnacml7","Won the Final.","gm",1],
+ ["pres","Presidents' Trophy","v1695924997/prd/x1mprextlw6pcviwpvsb","Best regular season record (points %).","gm"],
+ ["conn","Conn Smythe Trophy","v1695926849/prd/p5pfvgmrygsg09o8urz4","Playoff MVP: most playoff points. A goalie earns 2 per win and 2 per shutout.","pl",1],
+ ["hart","Hart Memorial Trophy","v1695927094/prd/baeeuih0zlmaqquouskl","Most valuable: points, plus half a point per goal, plus 10 × his share of his team's goals.","pl"],
+ ["ross","Art Ross Trophy","v1695928289/prd/bhbnqzpsbkhkgieqrf44","Most points. Ties go to more goals.","pl"],
+ ["rich","Maurice Richard Trophy","v1695929449/prd/drntbwfpk4u5kr4uk3uj","Most goals.","pl"],
+ ["vez","Vezina Trophy","v1695927473/prd/m0mpwpdhyrtytyh2ipzo","Best save % (minimum games below). Ties go to lower GAA.","pl"],
+ ["norris","James Norris Memorial Trophy","v1695927800/prd/ygevr2huhoweia9oewrn","Defenceman with the most points plus half his +/-.","pl"],
+ ["calder","Calder Memorial Trophy","v1695927295/prd/nrsoo4jg73uxebijljyc","Most points by a first-year player: no NHL games before 2026-27.","pl"],
+ ["selke","Frank J. Selke Trophy","v1695928572/prd/kcuxgsy6976rlktlmqvo","Forward with the best +/-, plus 10 × (faceoff % − 50%) and 0.05 per hit.","pl"],
+ ["byng","Lady Byng Memorial Trophy","v1695928734/prd/alntrl7bksuus9vjyccj","Points minus half his penalty minutes.","pl"],
+ ["jenn","William M. Jennings Trophy","v1695930156/prd/ahnjedby31kr98db8xe2","Fewest goals against per game.","gm"]
+];
+function isRookie(n,ab){const m=mugOf(n,ab);if(!m)return true;const b=BIO&&BIO[m[0].split("/")[2]];if(!b||b[8]==null)return false;return b[8]===0||b[8]>=20262027}
+function seasonOver(){if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
+function awardRace(k){
+  const SS=statsFor(CUR),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
+  const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),mxg=Math.max(0,...gk.map(r=>r.gp)),mng=Math.max(1,Math.ceil(mxg*.4));
+  const P=(list,score,val)=>list.map(r=>({r,sc:score(r),v:val(r)})).filter(x=>Number.isFinite(x.sc)).sort((a,b)=>b.sc-a.sc||b.r.g-a.r.g||(a.r.gp-b.r.gp));
+  const F=x=>x==null?0:x,pm=r=>r.pm==null?"":` · ${r.pm>0?"+":""}${r.pm} +/-`;
+  switch(k){
+    case "ross":return P(sk,r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
+    case "rich":return P(sk,r=>r.g+r.p/1000,r=>`${r.g} G`);
+    case "hart":return P(sk,r=>r.p+.5*r.g+10*(GF[r.gm]?r.p/GF[r.gm]:0),r=>`${r.p} PTS · in on ${GF[r.gm]?Math.round(r.p/GF[r.gm]*100):0}% of team goals`);
+    case "norris":return P(sk.filter(r=>r.pos==="D"),r=>r.p+.5*F(r.pm),r=>`${r.p} PTS${pm(r)}`);
+    case "selke":return P(sk.filter(r=>r.pos!=="D"&&r.gp>=mns),r=>F(r.pm)+(r.fot>=20&&r.fop!=null?10*(r.fop-.5):0)+.05*F(r.hit),r=>`${r.pm==null?"–":(r.pm>0?"+":"")+r.pm} +/-${r.fop!=null&&r.fot?` · ${pc(r.fop)}% FO`:""}${r.hit!=null?` · ${r.hit} hits`:""}`);
+    case "byng":return P(sk.filter(r=>r.gp>=mns),r=>r.p-.5*F(r.pim),r=>`${r.p} PTS · ${r.pim??0} PIM`);
+    case "calder":return P(sk.filter(r=>isRookie(r.n,r.ab)),r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
+    case "vez":return gk.filter(r=>r.gp>=mng&&r.sa).map(r=>({r,sc:r.svp*1000-r.gaa/100,v:`${p3(r.svp)} SV% · ${f2(r.gaa)} GAA`})).sort((a,b)=>b.sc-a.sc);
+    case "jenn":return st.filter(t=>t.gp).map(t=>({id:t.id,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} GA per game`})).sort((a,b)=>b.sc-a.sc);
+    case "pres":return st.filter(t=>t.gp).map(t=>({id:t.id,sc:t.pp*1000+t.pts,v:`${recStr(t)} · ${p3(t.pp)} P%`})).sort((a,b)=>b.sc-a.sc);
+    case "conn":{const PS=statsFor(CUR,"po");return PS.sk.filter(r=>r.gp).map(r=>({r,sc:r.p+r.g/1000,v:`${r.p} PTS · ${r.g} G`})).concat(PS.gk.filter(r=>r.gp).map(r=>({r,sc:2*r.w+2*r.so,v:`${r.w} W · ${r.so} SO · ${p3(r.svp)} SV%`}))).sort((a,b)=>b.sc-a.sc)}
+    case "cup":{const f=seriesOf("Final").find(m=>m.won);if(f)return [{id:f.won,sc:1,v:"Won the Final"},{id:f.p.find(x=>x!==f.won),sc:0,v:"Lost in the Final"}];
+      /* still alive: anyone who hasn't lost a playoff series yet */
+      const lost=new Set();STAGES.forEach(stg=>seriesOf(stg).forEach(m=>{if(m.won)lost.add(m.p.find(x=>x!==m.won))}));
+      const alive=[...new Set(playoffs().flatMap(g=>[g.h,g.a]))].filter(id=>!lost.has(id));return alive.map(id=>({id,sc:0,v:"Still alive"}))}
+  }
+  return [];
+}
+const awardLocked=d=>d[5]?seriesOf("Final").some(m=>m.won):seasonOver();
+function awardWinners(){/* locked awards and who won them, for the GM trophy case */
+  if(!LG||LG.demo)return [];
+  return AWD.filter(awardLocked).map(d=>{const w=awardRace(d[0])[0];return w?{d,w,gm:w.id||w.r.gm}:null}).filter(Boolean);
+}
+function awardCard(d){
+  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
+  const row=(x,i)=>{const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
+    return `<li class="${lock&&i===0?"win":""}"><span class="ar">${lock&&i===0?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
+      <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(ab)} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
+  const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
+  return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
+    <div class="awb"><header><h3>${esc(name)}</h3><span class="pl ${lock?"po":""}">${lock?"Winner":k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
+    <p class="crit">${esc(crit)}${minNote}</p>
+    ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
+}
 function renderAwards(){
   const st=standings(CUR),V=vs(CUR);
   const gf=[...st].sort((a,b)=>b.gf-a.gf)[0],ga=[...st].sort((a,b)=>a.ga/a.gp-b.ga/b.gp)[0];
@@ -1306,10 +1379,12 @@ function renderAwards(){
   const past=SEASONS.filter(s=>!s.cur).reverse();
   const champs={};AW.filter(a=>a.a==="Champion").forEach(a=>champs[a.gm]=(champs[a.gm]||0)+1);
   const mx=Math.max(...Object.values(champs));
+  loadBios();
   $("v-awards").innerHTML=`
-  <div class="sechead"><div><h2>Awards</h2><p>Rosters reset every season. The hardware stays.</p></div></div>
-  <div class="awgrid">
-    <div class="awcard"><header><h3>Season ${CUR}</h3><span class="mute small">Leaders so far</span></header><ul>${cur.map(([a,id,n])=>`<li><span>${cup(TROPHY[a],1)}${esc(a)}<br><span class="mute">${esc(n)}</span></span>${tm(id)}</li>`).join("")}</ul></div>
+  <h1 class="pgt">Awards</h1>
+  ${LG.demo?"":`<h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.map(awardCard).join("")}</div>`}
+  <div class="awgrid" style="margin-top:20px">
+    ${LG.demo?`<div class="awcard"><header><h3>Season ${CUR}</h3><span class="mute small">Leaders so far</span></header><ul>${cur.map(([a,id,n])=>`<li><span>${cup(TROPHY[a],1)}${esc(a)}<br><span class="mute">${esc(n)}</span></span>${tm(id)}</li>`).join("")}</ul></div>`:""}
     ${past.map(S=>`<div class="awcard"><header><h3>Season ${S.n}</h3><span class="mute small">Final</span></header><ul>${AW.filter(a=>a.s===S.n).map(a=>`<li><span>${cup(TROPHY[a.a],1)}${esc(a.a)}<br><span class="mute">${esc(a.note)}</span></span>${tm(a.gm,S.n)}</li>`).join("")}</ul></div>`).join("")}
   </div>
   <div class="sechead" style="margin-top:30px"><div><h2>League records</h2><p>All seasons. Updates as results are entered.</p></div></div>
