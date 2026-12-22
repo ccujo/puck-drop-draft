@@ -1349,7 +1349,7 @@ function isRookie(n,ab){const m=mugOf(n,ab);if(!m)return true;const b=BIO&&BIO[m
 function seasonOver(){if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
 function awardRace(k){
   const SS=statsFor(CUR),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
-  const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),mng=4;/* goalie awards: minimum 4 games (Curtis) */
+  const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),GP=Object.fromEntries(st.map(t=>[t.id,t.gp])),mng=r=>Math.max(1,Math.ceil(.4*(FMT?totalGames(r.gm):GP[r.gm]||0)));/* goalie awards: 40% of the team's games (Curtis) */
   const P=(list,score,val)=>list.map(r=>({r,sc:score(r),v:val(r)})).filter(x=>Number.isFinite(x.sc)).sort((a,b)=>b.sc-a.sc||b.r.g-a.r.g||(a.r.gp-b.r.gp));
   const F=x=>x==null?0:x,pm=r=>r.pm==null?"":` · ${r.pm>0?"+":""}${r.pm} +/-`;
   switch(k){
@@ -1360,9 +1360,9 @@ function awardRace(k){
     case "selke":return P(sk.filter(r=>r.pos!=="D"&&r.gp>=mns),r=>F(r.pm)+(r.fot>=20&&r.fop!=null?10*(r.fop-.5):0)+.05*F(r.hit),r=>`${r.pm==null?"–":(r.pm>0?"+":"")+r.pm} +/-${r.fop!=null&&r.fot?` · ${pc(r.fop)}% FO`:""}${r.hit!=null?` · ${r.hit} hits`:""}`);
     case "byng":return P(sk.filter(r=>r.gp>=mns),r=>r.p-.5*F(r.pim),r=>`${r.p} PTS · ${r.pim??0} PIM`);
     case "calder":return P(sk.filter(r=>isRookie(r.n,r.ab)),r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
-    case "vez":return gk.filter(r=>r.gp>=mng&&r.sa).map(r=>({r,sc:r.svp*1000-r.gaa/100,v:`${p3(r.svp)} SV% · ${f2(r.gaa)} GAA`})).sort((a,b)=>b.sc-a.sc);
+    case "vez":return gk.filter(r=>r.gp>=mng(r)&&r.sa).map(r=>({r,sc:r.svp*1000-r.gaa/100,v:`${p3(r.svp)} SV% · ${f2(r.gaa)} GAA`})).sort((a,b)=>b.sc-a.sc);
     case "jenn":/* the goalie who played the most for the team allowing the fewest goals per game */
-      return st.filter(t=>t.gp).map(t=>{const g=gk.filter(r=>r.gm===t.id&&r.gp>=mng).sort((a,b)=>b.gp-a.gp)[0];return g?{r:g,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} team GA per game`}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+      return st.filter(t=>t.gp).map(t=>{const g=gk.filter(r=>r.gm===t.id&&r.gp>=mng(r)).sort((a,b)=>b.gp-a.gp)[0];return g?{r:g,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} team GA per game`}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
     case "pres":return st.filter(t=>t.gp).map(t=>({id:t.id,sc:t.pp*1000+t.pts,v:`${recStr(t)} · ${p3(t.pp)} P%`})).sort((a,b)=>b.sc-a.sc);
     case "conn":{const PS=statsFor(CUR,"po");return PS.sk.filter(r=>r.gp).map(r=>({r,sc:r.p+r.g/1000,v:`${r.p} PTS · ${r.g} G`})).concat(PS.gk.filter(r=>r.gp).map(r=>({r,sc:2*r.w+2*r.so,v:`${r.w} W · ${r.so} SO · ${p3(r.svp)} SV%`}))).sort((a,b)=>b.sc-a.sc)}
     case "cup":{const f=seriesOf("Final").find(m=>m.won);if(f)return [{id:f.won,sc:1,v:"Won the Final"},{id:f.p.find(x=>x!==f.won),sc:0,v:"Lost in the Final"}];
@@ -1385,7 +1385,7 @@ function awardCard(d){
   const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
   return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
     <div class="awb"><header><h3>${esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
-    ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 4 games.":"No goalie has played 4 games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
+    ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 40% of his team's games.":"No goalie has played 40% of his team's games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
 }
 function renderAwards(){
   const st=standings(CUR),V=vs(CUR);
