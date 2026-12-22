@@ -553,18 +553,6 @@ TUL|Tulsa Oilers|002868|F47A38
 WHL|Wheeling Nailers|111111|FFB81C
 WIC|Wichita Thunder|003DA5|FFB81C
 WOR|Worcester Railers|0057B8|A2AAAD`],
-["PWHL","PWHL",`BOS|Boston Fleet|173F35|7FC7B0
-DET|Detroit Clutch|1C1C1C|C8102E
-HAM|Hamilton Havoc|7A1F2B|F2A33A
-MIN|Minnesota Frost|3B2269|A183C9
-MTL|Montreal Victoire|7F1E32|D9C9B0
-NY|New York Sirens|00797C|F28C28
-OTT|Ottawa Charge|A6192E|FFB81C
-SJ|San Jose Sea Lions|0B2545|F7931E
-SEA|Seattle Torrent|0D5257|E9E1CF
-TOR|Toronto Sceptres|13294B|FFC72C
-VAN|Vancouver Goldeneyes|0B4C84|E9E1CF
-VGS|Vegas Vanguards|14213D|F6A21B`],
 ["SHL","SHL (Sweden)",`BIF|Brynäs IF|111111|FFC72C
 DIF|Djurgårdens IF|002F6C|FFCD00
 FBK|Färjestad BK|00573F|FFC72C
@@ -682,9 +670,9 @@ SHA|Shawinigan Cataractes|003087|FFC72C
 SHE|Sherbrooke Phoenix|003087|A2AAAD
 VDO|Val-d'Or Foreurs|00573F|FFC72C
 VIC|Victoriaville Tigres|111111|FFC72C`]];
-const XLOGO=["PWHL"]; /* leagues with logo files in logos/x/ */
+const NOLOGO=["SHL_LHC","SHL_MAL","HA_MOD","HA_OIK","HA_SSK","HA_VIK","HA_VIM","HA_VIS","NL_BIE","NL_KLO","NL_ZUG","NL_GEN","NL_AJO","NL_AMB","NL_DAV","NL_FRI","NL_LUG","NL_LAU","NL_BER","NL_RAP","NL_SCL","NL_ZSC","CZ_LIB","CZ_MBL","CZ_PCE","CZ_KVA","CZ_KOM","CZ_LIT","CZ_CBU","CZ_TRI","CZ_OLO","CZ_PLZ","CZ_SPA","CZ_VIT","CZ_MHK","CZ_KLA","WHL_BDN","WHL_KEL","WHL_PEN","WHL_SAS","OHL_BRM"]; /* teams with no file in logos/x/: they show their letters on the team colour */
 const TM=Object.fromEntries(TEAMS.map(t=>[t[0],{ab:t[0],sh:t[0],lg:"NHL",name:t[1],c1:t[2],c2:t[3],img:`logos/${t[0]}.svg`}]));
-for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,name,c1,c2]=r.split("|"),ab=lg+"_"+sh;TM[ab]={ab,sh,lg,name,c1:"#"+c1,c2:"#"+c2,img:XLOGO.includes(lg)?`logos/x/${ab}.webp`:null}}
+for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,name,c1,c2]=r.split("|"),ab=lg+"_"+sh;TM[ab]={ab,sh,lg,name,c1:"#"+c1,c2:"#"+c2,img:NOLOGO.includes(ab)?null:`logos/x/${ab}.webp`}}
 const MIN_SAL=850000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1155,7 +1143,7 @@ function picksAway(ab){
   const f=new Set(S.picks.map(p=>p.n)),end=totalPicks();
   for(let n=S.d.pick,k=0;n<end;n++){if(n>S.d.pick&&f.has(n))continue;if(teamAt(n)===ab)return k;k++}
   return null}
-const nick=ab=>["SHL","HA","NL","CZ"].includes(TM[ab].lg)?TM[ab].name:TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|Wolf Pack|Silver Knights|Swamp Rabbits|Solar Bears|Ghost Pirates|Knight Monsters|Sea Lions|Sea Dogs|Wheat Kings|Oil Kings|\S+)$/)[0];
+const nick=ab=>["SHL","HA","NL","CZ"].includes(TM[ab].lg)?TM[ab].name:TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|Wolf Pack|Silver Knights|Swamp Rabbits|Solar Bears|Ghost Pirates|Knight Monsters|Sea Dogs|Wheat Kings|Oil Kings|\S+)$/)[0];
 function renderHead(){
   keepAwake();
   const d=S.d,me=myTeam();
