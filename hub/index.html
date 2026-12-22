@@ -396,6 +396,7 @@ main:has(#v-player:not([hidden])){padding-top:0}
 .arace li.win{border-color:#111;background:#fafafa}.arace .ar{font-weight:800;text-align:center}.arace .al{width:36px;height:28px;object-fit:contain}
 .arace .an{display:grid;line-height:1.2;font-weight:700;font-size:14px}.arace .an .plk,.arace .an .lk{font-weight:700;text-align:left;color:var(--ink);text-decoration:none}.arace .an small{font-weight:500;color:var(--mute);font-size:12px}
 .arace .av{font-size:12px;font-weight:700;text-align:right;max-width:150px}
+.gmh{margin:14px 0 8px;font-size:15px}
 .tro img{width:100%;height:80px;object-fit:contain}
 </style>
 </head>
@@ -1232,7 +1233,18 @@ function renderMoves(){
 }
 
 /* ---------- GM pages ---------- */
-let gmSel="";
+let gmSel="",gmPo="";
+const GMT={gsk:["p",-1],ggk:["gp",-1],ask:["p",-1],agk:["gp",-1]},SORT_ASC=["n","gm","id","pos","gaa","l","ga","o","sa","gag","sag"];
+/* sortable stats table, same columns as the Stats tab, without the GM column */
+document.addEventListener("change",e=>{if(e.target.id==="gmPo"){gmPo=e.target.value;renderGMs()}});
+function statTable(rows,mode,tag){
+  if(!rows.length)return "";
+  const cols=COLS[mode].filter(c=>c[0]!=="gm"),[sk,dir]=GMT[tag];
+  rows=[...rows].sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null||y==null)return (x==null)-(y==null)||b.gp-a.gp;return (typeof x==="string"?x.localeCompare(y):x-y)*dir||(b.gp-a.gp)||(b.ovr||0)-(a.ovr||0)});
+  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
+  return `<div class="panel scroll stt" style="margin-bottom:12px"><table><thead><tr><th class="num">#</th>${cols.map(([k,n,f])=>`<th class="${f===0?"":"num"}"><button type="button" class="sortb${k===sk?" on":""}" data-gsort="${tag}|${k}" aria-label="Sort by ${n}">${n}${k===sk?(dir<0?" ▼":" ▲"):""}</button></th>`).join("")}</tr></thead>
+  <tbody>${rows.map((r,i)=>`<tr class="plrow" data-plr="${esc(r.n+"|"+r.gm)}"><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
 function h2h(id){
   const R={};
   allGames().filter(g=>g.h===id||g.a===id).forEach(g=>{
@@ -1256,9 +1268,10 @@ function renderGMs(){
   const todoF=FMT?GMS.filter(g=>g.id!==id).map(g=>({id:g.id,n:Math.max(0,sched(id,g.id)-(playedN[g.id]||0))})).filter(x=>x.n):[];
   const leftN=todoF.reduce((a,x)=>a+x.n,0),dvName=FMT&&FMT.divs[DIV[id]]?FMT.divs[DIV[id]].n:"";
   const SS=statsFor(CUR),mySk=SS.sk.filter(r=>r.gm===id).sort((a,b)=>b.p-a.p||b.g-a.g||b.gp-a.gp||(b.ovr||0)-(a.ovr||0)),myG=SS.gk.filter(r=>r.gm===id).sort((a,b)=>b.gp-a.gp||(b.ovr||0)-(a.ovr||0)),dsh=`<span class="mute">–</span>`;
-  const plTbl=mySk.length||myG.length?`<div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:8px">Players this season</h3>
-    ${mySk.length?`<div class="scroll"><table class="gmpl"><thead><tr><th>Skater</th><th class="num">GP</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th><th class="num">S</th><th class="num">PIM</th></tr></thead><tbody>${mySk.map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}"><td class="pn"><b>${esc(r.n)}</b> <small class="mute">${esc(posOf(r))}</small></td><td class="num">${r.gp}</td><td class="num">${r.g}</td><td class="num">${r.a}</td><td class="num"><b>${r.p}</b></td><td class="num">${r.pm==null?dsh:r.pm>0?"+"+r.pm:r.pm}</td><td class="num">${r.s}</td><td class="num">${r.pim??dsh}</td></tr>`).join("")}</tbody></table></div>`:""}
-    ${myG.length?`<div class="scroll" style="margin-top:10px"><table class="gmpl"><thead><tr><th>Goalie</th><th class="num">GP</th><th class="num">W</th><th class="num">L</th><th class="num">OTL</th><th class="num">SA</th><th class="num">SV%</th><th class="num">GAA</th><th class="num">SO</th></tr></thead><tbody>${myG.map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}"><td class="pn"><b>${esc(r.n)}</b></td><td class="num">${r.gp}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num">${r.o}</td><td class="num">${r.sa}</td><td class="num">${r.sa?p3(r.svp):dsh}</td><td class="num">${r.gaa==null?dsh:f2(r.gaa)}</td><td class="num">${r.so}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`:"";
+  const plTbl=`<div class="psh" style="margin-top:6px"><h3 style="flex:1">Players</h3><select id="gmPo" aria-label="Regular season or playoffs"><option value="">Regular season</option><option value="po"${gmPo==="po"?" selected":""}>Playoffs</option><option value="all"${gmPo==="all"?" selected":""}>Combined</option></select></div>
+    ${(()=>{const T=statsFor(CUR,gmPo),A=statsFor("*",gmPo),f=r=>r.gm===id;
+      return `<h4 class="gmh">This season</h4>${statTable(T.sk.filter(f),"sk","gsk")}${statTable(T.gk.filter(f),"gk","ggk")}
+      <h4 class="gmh">All-time with ${esc(GM[id].n)}</h4>${statTable(A.sk.filter(f).filter(r=>r.gp),"sk","ask")}${statTable(A.gk.filter(f).filter(r=>r.gp),"gk","agk")}`})()}`;
   const tro=AW.filter(a=>a.gm===id).concat(awardWinners().filter(x=>x.gm===id).map(x=>({a:x.d[1],s:CUR,img:x.d[2],who:x.w.r?fullName(x.w.r.n,x.w.r.ab):""})));
   const hist=SEASONS.map(S=>{const t=standings(S.n),i=t.findIndex(x=>x.id===id);return{S,t:t[i],i,v:vs(S.n)[id]}});
   const lastTxt=g=>{const w=winner(g)===id;return `${fmt(g.d,g.s!==CUR)}: ${w?"W":g.ot&&!g.po?"OTL":"L"} ${w?ws(g):ls(g)}–${w?ls(g):ws(g)}${g.po?`, ${g.po}`:""}`};
@@ -1400,7 +1413,7 @@ const PINFO={"A. Matthews|TOR":["Auston Matthews","C",0],"W. Nylander|TOR":["Wil
 const ST={mode:"home",lead:{sk:{c:"p",i:0},gk:{c:"gaa",i:0},d:{c:"p",i:0},tm:{c:"pp",i:0}},season:1,po:"",pos:"",gm:"",q:"",sort:{sk:["p",-1],gk:["svp",-1],tm:["pts",-1]}};
 function statsFor(s,po=""){/* po: "" regular season, "po" playoffs, "all" both */
   const sk={},gk={},tm={};GMS.forEach(g=>tm[g.id]={id:g.id,gp:0,w:0,l:0,o:0,gf:0,ga:0,sf:0,sa:0,ppg:0,ppo:0,pkga:0,pko:0,fo:0,hits:0,pim:0});
-  for(const g of (po==="po"?playoffs():po==="all"?allGames().concat(playoffs()):allGames()).filter(x=>x.s===s)){
+  for(const g of (po==="po"?playoffs():po==="all"?allGames().concat(playoffs()):allGames()).filter(x=>s==="*"||x.s===s)){/* s "*" = every season */
     const B=boxOf(g);
     for(const t of ["a","h"]){const me=g[t],o=t==="a"?"h":"a",T=tm[me],mf=t==="a"?rga(g):rgh(g),mg=t==="a"?rgh(g):rga(g),won=winner(g)===me;
       T.gp++;T.gf+=mf;T.ga+=mg;won?T.w++:g.ot&&!g.po?T.o++:T.l++;
@@ -1412,12 +1425,12 @@ function statsFor(s,po=""){/* po: "" regular season, "po" playoffs, "all" both *
       const mine=B.goals.filter(x=>x.t===t),oppReg=t==="a"?rgh(g):rga(g);
       mine.forEach((x,ix)=>{if(x.pp){add(x.n,"ppg");x.as.forEach(a=>add(a,"ppa"))}if(x.sh){add(x.n,"shg");x.as.forEach(a=>add(a,"sha"))}if(x.p>3)add(x.n,"otg");if(won&&ix===oppReg)add(x.n,"gwg")});
       const hasGoals=B.goals.length>0||(g.hs+g.as===0);
-      B.sk[t].forEach(p=>{const k=p.n+"|"+me,r=sk[k]??={n:p.n,gm:me,ab:TEAMOF[s][me],pos:p.pos,gp:0,g:0,a:0,s:0,ppg:0,ppp:0,shg:0,shp:0,otg:0,gwg:0,gx:0,pm:0,pim:0,toi:0,hit:0,fot:0,fow:0,nx:{}};
+      B.sk[t].forEach(p=>{const k=p.n+"|"+me,r=sk[k]??={n:p.n,gm:me,ab:TEAMOF[g.s][me],pos:p.pos,gp:0,g:0,a:0,s:0,ppg:0,ppp:0,shg:0,shp:0,otg:0,gwg:0,gx:0,pm:0,pim:0,toi:0,hit:0,fot:0,fow:0,nx:{}};
         r.gp++;r.g+=p.g;r.a+=p.a;r.s+=p.s;const c=cnt[p.n]||{};
         const ppg=p.ppg??c.ppg??0,shg=p.shg??c.shg??0;r.ppg+=ppg;r.shg+=shg;
         if(hasGoals){r.gx++;r.ppp+=(c.ppg||0)+(c.ppa||0);r.shp+=(c.shg||0)+(c.sha||0);r.otg+=c.otg||0;r.gwg+=c.gwg||0}
         ["pm","pim","toi","hit","fot","fow"].forEach(k=>{if(p[k]!=null){r[k]+=p[k];r.nx[k]=(r.nx[k]||0)+1}})});
-      B.gl[t].forEach((p,ix)=>{if(ix>0&&!p.sa&&!p.toi)return;/* backup who never played */const k=p.n+"|"+me,r=gk[k]??={n:p.n,gm:me,ab:TEAMOF[s][me],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0};r.gp++;r.sa+=p.sa;r.sv+=p.sv;
+      B.gl[t].forEach((p,ix)=>{if(ix>0&&!p.sa&&!p.toi)return;/* backup who never played */const k=p.n+"|"+me,r=gk[k]??={n:p.n,gm:me,ab:TEAMOF[g.s][me],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0};r.gp++;r.sa+=p.sa;r.sv+=p.sv;
         if(ix===0){won?r.w++:g.ot&&!g.po?r.o++:r.l++;if(p.sa&&p.sa===p.sv&&B.gl[t].length===1)r.so++}});
     }
   }
@@ -1535,6 +1548,7 @@ document.addEventListener("click",e=>{
   else if(b.dataset.lc){const [k,c]=b.dataset.lc.split("|");ST.lead[k]={c,i:0};renderStats()}
   else if(b.dataset.li){const [k,i]=b.dataset.li.split("|");if(k!=="tm"&&b.classList.contains("sel")){const f=b.closest(".lcard")?.querySelector(".feat[data-plr]");if(f){openPl(f.dataset.plr);return}}ST.lead[k].i=+i;renderStats();document.querySelector(`[data-li="${k}|${i}"]`)?.focus()}
   else if(b.dataset.tab){ST.mode=b.dataset.tab;ST.pos=b.dataset.tpos||"";const k=b.dataset.tsort;ST.sort[ST.mode]=[k,["gaa"].includes(k)?1:-1];renderStats();scrollTo(0,0)}
+  else if(b.dataset.gsort){const [t,k]=b.dataset.gsort.split("|"),c=GMT[t];GMT[t]=c[0]===k?[k,-c[1]]:[k,SORT_ASC.includes(k)?1:-1];const y=scrollY;renderGMs();scrollTo(0,y)}
   else if(b.dataset.sort){const k=b.dataset.sort,c=ST.sort[ST.mode];ST.sort[ST.mode]=c[0]===k?[k,-c[1]]:[k,["n","gm","id","pos","gaa","l","ga","o","sa","gag","sag"].includes(k)?1:-1];renderStats()}
   else if(b.hasAttribute("data-more")){recapN+=18;renderRecaps()}
   else if(b.dataset.mf){moveFilter=b.dataset.mf;renderMoves()}
