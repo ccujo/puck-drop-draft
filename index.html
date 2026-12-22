@@ -78,7 +78,7 @@ label.chk input{width:20px;height:20px;min-height:0}
 .bar .t i{position:absolute;inset:0 auto 0 0;border-radius:4px}
 .bar b{text-align:right}
 .badge.sm{width:30px;height:30px;font-size:12px;border-radius:8px}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin:18px 0 40px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin:18px auto 40px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .filters label.chk{white-space:nowrap}.filters input{flex:1 1 150px;width:auto}.filters select{width:auto;max-width:100%}.filters #sort,.filters #team,.filters #xcSel{flex:1 1 130px;min-width:0}
 .advg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
@@ -124,8 +124,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tslot.mine{outline:3px solid var(--gold)}
 .tslot .badge{width:48px;height:48px}
 .board{overflow-x:auto;margin:18px 0 40px}
-.board table{min-width:max-content}
+.board table{width:100%;border-collapse:separate;border-spacing:0}
 .board td,.board th{border:1px solid var(--line);min-width:130px;font-size:13px;vertical-align:top}
+.board.snake tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;width:38px;background:var(--soft);background-clip:padding-box}
 .board td.now{outline:3px solid var(--red);outline-offset:-3px}
 .board th{background:var(--soft);color:var(--ink)}
 .auction{background:var(--card);border:2px solid var(--red);border-radius:16px;padding:16px;margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
@@ -254,7 +255,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar.mine{border-color:var(--gold);background:linear-gradient(90deg,#3a2c00,#0d131b)}.clockbar.mine .oc .cond{color:var(--gold)}
   #pool .mpos{display:block;line-height:1.3}#pool .pname{line-height:1.25;display:block}#pool td.num{font-size:12.5px}#pool td .row{gap:4px}#pool td [data-info]{gap:6px!important}#pool button[data-pick],#pool button[data-nom]{padding:6px 7px}
   #posChips{flex-wrap:nowrap;gap:5px}#posChips button{flex:1 1 auto;padding:6px 7px}
-  .board tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;background:var(--soft);background-clip:padding-box}.board table{border-collapse:separate;border-spacing:0}
+  .prof .ph{gap:12px;padding:16px 14px 0}.prof .ph .head{width:84px!important;height:84px!important}.prof .ph .small{line-height:1.3}
+  #grades th,#grades td{padding:8px 4px}#grades th{font-size:12px}#grades .gr{width:36px;font-size:22px}#grades td .row{gap:6px}
+  .board table{min-width:max-content;width:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -488,12 +491,16 @@ const TM=Object.fromEntries(TEAMS.map(t=>[t[0],{ab:t[0],name:t[1],c1:t[2],c2:t[3
 const MIN_SAL=850000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* shared time: a device whose own clock is off would run the pick timer early or late, so correct it from the server's clock */
+let skew=0;const tnow=()=>Date.now()+skew;
+(async()=>{try{const a=Date.now(),r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"}),b=Date.now(),h=Date.parse(r.headers.get("date"));
+  if(h&&b-a<4000){const o=h+500-(a+b)/2;if(Math.abs(o)>1500)skew=Math.round(o)}}catch{}})();
 const money=v=>v==null?"—":"$"+(v/1e6).toFixed(v%1e5?3:1).replace(/\.?0+$/,"")+"M";
 const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255};
 const fg=c=>lum(c)>0.6?"#111":"#fff";
 const badge=(ab,sm)=>TM[ab]?`<span class="badge${sm?" sm":""}" title="${esc(TM[ab].name)}"><img src="logos/${ab}.svg" alt="${esc(ab)}"></span>`:`<span class="badge${sm?" sm":""}">${esc(ab||"FA")}</span>`;
 const SP={c:128,cols:30,rows:27};
-const head=(p,z)=>{if(p?.hs==null)return `<span class="head" style="width:${z}px;height:${z}px;font-size:${Math.round(z/2.6)}px">${esc((p?.n||"?").split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;const i=+p.hs,x=i%SP.cols,y=Math.floor(i/SP.cols);return `<span class="head" style="width:${z}px;height:${z}px;background-image:url(heads.webp);background-size:${SP.cols*z}px ${SP.rows*z}px;background-position:-${x*z}px -${y*z}px"></span>`};
+const head=(p,z)=>{if(p?.hs==null)return `<span class="head" style="width:${z}px;height:${z}px;font-size:${Math.round(z/2.6)}px">${esc((p?.n||"?").split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;const i=+p.hs,x=i%SP.cols,y=Math.floor(i/SP.cols);return `<span class="head" style="width:${z}px;height:${z}px;background-image:url(heads.webp);background-size:${SP.cols*100}% ${SP.rows*100}%;background-position:${x/(SP.cols-1)*100}% ${y/(SP.rows-1)*100}%"></span>`};
 const ovrCls=o=>o>=90?"e":o>=85?"g":"";
 const FWD=["C","LW","RW"];
 const ROLES={SNP:"Sniper",PLY:"Playmaker",TWF:"Two-way forward",PWF:"Power forward",GRN:"Grinder",ENF:"Enforcer",OFD:"Offensive defenseman",DFD:"Defensive defenseman",TWD:"Two-way defenseman"};
@@ -578,7 +585,7 @@ $("createForm").onsubmit=async e=>{
   const rounds=Math.max(1,Math.min(40,+$("cRounds").value||23));
   {const pz=readPos("c");if(pz.posOn&&pz.minF+pz.minD+pz.minG>rounds){$("cErr").textContent=`Position minimums add up to ${pz.minF+pz.minD+pz.minG}, more than ${rounds} rounds.`;$("cAdvAll").open=$("cPosAdv").open=true;return}}
   const code=Math.random().toString(36).slice(2,8);
-  const d={name:$("cName").value.trim()||"Draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:[],pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now()};
+  const d={name:$("cName").value.trim()||"Draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:[],pick:0,lot:0,cur:null,clock:0,left:0,created:tnow()};
   $("cGo").disabled=true;
   try{await S.db.doc("drafts/"+code).set(d);location.hash="d-"+code}catch(err){$("cErr").textContent=err?.code==="invalid_argument"?"You need edit access to this page to create a draft.":"Could not create the draft. Try again."}
   $("cGo").disabled=false;
@@ -604,11 +611,12 @@ function openDraft(code){
   S.tabSet=false;
 }
 
-/* who's online: each open page writes a heartbeat every 20s; seen in the last 50s = online */
-function beat(off){if(!S.code||!S.uid||!S.presBase)return;S.db.doc(`${S.presBase}/${S.uid}`).set({at:off||document.hidden?0:Date.now()}).catch(()=>{})}
-function startPresence(base){S.presBase=base+"/presence";beat();clearInterval(S.presT);S.presT=setInterval(()=>{beat();renderAll()},20000);S.unsub.push(()=>{beat(true);clearInterval(S.presT);S.presBase=null})}
+/* who's online: each open page writes a heartbeat every 75s; seen in the last 170s = online, and closing or hiding the page shows as offline at once.
+   Every heartbeat is a database read for everyone in the draft, so keep it slow: the free plan stops at 50,000 reads a day */
+function beat(off){if(!S.code||!S.uid||!S.presBase)return;S.db.doc(`${S.presBase}/${S.uid}`).set({at:off||document.hidden?0:tnow()}).catch(()=>{})}
+function startPresence(base){S.presBase=base+"/presence";beat();clearInterval(S.presT);S.presT=setInterval(()=>{beat();renderAll()},75000);S.unsub.push(()=>{beat(true);clearInterval(S.presT);S.presBase=null})}
 document.addEventListener("visibilitychange",()=>{beat();keepAwake()});addEventListener("pagehide",()=>beat(true));
-const isOn=uid=>!!uid&&(uid===S.uid&&!document.hidden||Date.now()-(S.online?.[uid]||0)<50000);
+const isOn=uid=>!!uid&&(uid===S.uid&&!document.hidden||tnow()-(S.online?.[uid]||0)<170000);
 const dot=uid=>uid?`<i class="odot${isOn(uid)?" on":""}" title="${isOn(uid)?"Online":"Offline"}"></i>`:"";
 const nmH=uid=>dot(uid)+esc(nm(uid));
 const gmH=ab=>dot(S.teams[ab]?.gm)+esc(gmOf(ab));
@@ -748,10 +756,10 @@ function nominator(){const o=order();if(!o.length)return null;for(let i=0;i<o.le
 function remaining(){
   const d=S.d;if(!d)return null;
   if(d.mode==="auction"){
-    if(d.cur){if(d.status==="paused")return d.left;return auctionEnds()-Date.now()}
-    if(!d.timer)return null;if(d.status==="paused")return d.left;return d.timer*1000-(Date.now()-d.clock)
+    if(d.cur){if(d.status==="paused")return d.left;return auctionEnds()-tnow()}
+    if(!d.timer)return null;if(d.status==="paused")return d.left;return d.timer*1000-(tnow()-d.clock)
   }
-  if(!d.timer)return null;if(d.status==="paused")return d.left;return d.timer*1000-(Date.now()-d.clock);
+  if(!d.timer)return null;if(d.status==="paused")return d.left;return d.timer*1000-(tnow()-d.clock);
 }
 
 /* ---------- actions ---------- */
@@ -797,11 +805,11 @@ async function makePick(pid,auto,force){force=!!force&&isComm();
   if(S.busy)return;S.busy=true;
   try{
     const l=await ref.acquire({holder:S.uid||"x",ttlMs:5000});
-    if(!l.acquired)return;
+    if(!l.acquired){if(!auto)toast("Someone else is saving this pick. Try again in a few seconds.");return}
     const s=await ref.get();if(s.exists)return;
-    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:Date.now(),auto:!!auto,by:S.uid||null,...(force?{forced:true}:{})});
+    await ref.set({n,team:ab,pid:String(pid),price:capOf(p),at:tnow(),auto:!!auto,by:S.uid||null,...(force?{forced:true}:{})});
     const nx=nextOpen(n+1),done=nx>=totalPicks();
-    await upd({pick:nx,clock:Date.now(),status:done?"done":"live"});
+    await upd({pick:nx,clock:tnow(),left:d.timer*1000,...(done?{status:"done"}:{})});
     const q=S.queues[ab];if(q?.includes(String(pid)))S.db.doc(`drafts/${S.code}/queues/${ab}`).set({ids:q.filter(x=>x!==String(pid))}).catch(()=>{});
   }catch{toast("Pick didn't save. Try again.")}finally{S.busy=false}
 }
@@ -827,7 +835,7 @@ async function nominate(pid,amt){
   try{
     const l=await ref.acquire({holder:S.uid||"x",ttlMs:4000});if(!l.acquired)return;
     const s=await ref.get();if(s.data().cur)return;
-    const id=Math.random().toString(36).slice(2,10),now=Date.now();
+    const id=Math.random().toString(36).slice(2,10),now=tnow();
     await ref.update({cur:{id,k:d.lot,pid:String(pid),nom:ab,reset:now}});
     await S.db.collection(`drafts/${S.code}/bids`).add({lid:id,team:ab,amt,at:now});
   }catch{toast("Nomination didn't save.")}finally{S.busy=false}
@@ -841,8 +849,8 @@ async function bid(ab,amt){
   if(amt>maxBid(ab))return toast("That bid would put you over the cap.");
   if(!tierOk(ab,S.by.get(String(d.cur.pid))))return toast("You're already at the max for that overall range.");
   if(!posOk(ab,S.by.get(String(d.cur.pid))))return toast(posMsg(ab,S.by.get(String(d.cur.pid))));
-  if(Date.now()>auctionEnds())return;
-  try{await S.db.collection(`drafts/${S.code}/bids`).add({lid:d.cur.id,team:ab,amt,at:Date.now()})}catch{toast("Bid didn't save.")}
+  if(tnow()>auctionEnds())return;
+  try{await S.db.collection(`drafts/${S.code}/bids`).add({lid:d.cur.id,team:ab,amt,at:tnow()})}catch{toast("Bid didn't save.")}
 }
 async function finalizeLot(){
   const d=S.d,c=d.cur;if(!c)return;const hi=curBids()[0];
@@ -851,9 +859,9 @@ async function finalizeLot(){
   try{
     const l=await ref.acquire({holder:S.uid||"x",ttlMs:5000});if(!l.acquired)return;
     const s=await ref.get();
-    if(!s.exists&&hi)await ref.set({n:c.k,team:hi.team,pid:c.pid,price:hi.amt,at:Date.now(),by:null});
+    if(!s.exists&&hi)await ref.set({n:c.k,team:hi.team,pid:c.pid,price:hi.amt,at:tnow(),by:null});
     const full=order().every(ab=>slotsLeft(ab)-(hi&&ab===hi.team&&!s.exists?1:0)<=0);
-    await upd({cur:null,lot:c.k+1,clock:Date.now(),status:full?"done":"live"});
+    await upd({cur:null,lot:c.k+1,clock:tnow(),status:full?"done":"live"});
   }catch{}finally{S.busy=false}
 }
 
@@ -864,21 +872,21 @@ async function startDraft(){
   if(S.d.mode==="snake"&&S.d.status==="lobby"&&!S.picks.length&&S.d.lotStart!==false&&!S.d.lottery?.pending){
     for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
     const iv=o.length>16?700:1100,dur=LOT_INTRO+o.length*iv+LOT_HOLD;
-    await upd({order:o,lottery:{at:Date.now(),order:o,iv,dur,pending:true}});
+    await upd({order:o,lottery:{at:tnow(),order:o,iv,dur,pending:true}});
     clearTimeout(S.lotGo);S.lotGo=setTimeout(()=>startDraft(),dur);return;
   }
   let first=S.picks.length&&S.d.mode==="snake"?S.d.pick:0;
   if(S.d.status==="lobby"&&S.d.keepOn&&!S.picks.length){const f=await applyKeepers(o);if(S.d.mode==="snake"){while(f.has(first))first++}}
-  await upd({order:o,status:"live",pick:first,clock:Date.now(),...(S.d.lottery?.pending?{lottery:{...S.d.lottery,pending:false}}:{})});S.tab="draft";renderAll();
+  await upd({order:o,status:"live",pick:first,clock:tnow(),...(S.d.lottery?.pending?{lottery:{...S.d.lottery,pending:false}}:{})});S.tab="draft";renderAll();
 }
 async function pause(){const r=remaining();await upd({status:"paused",left:r??0})}
-async function resume(){const d=S.d,now=Date.now();
+async function resume(){const d=S.d,now=tnow();
   if(d.mode==="auction"&&d.cur)await upd({status:"live",cur:{...d.cur,reset:now-(d.bidSecs*1000-(d.left||0))}});
   else await upd({status:"live",clock:d.timer?now-(d.timer*1000-(d.left||0)):now})}
 async function undo(){
   const d=S.d;
-  if(d.mode==="snake"){const prev=S.picks.filter(p=>p.n<d.pick&&!p.keeper).map(p=>p.n);if(!prev.length)return;const n=Math.max(...prev);await S.db.doc(`drafts/${S.code}/picks/p${n}`).delete();await upd({pick:n,clock:Date.now(),status:d.status==="done"?"paused":d.status,left:d.timer*1000})}
-  else{if(d.cur){await upd({cur:null,clock:Date.now()});return}if(d.lot<=0)return;const k=d.lot-1;await S.db.doc(`drafts/${S.code}/picks/a${k}`).delete();await upd({lot:k,clock:Date.now(),status:d.status==="done"?"paused":d.status})}
+  if(d.mode==="snake"){const prev=S.picks.filter(p=>p.n<d.pick&&!p.keeper).map(p=>p.n);if(!prev.length)return;const n=Math.max(...prev);await S.db.doc(`drafts/${S.code}/picks/p${n}`).delete();await upd({pick:n,clock:tnow(),status:d.status==="done"?"paused":d.status,left:d.timer*1000})}
+  else{if(d.cur){await upd({cur:null,clock:tnow()});return}if(d.lot<=0)return;const k=d.lot-1;await S.db.doc(`drafts/${S.code}/picks/a${k}`).delete();await upd({lot:k,clock:tnow(),status:d.status==="done"?"paused":d.status})}
 }
 async function moveOrder(ab,dir){const o=order().slice(),i=o.indexOf(ab),j=i+dir;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];await upd({order:o})}
 async function shuffle(){const o=order().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}await upd({order:o})}
@@ -896,14 +904,14 @@ setInterval(()=>{
   const r=remaining(),grace=isComm()?0:6000;
   if(d.mode==="snake"){
     if(d.pick>=totalPicks())return;
-    if(isComm()&&S.picks.some(p=>p.n===d.pick)){const nx=nextOpen(d.pick);upd({pick:nx,status:nx>=totalPicks()?"done":"live"}).catch(()=>{});return}
+    if(isComm()&&S.picks.some(p=>p.n===d.pick)){const nx=nextOpen(d.pick);upd({pick:nx,clock:tnow(),left:d.timer*1000,...(nx>=totalPicks()?{status:"done"}:{})}).catch(()=>{});return}
     const ab=teamAt(d.pick),cpu=isAuto(ab);
-    const elapsed=Date.now()-d.clock;
+    const elapsed=tnow()-d.clock;
     if((cpu&&elapsed>(d.cpuMs??1500)+grace)||(r!=null&&r<-grace)){const p=bestFor(ab);if(p)makePick(p.id,true)}
   }else{
-    if(d.cur){if(Date.now()>auctionEnds()+(isComm()?300:4000))finalizeLot();else if(isComm())cpuBid();return}
+    if(d.cur){if(tnow()>auctionEnds()+(isComm()?300:4000))finalizeLot();else if(isComm())cpuBid();return}
     const ab=nominator();if(!ab)return;
-    const cpu=isAuto(ab),elapsed=Date.now()-d.clock;
+    const cpu=isAuto(ab),elapsed=tnow()-d.clock;
     if((cpu&&elapsed>(d.cpuMs??2000)+grace)||(r!=null&&r<-grace)){const p=bestFor(ab,()=>MIN_SAL);if(p)nominate(p.id,MINB())}
   }
 },400);
@@ -911,7 +919,7 @@ const cpuVal=p=>MIN_SAL+Math.max(0,(p.o||70)-75)**2*30000;
 const cpuV=p=>isBud()?Math.max(1,Math.round((cpuVal(p)-MIN_SAL)/(S.d.cap||104e6)*(S.d.budget||1000)*1.15)+1):cpuVal(p);
 function cpuBid(){
   const d=S.d,hi=curBids()[0],p=S.by.get(String(d.cur.pid));if(!p||!hi)return;
-  if(Date.now()-hi.at<1000)return;
+  if(tnow()-hi.at<1000)return;
   const key=d.cur.id+hi.amt;if(S.lastAuto===key)return;
   const nxt=isBud()?hi.amt+Math.max(1,Math.round(hi.amt*0.15)):hi.amt+Math.max(250000,Math.round(hi.amt*0.15/50000)*50000);
   const cands=order().filter(ab=>isAuto(ab)&&ab!==hi.team&&slotsLeft(ab)>0&&nxt<=maxBid(ab)&&tierOk(ab,p)&&posOk(ab,p)&&(!isBud()||fitsCap(ab,p))&&nxt<=cpuV(p)&&(needs(ab)[posGroup(p.p)]>0||slotsLeft(ab)>needs(ab).F+needs(ab).D+needs(ab).G));
@@ -952,7 +960,7 @@ function renderHead(){
   keepAwake();
   const d=S.d,me=myTeam();
   $("rName").textContent=d.name;
-  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span class="hidem">Commissioner: ${esc(nm(d.comm))}</span>${me?`<span class="hidem">Your team: <b>${esc(TM[me].name)}</b> (${esc(nm(S.uid))})</span>`:""}`;
+  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span class="hidem">Commissioner: ${esc(nm(d.comm))}</span>${me?`<span class="hidem">Your team: <b>${esc(TM[me].name)}</b></span>`:""}`;
   const cc=[],it=[],mi=(a,l,c)=>`<button role="menuitem" ${c?`class="${c}"`:""} data-a="${a}">${l}</button>`;
   if(isComm()){
     if(d.status==="lobby")cc.push(`<button class="sm" data-a="start">${d.lottery?.pending?"Finish lottery & start":"Start draft"}</button>`);
@@ -1180,13 +1188,14 @@ function showPlayer(id){id=String(id);
 $("pClose").onclick=()=>$("pDlg").close();
 
 function renderBoard(){
+  $("board").classList.toggle("snake",S.d.mode==="snake");
   const d=S.d,o=order();if(!o.length){$("board").innerHTML='<p class="mute">No teams yet.</p>';return}
   if(d.mode==="auction"){
     const rows=[...S.picks].sort((a,b)=>a.n-b.n);
     $("board").innerHTML=`<table><thead><tr><th>Lot</th><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Won by</th><th class="num">${isBud()?"Bid":"Salary"}</th>${isBud()?`<th class="num hidem">Cap hit</th>`:""}</tr></thead><tbody>${rows.map(x=>{const p=S.by.get(String(x.pid));return `<tr><td>${x.keeper?"Keeper":x.n+1}</td><td>${esc(p?.n)}</td><td>${esc(p?.p)}</td><td class="num">${p?.o||"—"}</td><td><span class="row">${badge(x.team,1)}${esc(TM[x.team].name)} <span class="mute small">${gmH(x.team)}</span></span></td><td class="num">${x.keeper?"Keeper":bidFmt(x.price)}</td>${isBud()?`<td class="num hidem">${money(p?.c)}</td>`:""}</tr>`}).join("")||'<tr><td colspan="6" class="mute">No players sold yet.</td></tr>'}</tbody></table>`;return}
   const byN=new Map(S.picks.map(p=>[p.n,p])),T=o.length;
   let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(ab)}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
-  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[r%2?T-1-i:i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
+  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
   $("board").innerHTML=h+"</tbody></table>";
 }
 
@@ -1233,7 +1242,7 @@ function openAuto(){$("autoMsg").textContent="";$("aGo").disabled=false;$("autoD
 $("aX").onclick=$("aCancel").onclick=()=>{if(!S.autoBusy)$("autoDlg").close()};
 function planAuto(mode){
   const d=S.d,o=order(),saved=S.picks,plan=[];S.picks=S.picks.slice();
-  const add=(team,p,n,price)=>{const x={n,team,pid:String(p.id),price,at:Date.now(),auto:true,by:S.uid};S.picks.push(x);plan.push(x)};
+  const add=(team,p,n,price)=>{const x={n,team,pid:String(p.id),price,at:tnow(),auto:true,by:S.uid};S.picks.push(x);plan.push(x)};
   const pickDepth=ab=>{const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl;
     const c=S.players.filter(p=>p.o>=77&&p.o<=82&&!taken.has(String(p.id))&&(!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,auc?MIN_SAL:undefined));
     return c.length?c[Math.floor(Math.random()*c.length)]:bestFor(ab,auc?()=>MIN_SAL:undefined)};
@@ -1262,7 +1271,7 @@ $("autoForm").onsubmit=async e=>{
   try{
     if(d.status==="lobby"){const t=inDraft();if(t.length<2){$("autoMsg").textContent="You need at least two teams first.";return}
       let o=(d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});let first=0;if(d.keepOn&&!S.picks.length){const f=await applyKeepers(o);if(d.mode==="snake")while(f.has(first))first++}
-      await upd({order:o,status:"paused",pick:first,lot:0,clock:Date.now()});await new Promise(r=>setTimeout(r,1200))}
+      await upd({order:o,status:"paused",pick:first,lot:0,clock:tnow()});await new Promise(r=>setTimeout(r,1200))}
     else await upd({status:"paused",left:remaining()??0});
     const plan=planAuto(mode);let done=0;
     $("autoMsg").textContent=`Drafting ${plan.length} players…`;
@@ -1417,9 +1426,9 @@ $("recapDl").onclick=()=>{S.recapCanvas?.toBlob(async b=>{if(!b||!S.dl)return;tr
 $("recapX").onclick=()=>$("recapDlg").close();
 
 /* ---------- lottery ---------- */
-async function runLottery(){const o=order().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}await upd({order:o,lottery:{at:Date.now(),order:o}})}
+async function runLottery(){const o=order().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}await upd({order:o,lottery:{at:tnow(),order:o}})}
 let lotT=null;
-function checkLottery(){const L=S.d?.lottery;if(S.lotSeen===undefined){S.lotSeen=L&&Date.now()-L.at>=60000?L.at:null;if(!L||S.lotSeen)return}if(!L||L.at===S.lotSeen)return;S.lotSeen=L.at;if(Date.now()-L.at<60000)playLottery(L)}
+function checkLottery(){const L=S.d?.lottery;if(S.lotSeen===undefined){S.lotSeen=L&&tnow()-L.at>=60000?L.at:null;if(!L||S.lotSeen)return}if(!L||L.at===S.lotSeen)return;S.lotSeen=L.at;if(tnow()-L.at<60000)playLottery(L)}
 const LOT_INTRO=3000,LOT_HOLD=3500;
 let lotT2=null;
 function playLottery(L){clearInterval(lotT);clearTimeout(lotT2);const o=L.order||[],n=o.length,iv=L.iv||(n>16?700:1100),balls=!!L.dur;
@@ -1436,7 +1445,7 @@ function playLottery(L){clearInterval(lotT);clearTimeout(lotT2);const o=L.order|
   if(reduce||!balls&&reduce){while(i>=0)row(i--);return finish()}
   if(balls){
     // catch up if this screen joined late
-    const el=Date.now()-L.at;let done=Math.max(0,Math.floor((el-LOT_INTRO)/iv)+1);
+    const el=tnow()-L.at;let done=Math.max(0,Math.floor((el-LOT_INTRO)/iv)+1);
     if(el>=LOT_INTRO){done=Math.min(n,done);while(done-->0&&i>=0)row(i--);if(i<0)return finish();step();lotT=setInterval(step,iv);return}
     $("lotSub").textContent=`Mixing the lottery balls… revealing the order from pick ${n} up to pick 1.`;
     lotT2=setTimeout(()=>{step();lotT=setInterval(step,iv)},LOT_INTRO-el);return}
@@ -1512,7 +1521,7 @@ document.addEventListener("submit",async e=>{
   const f=e.target.closest(".chatf");if(!f)return;e.preventDefault();
   const i=f.querySelector("input"),text=i.value.trim().slice(0,300);if(!text||!S.code)return;
   i.value="";
-  try{await S.db.collection(`drafts/${S.code}/chat`).add({uid:S.uid,team:myTeam(),text,at:Date.now()})}catch{i.value=text;toast("Message didn't send.")}
+  try{await S.db.collection(`drafts/${S.code}/chat`).add({uid:S.uid,team:myTeam(),text,at:tnow()})}catch{i.value=text;toast("Message didn't send.")}
 });
 
 /* ---------- trades ---------- */
@@ -1586,7 +1595,7 @@ $("tTrades").addEventListener("change",e=>{const ts=S.tsel;if(!ts)return;
 $("tTrades").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.id==="tradeGo"){const ts=S.tsel;if(!ts||tradeCheck(ts))return;b.disabled=true;
-    try{await S.db.collection(`drafts/${S.code}/trades`).add({from:ts.from,to:ts.to,give:ts.give,get:ts.get,giveN:ts.giveN,getN:ts.getN,status:S.teams[ts.to]?.gm?"offer":"review",at:Date.now(),by:S.uid});S.tsel=null;toast("Trade proposed.")}catch{toast("Trade didn't save.")}renderTrades();return}
+    try{await S.db.collection(`drafts/${S.code}/trades`).add({from:ts.from,to:ts.to,give:ts.give,get:ts.get,giveN:ts.giveN,getN:ts.getN,status:S.teams[ts.to]?.gm?"offer":"review",at:tnow(),by:S.uid});S.tsel=null;toast("Trade proposed.")}catch{toast("Trade didn't save.")}renderTrades();return}
   const a=b.dataset.tr,t=(S.trades||[]).find(x=>x.id===b.dataset.id);if(!a||!t)return;
   const ref=S.db.doc(`drafts/${S.code}/trades/${t.id}`);
   try{
@@ -1598,7 +1607,7 @@ $("tTrades").addEventListener("click",async e=>{
       for(const id of t.give||[])await S.db.doc(`drafts/${S.code}/picks/${id}`).update({team:t.to,traded:true});
       for(const id of t.get||[])await S.db.doc(`drafts/${S.code}/picks/${id}`).update({team:t.from,traded:true});
       if((t.giveN||[]).length||(t.getN||[]).length){const sw={...(S.d.swaps||{})};(t.giveN||[]).forEach(n=>sw[n]=t.to);(t.getN||[]).forEach(n=>sw[n]=t.from);await upd({swaps:sw})}
-      await ref.update({status:"done",doneAt:Date.now()});toast("Trade approved.")}
+      await ref.update({status:"done",doneAt:tnow()});toast("Trade approved.")}
   }catch{toast("Couldn't update that trade.")}
 });
 
@@ -1621,7 +1630,7 @@ function renderGrades(){
   const R=gradeRows(),w=R[0],f=v=>v==null?"—":v.toFixed(1);
   $("grades").innerHTML=`<div class="winner">${badge(w.ab)}<div><div class="small" style="color:var(--gold);font-weight:700">${d.status==="done"?"🏆 Won the draft":"Leading the draft right now"}</div><div class="cond" style="font-size:26px">${esc(TM[w.ab].name)} <span class="small mute" style="font-family:Inter">${esc(gmOf(w.ab))}</span></div></div></div>
   <details class="panel" ${d.status==="done"?"open":""} style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700">Team grades</summary>
-  <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>Grade</th><th>Team</th><th class="num">Top 6 F</th><th class="num">Top 4 D</th><th class="num">Starting G</th><th class="num hidem">Depth</th>${d.capOn?`<th class="num hidem">Cap left</th>`:""}</tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td><span class="gr ${r.g[0]}">${r.g}</span></td><td><span class="row" style="flex-wrap:nowrap">${badge(r.ab,1)}<span>${esc(TM[r.ab].name)}<br><span class="small mute">${gmH(r.ab)}</span></span></span></td><td class="num">${f(r.f6)}</td><td class="num">${f(r.d4)}</td><td class="num">${f(r.g1)}</td><td class="num hidem">${f(r.depth)}</td>${d.capOn?`<td class="num hidem">${money(r.left)}</td>`:""}</tr>`).join("")}</tbody></table></div>
+  <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>Grade</th><th>Team</th><th class="num"><span class="hidem">Top 6 </span>F</th><th class="num"><span class="hidem">Top 4 </span>D</th><th class="num"><span class="hidem">Starting </span>G</th><th class="num hidem">Depth</th>${d.capOn?`<th class="num hidem">Cap left</th>`:""}</tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td><span class="gr ${r.g[0]}">${r.g}</span></td><td><span class="row" style="flex-wrap:nowrap">${badge(r.ab,1)}<span><span class="hidem">${esc(TM[r.ab].name)}</span><span class="monly">${esc(nick(r.ab))}</span><br><span class="small mute">${gmH(r.ab)}</span></span></span></td><td class="num">${f(r.f6)}</td><td class="num">${f(r.d4)}</td><td class="num">${f(r.g1)}</td><td class="num hidem">${f(r.depth)}</td>${d.capOn?`<td class="num hidem">${money(r.left)}</td>`:""}</tr>`).join("")}</tbody></table></div>
   <p class="small mute" style="margin:8px 0 0">Score = average OVR of the top 6 forwards (45%), top 4 defense (30%) and starting goalie (25%), plus a small bonus for depth. Teams that set lines are graded on their top 2 lines, top 2 pairs and G1. Empty spots count as 60. Grades are curved against the other teams in this draft.</p></details>`;
 }
 
@@ -1676,8 +1685,8 @@ async function applyKeepers(o){
   for(const ab of o){const t=S.teams[ab]||{};let ids=(t.gm?(t.keep||[]):t.cpu||t.hand?cpuKeepers(ab):[]).map(String).filter(id=>S.by.has(id));
     if(keeperCheck(ab,ids))ids=ids.slice(0,d.keepN||3).filter((_,i,a)=>!keeperCheck(ab,a.slice(0,i+1)));
     if(d.mode==="snake"){const slots=[];for(let n=0;n<T*d.rounds&&slots.length<ids.length;n++)if(baseTeamAt(n,o)===ab)slots.push(n);
-      ids.forEach((id,i)=>{const n=slots[i];filled.add(n);writes.push([`p${n}`,{n,team:ab,pid:id,price:d.bud&&d.mode==="auction"?0:capOf(S.by.get(id)),at:Date.now(),keeper:true,by:null}])})}
-    else ids.forEach((id,i)=>writes.push([`k${ab}${i}`,{n:-1,team:ab,pid:id,price:d.bud&&d.mode==="auction"?0:capOf(S.by.get(id)),at:Date.now(),keeper:true,by:null}]));
+      ids.forEach((id,i)=>{const n=slots[i];filled.add(n);writes.push([`p${n}`,{n,team:ab,pid:id,price:d.bud&&d.mode==="auction"?0:capOf(S.by.get(id)),at:tnow(),keeper:true,by:null}])})}
+    else ids.forEach((id,i)=>writes.push([`k${ab}${i}`,{n:-1,team:ab,pid:id,price:d.bud&&d.mode==="auction"?0:capOf(S.by.get(id)),at:tnow(),keeper:true,by:null}]));
   }
   for(const [k,v] of writes)await S.db.doc(`drafts/${S.code}/picks/${k}`).set(v);
   return filled;
@@ -1701,7 +1710,7 @@ $("cMock").onclick=async()=>{
   if(!S.uid)return toast("Sign in first.");
   const mem=memDb(),rounds=Math.max(1,Math.min(40,+$("cRounds").value||23));
   const o=TEAMS.map(t=>t[0]);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
-  const d={name:"Mock draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:o,pick:0,lot:0,cur:null,clock:0,left:0,created:Date.now(),cpuMs:500};
+  const d={name:"Mock draft",mode:$("cMode").value==="snake"?"snake":"auction",bud:$("cMode").value==="budget",budget:Math.max(10,Math.round(+$("cBud").value||1000)),rounds,timer:Math.min(10000,Math.max(0,+$("cTimer").value||0)),bidSecs:Math.max(5,+$("cBid").value||15),cap:Math.round((+$("cCap").value||104)*1e6),capOn:$("cCapOn").checked,tiersOn:$("cTierOn").checked,tiers:readTiers("c"),keepOn:$("cKeepOn").checked,keepN:clampN($("cKeepN").value),...readPos("c"),minSal:MIN_SAL,status:"lobby",comm:S.uid,order:o,pick:0,lot:0,cur:null,clock:0,left:0,created:tnow(),cpuMs:500};
   await mem.doc("drafts/mock").set(d);
   for(const ab of o)await mem.doc(`drafts/mock/teams/${ab}`).set({gm:null,cpu:true});
   S.realDb=S.realDb||S.db;S.db=mem;S.mock=true;S.code=null;
