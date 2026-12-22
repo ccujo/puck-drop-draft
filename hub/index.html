@@ -51,6 +51,16 @@ a{color:var(--ice)}
 .gow .num .w{color:var(--gold)}
 .gow .fin{font-family:"Saira Condensed";font-size:18px;color:var(--mute);text-align:center}
 .gow p{margin:8px 0 0;font-size:15px;color:#c9d3df}
+.bk{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:14px;margin-top:14px}
+.bk-c{display:flex;flex-direction:column;justify-content:space-around;gap:12px}
+.bk-c h4{margin:0;font-family:"Saira Condensed";font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.bk-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+.bk-t{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0}
+.bk-t img{width:28px;height:20px;object-fit:contain}.bk-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-t span{font-family:"Saira Condensed";font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.bk-t.w span{color:var(--gold)}.bk-t.l{opacity:.6}
+.bk-f{display:block;width:100%;margin-top:4px;min-height:28px;padding:2px 8px;font-size:12px;background:none;border:1px solid var(--line);color:var(--mute)}
+.gow .bk-champ{font-weight:700;color:var(--gold)}
 main{padding:26px 0 50px}
 .sechead{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .sechead p{margin:4px 0 0;color:var(--mute)}
@@ -537,7 +547,29 @@ function renderHero(){
   $("heroTitle").textContent=none?LG.name:`${GM[top.id].n} leads the league`;
   $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:`${GM[top.id].n} (${TEAM[TEAMOF[CUR][top.id]][0]}) is ${recStr(top)} with a ${p3(top.pp)} points percentage.${hot&&parseInt(hot.strk.slice(1))>=2?` ${GM[hot.id].n} has won ${hot.strk.slice(1)} straight.`:""}`;
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
-  $("gowCard").innerHTML=g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
+  $("gowCard").innerHTML=playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
+}
+/* playoff bracket: shown in the hero once any playoff game is logged (best-of-one rounds) */
+function bracketHTML(){
+  const po=playoffs(),first=STAGES.findIndex(st=>po.some(x=>x.po===st)),rounds=STAGES.slice(first);
+  const size=st=>2**(STAGES.length-1-STAGES.indexOf(st));
+  const cols=[];rounds.forEach((st,ri)=>{
+    const n=size(st),gs=po.filter(x=>x.po===st),slots=gs.map(x=>({g:x,p:[x.a,x.h]}));
+    if(ri>0){/* next round: winners of the previous round, paired in order */
+      const prev=cols[ri-1].map(m=>m.g?winner(m.g):null);
+      for(let i=0;i<n;i++){const pr=[prev[2*i],prev[2*i+1]];if(!slots.some(m=>pr.some(id=>id&&m.p.includes(id))))slots.push({p:pr})}
+    }else if(gs.length<n){/* first round: if the league size fills the round exactly, pair the GMs not yet in a game */
+      const used=new Set(gs.flatMap(x=>[x.h,x.a])),left=GMS.map(x=>x.id).filter(id=>!used.has(id));
+      for(let i=gs.length;i<n;i++){const pr=GMS.length===2*n?left.splice(0,2):[null,null];slots.push({p:pr})}
+    }
+    cols.push(slots.slice(0,n));
+  });
+  const fin=po.find(x=>x.po==="Final"),champ=fin?winner(fin):null;
+  const row=(id,m,t)=>{const won=m.g&&winner(m.g)===id;return `<div class="bk-t${won?" w":""}${m.g&&!won?" l":""}">${id?`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`:`<b class="mute">TBD</b>`}<span>${m.g?(t==="a"?m.g.as:m.g.hs):""}</span></div>`};
+  const box=m=>`<div class="bk-m">${row(m.g?m.g.a:m.p[0],m,"a")}${row(m.g?m.g.h:m.p[1],m,"h")}${m.g?`<button type="button" class="bk-f" data-box="${esc(m.g.id)}">${finTxt(m.g)} · Box score</button>`:""}</div>`;
+  return `<span class="tag">Playoffs</span>
+  <div class="bk" style="--cols:${cols.length}">${cols.map((c,i)=>`<div class="bk-c"><h4>${rounds[i]}${rounds[i]==="Final"?"":"s"}</h4>${c.map(box).join("")}</div>`).join("")}</div>
+  ${champ?`<p class="bk-champ">🏆 ${esc(GM[champ].n)} (${esc(TEAM[TEAMOF[CUR][champ]][0])}) wins the Cup.</p>`:""}`;
 }
 function gowHTML(g,tag){
   const side=id=>`<div class="side"><img src="${logo(TEAMOF[g.s][id])}" alt="${esc(TEAM[TEAMOF[g.s][id]][0])}"><b>${esc(GM[id].n)}</b><span>${esc(TEAM[TEAMOF[g.s][id]][0])}</span></div>`;
