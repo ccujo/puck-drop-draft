@@ -67,6 +67,7 @@ a{color:var(--ice)}
 .bk-t span{font-family:"Saira Condensed";font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
 .bk-t.w span{color:var(--gold)}.bk-t.l{opacity:.6}
 .bk-f{display:block;width:100%;margin-top:4px;min-height:28px;padding:2px 8px;font-size:12px;background:none;border:1px solid var(--line);color:var(--mute)}
+.bk-s{margin-top:4px;padding:4px 0 2px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:var(--mute)}.bk-c h4 small{display:block;font-family:Inter;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0}
 .gow .bk-champ{font-weight:700;color:var(--gold)}
 main{padding:26px 0 50px}
 .sechead{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -367,6 +368,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
     <div id="lConfBox" class="g2" hidden><label>Conference 1<input id="lC0" maxlength="20" autocomplete="off"></label><label>Conference 2<input id="lC1" maxlength="20" autocomplete="off"></label></div>
     <div id="lDivBox" hidden><div class="lbl">Divisions</div><div class="lrows" id="lDivs"></div><button type="button" class="ghost sm" id="lDivAdd" style="margin-top:8px">+ Add division</button></div>
     <div class="lgp" id="lGp"></div>
+    <div><div class="lbl">Playoffs</div><div class="lgp" id="lPo"></div></div>
     <div class="lbl">GMs</div>
     <div class="lrows" id="lRows"></div>
     <button type="button" class="ghost sm" id="lAdd">+ Add GM</button>
@@ -617,7 +619,22 @@ const byDay=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.t||0)-(b.t||0);
 /* playoff games (po = stage) stay out of standings, power rankings, records and season stats */
 const allGames=()=>G.concat(EXTRA.filter(g=>!g.po)).sort(byDay);
 const playoffs=()=>EXTRA.filter(g=>g.po).sort(byDay);
-const STAGES=["Quarter-final","Semi-final","Final"];
+const STAGES=["Quarter-final","Semi-final","Final"],PO_N=[2,4,8],PO_BO=[1,3,5,7];
+const poFirst=n=>STAGES.length-Math.log2(n);
+const bestOf=st=>LG?.po?.bo[STAGES.indexOf(st)]||1;/* leagues saved before playoff setup play single games */
+/* playoff games of one stage grouped into series, in the order the series started: p = the two GMs, w = wins each, won = winner once decided */
+function seriesOf(st){
+  const need=Math.ceil(bestOf(st)/2),out=[];
+  for(const g of playoffs().filter(x=>x.po===st)){
+    let m=out.find(x=>x.p.includes(g.h)&&x.p.includes(g.a));if(!m)out.push(m={p:[g.a,g.h],w:{[g.a]:0,[g.h]:0},gs:[],won:null});
+    m.gs.push(g);if(!m.won&&++m.w[winner(g)]>=need){m.won=winner(g);m.last=g}
+  }
+  return out;
+}
+function seriesTxt(m){
+  const [a,b]=m.p,A=m.w[a],B=m.w[b],hi=Math.max(A,B),lo=Math.min(A,B);
+  return m.won?`${GM[m.won].n} wins ${hi}–${lo}`:A===B?`Tied ${A}–${B}`:`${GM[A>B?a:b].n} leads ${hi}–${lo}`;
+}
 const lastDate=()=>{const gs=allGames().filter(g=>g.s===CUR);return gs.length?gs.at(-1).d:LG?.demo?SAMPLE_TODAY:TODAY};
 
 /* ---------- sample moves (season 3) ---------- */
@@ -860,26 +877,27 @@ function renderHero(){
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
   $("gowCard").innerHTML=playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
 }
-/* playoff bracket: shown in the hero once any playoff game is logged (best-of-one rounds) */
+/* playoff bracket: shown in the hero once any playoff game is logged */
 function bracketHTML(){
-  const po=playoffs(),first=STAGES.findIndex(st=>po.some(x=>x.po===st)),rounds=STAGES.slice(first);
+  const po=playoffs(),first=Math.min(LG?.po?poFirst(LG.po.n):STAGES.length-1,STAGES.findIndex(st=>po.some(x=>x.po===st))),rounds=STAGES.slice(first);
   const size=st=>2**(STAGES.length-1-STAGES.indexOf(st));
   const cols=[];rounds.forEach((st,ri)=>{
-    const n=size(st),gs=po.filter(x=>x.po===st),slots=gs.map(x=>({g:x,p:[x.a,x.h]}));
+    const n=size(st),slots=seriesOf(st);
     if(ri>0){/* next round: winners of the previous round, paired in order */
-      const prev=cols[ri-1].map(m=>m.g?winner(m.g):null);
-      for(let i=0;i<n;i++){const pr=[prev[2*i],prev[2*i+1]];if(!slots.some(m=>pr.some(id=>id&&m.p.includes(id))))slots.push({p:pr})}
-    }else if(gs.length<n){/* first round: if the league size fills the round exactly, pair the GMs not yet in a game */
-      const used=new Set(gs.flatMap(x=>[x.h,x.a])),left=GMS.map(x=>x.id).filter(id=>!used.has(id));
-      for(let i=gs.length;i<n;i++){const pr=GMS.length===2*n?left.splice(0,2):[null,null];slots.push({p:pr})}
+      const prev=cols[ri-1].map(m=>m.won||null);
+      for(let i=0;i<n;i++){const pr=[prev[2*i]||null,prev[2*i+1]||null];if(!slots.some(m=>pr.some(id=>id&&m.p.includes(id))))slots.push({p:pr})}
+    }else if(slots.length<n){/* first round: if the league size fills the round exactly, pair the GMs not yet in a game */
+      const used=new Set(slots.flatMap(m=>m.p)),left=GMS.map(x=>x.id).filter(id=>!used.has(id));
+      for(let i=slots.length;i<n;i++){const pr=GMS.length===2*n?left.splice(0,2):[null,null];slots.push({p:pr})}
     }
     cols.push(slots.slice(0,n));
   });
-  const fin=po.find(x=>x.po==="Final"),champ=fin?winner(fin):null;
-  const row=(id,m,t)=>{const won=m.g&&winner(m.g)===id;return `<div class="bk-t${won?" w":""}${m.g&&!won?" l":""}">${id?`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`:`<i></i><b class="mute">TBD</b>`}<span>${m.g?(t==="a"?m.g.as:m.g.hs):""}</span></div>`};
-  const box=m=>`<div class="bk-m">${row(m.g?m.g.a:m.p[0],m,"a")}${row(m.g?m.g.h:m.p[1],m,"h")}${m.g?`<button type="button" class="bk-f" data-box="${esc(m.g.id)}">${finTxt(m.g)} · Box score</button>`:""}</div>`;
+  const champ=cols.at(-1)[0]?.won;
+  const box=(m,st)=>{const one=bestOf(st)===1,g=m.last;/* single game: show its score; series: show wins */
+    const row=id=>`<div class="bk-t${m.won&&m.won===id?" w":""}${m.won&&m.won!==id?" l":""}">${id?`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`:`<i></i><b class="mute">TBD</b>`}<span>${!m.gs?"":one?(g.a===id?g.as:g.hs):m.w[id]}</span></div>`;
+    return `<div class="bk-m">${row(m.p[0])}${row(m.p[1])}${!m.gs?"":one?`<button type="button" class="bk-f" data-box="${esc(g.id)}">${finTxt(g)} · Box score</button>`:`<div class="bk-s">${esc(seriesTxt(m))}</div>`}</div>`};
   return `<span class="tag">Playoffs</span>
-  <div class="bk" style="--cols:${cols.length}">${cols.map((c,i)=>`<div class="bk-c"><h4>${rounds[i]}${rounds[i]==="Final"?"":"s"}</h4><div class="bk-r">${c.map(box).join("")}</div></div>`).join("")}</div>
+  <div class="bk" style="--cols:${cols.length}">${cols.map((c,i)=>`<div class="bk-c"><h4>${rounds[i]}${rounds[i]==="Final"?"":"s"}${bestOf(rounds[i])>1?` <small>Best of ${bestOf(rounds[i])}</small>`:""}</h4><div class="bk-r">${c.map(m=>box(m,rounds[i])).join("")}</div></div>`).join("")}</div>
   ${champ?`<p class="bk-champ">🏆 ${esc(GM[champ].n)} (${esc(TEAM[TEAMOF[CUR][champ]][0])}) wins the Cup.</p>`:""}`;
 }
 function gowHTML(g,tag){
@@ -957,10 +975,11 @@ function renderRecaps(){
   ${gs.length?`<div class="games">${gs.map(x=>gameCard(x,g)).join("")}</div>`:`<p class="empty">No games logged yet. Use Enter result after each one.</p>`}
   ${all.length>recapN?`<button type="button" class="ghost" data-more style="margin-top:14px;width:100%">Show older results (${all.length-recapN} more)</button>`:""}`;
 }
+const poLbl=x=>{if(bestOf(x.po)===1)return x.po;const m=seriesOf(x.po).find(s=>s.gs.includes(x));return m?`${x.po}, game ${m.gs.indexOf(x)+1}`:x.po};
 function gameCard(x,g){
   const ln=(id,sc,won)=>`<div class="ln ${won?"":"l"}">${tm(id,x.s)}<span class="s">${sc}</span></div>`;
   const B=boxOf(x),S3=B&&B.stars&&B.stars.length?`<div class="g3s">${B.stars.map((s,i)=>`<span><span class="si">${"★".repeat(i+1)}</span> ${plBtn(s.n,x[s.t])}</span>`).join("")}</div>`:"";
-  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}${S3}<div class="ft"><span>${x.po?`<b class="po">${esc(x.po)}</b> · `:""}${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered&&isComm()?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
+  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}${S3}<div class="ft"><span>${x.po?`<b class="po">${esc(poLbl(x))}</b> · `:""}${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered&&isComm()?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
 }
 
 /* ---------- moves ---------- */
@@ -1237,7 +1256,7 @@ $("btnMove").onclick=()=>openOv("ovMove");
 let lastFocus=null;
 function openOv(id){
   lastFocus=document.activeElement;
-  if(id==="ovResult"&&!$("rDate").value)$("rDate").value=TODAY;
+  if(id==="ovResult"){if(!$("rDate").value)$("rDate").value=TODAY;const n=LG?.po?poFirst(LG.po.n):0;[...$("rPo").options].forEach((o,i)=>{o.hidden=o.disabled=i>0&&i-1<n})}
   if(id==="ovMove"&&!$("mDate").value)$("mDate").value=TODAY;
   $(id).classList.add("on");$(id).querySelector("select,input")?.focus();
 }
@@ -1272,6 +1291,7 @@ $("fResult").addEventListener("submit",async e=>{
   if(d.ot&&Math.abs(d.hs-d.as)!==1)return $("rErr").textContent="An OT or shootout game is decided by one goal.";
   const from=SEASONS.find(x=>x.cur)?.from;
   if(!okDate(d.d)||(from&&d.d<from)||d.d>add(TODAY,1))return $("rErr").textContent=from?`Pick a date between ${fmt(from,true)} and today.`:"Pick a date up to today.";
+  const sr=d.po&&bestOf(d.po)>1&&seriesOf(d.po).find(m=>m.p.includes(d.h)&&m.p.includes(d.a));if(sr&&sr.won)return $("rErr").textContent=`That series is over: ${seriesTxt(sr)}.`;
   const id=`e${d.t}-${d.h}-${d.a}`;$("rErr").textContent="";
   if(db){try{await db.doc(NS+"games/"+id).set(d)}catch(x){return $("rErr").textContent="Couldn't save: you may only have view access."}}
   else{const g=clean(d,id);if(g)EXTRA.push(g);renderAll()}
@@ -1310,8 +1330,9 @@ function cleanL(d,code){
   const fmt=cleanF(d.fmt);
   for(const g of d.gms){if(!g||typeof g.id!=="string"||!/^[a-z0-9-]{1,24}$/.test(g.id)||!TEAM[g.team]||seen.has(g.id))continue;seen.add(g.id);gms.push({id:g.id,n:str(g.n,24).trim()||g.id,team:g.team,dv:fmt&&fmt.divs.length&&Number.isInteger(g.dv)&&g.dv>=0&&g.dv<fmt.divs.length?g.dv:-1})}
   if(gms.length<2)return null;
-  return{code:String(code),name:str(d.name,40).trim()||"League",gms,t:Number(d.t)||0,pin:/^\d{4,8}$/.test(d.pin)?d.pin:"",fmt};
+  return{code:String(code),name:str(d.name,40).trim()||"League",gms,t:Number(d.t)||0,pin:/^\d{4,8}$/.test(d.pin)?d.pin:"",fmt,po:cleanPo(d.po)};
 }
+const cleanPo=p=>p&&PO_N.includes(p.n)&&Array.isArray(p.bo)&&p.bo.length===STAGES.length&&p.bo.every(b=>PO_BO.includes(b))?{n:p.n,bo:[...p.bo]}:null;
 function subscribe(){
   UNSUB.forEach(f=>{try{f()}catch(x){}});UNSUB=[];
   if(!db||!LG)return;
@@ -1390,6 +1411,7 @@ function openLeagueForm(L,F0){
   $("lName").value=L?L.name:F0?F0.name:"";$("lErr").textContent="";$("lRows").innerHTML="";
   $("lPin").value=L&&isComm(L)?L.pin:"";$("lPin").placeholder=L&&L.pin&&!isComm(L)?"Enter the commish PIN to save":"4 to 8 digits";
   const F=L&&L.fmt;$("lType").value=F?F.type:"rr";FG={div:F?.gp.div||2,conf:F?.gp.conf??2,oth:F?F.gp.oth:1};
+  const P=L&&L.po;PF=P?{n:P.n,bo:[...P.bo]}:L?{n:Math.min(4,poMax(L.gms.length)),bo:[1,1,1]}:{n:4,bo:[3,3,3]};poUI();
   $("lDivs").innerHTML="";$("lC0").value=F?.confs[0]||"";$("lC1").value=F?.confs[1]||"";
   (F?.divs||[]).forEach((d,i)=>drow({...d,k:"d"+i}));
   if(L||F0)(L||F0).gms.forEach(g=>lrow(g));else for(let k=0;k<4;k++)lrow();
@@ -1418,6 +1440,13 @@ async function saveRosters(draft,code,gms){
 }
 /* league format in the form */
 let FG={div:2,conf:2,oth:1},dk=0;
+/* playoff setup in the form: n = teams that get in, bo = best-of per stage in STAGES order */
+let PF={n:4,bo:[3,3,3]};
+const poMax=k=>k>=8?8:k>=4?4:2;
+function poUI(){
+  $("lPo").innerHTML=`<label>Playoff teams<select data-pn>${PO_N.map(n=>`<option${n===PF.n?" selected":""}>${n}</option>`).join("")}</select></label>`+STAGES.map((st,i)=>i<poFirst(PF.n)?"":`<label>${st}<select data-bo="${i}">${PO_BO.map(b=>`<option value="${b}"${b===PF.bo[i]?" selected":""}>${b===1?"1 game":"Best of "+b}</option>`).join("")}</select></label>`).join("");
+}
+$("lPo").addEventListener("change",e=>{const t=e.target;if(t.dataset.bo)PF.bo[+t.dataset.bo]=+t.value;else{PF.n=+t.value;poUI();$("lPo").querySelector("[data-pn]").focus()}});
 const fType=()=>$("lType").value;
 function drow(d={}){
   const r=document.createElement("div");r.className="drow";r.dataset.k=d.k||"n"+(dk++);
@@ -1456,6 +1485,7 @@ $("fLeague").addEventListener("submit",async e=>{
   if(rows.some(r=>!r.team))return err("Pick a team for every GM.");
   const dupT=rows.find((r,i)=>rows.findIndex(x=>x.team===r.team)!==i);if(dupT)return err(`${TEAM[dupT.team][0]} is picked twice.`);
   const dupN=rows.find((r,i)=>rows.findIndex(x=>x.n.toLowerCase()===r.n.toLowerCase())!==i);if(dupN)return err(`${dupN.n} is listed twice.`);
+  if(rows.length<PF.n)return err(`${PF.n} teams can't make the playoffs with ${rows.length} GMs. Pick fewer playoff teams.`);
   const type=fType(),gp={div:type==="rr"?0:FG.div,conf:type==="conf"?FG.conf:0,oth:FG.oth},fmt={type,gp,divs:[],confs:[]};
   if(type!=="rr"){
     const D=[...$("lDivs").children].map(r=>({k:r.dataset.k,n:r.querySelector("input").value.trim(),c:type==="conf"?+r.querySelector("select").value:0}));
@@ -1470,7 +1500,7 @@ $("fLeague").addEventListener("submit",async e=>{
   const used=new Set(rows.filter(r=>r.id).map(r=>r.id));
   for(const r of rows)if(!r.id){let b=slug(r.n),id=b,k=2;while(used.has(id))id=b+k++;r.id=id;used.add(id)}
   const code=editing?editing.code:Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");
-  const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin,fmt};
+  const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin,fmt,po:{n:PF.n,bo:[...PF.bo]}};
   $("lSave").disabled=true;
   if(db){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
   if(db&&fromDraft&&!editing){try{await saveRosters(fromDraft,code,rows)}catch(x){}
