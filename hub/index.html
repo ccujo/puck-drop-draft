@@ -1027,7 +1027,7 @@ function renderLeagues(){
     <div class="acts"><button type="button" class="sm" data-lg="${esc(L.code)}">Open</button>${L.demo?"":`<button type="button" class="sm ghost" data-editl="${esc(L.code)}">Edit</button>`}</div></div>`};
   $("v-leagues").innerHTML=`
   <div class="sechead"><div><h2>Leagues</h2></div></div>
-  ${db&&!leaguesReady?`<p class="mute">Loading leagues…</p>`:""}
+  ${!leaguesReady?`<p class="mute">Loading leagues…</p>`:""}
   <div class="lglist">${list.map(card).join("")}${card(DEMO)}
     <div class="lgc lgnew"><button type="button" data-newl>+ Create league</button></div></div>`;
 }
@@ -1078,11 +1078,12 @@ $("fLeague").addEventListener("submit",async e=>{
 });
 
 (async()=>{
-  const off="Shared saving isn't available here, so entries stay on this screen only.";
-  const t=setTimeout(()=>{if(!db)$("dbState").textContent=off},10000);
+  /* slow phone connections can take a while: keep waiting, and offer a reload if it never connects */
+  const off=window.PD_FIREBASE?`Couldn't reach the league data. Check your connection, then <button type="button" class="sm" onclick="location.reload()">Try again</button>`:"Shared saving isn't available here, so entries stay on this screen only.";
+  const t=setTimeout(()=>{if(!db)$("dbState").innerHTML=`Still connecting to the league data… <button type="button" class="sm ghost" onclick="location.reload()">Reload</button>`},12000);
   try{db=await window.claude?.use?.("db")}catch(x){db=null}
   clearTimeout(t);
-  if(!db){$("dbState").textContent=off;leaguesReady=true;if(pending==="demo")openLeague("demo",false);renderAll();return}
+  if(!db){$("dbState").innerHTML=off;leaguesReady=true;if(pending==="demo")openLeague("demo",false);renderAll();return}
   $("dbState").textContent="";
   if(LG)subscribe();
   db.collection(LROOT).onSnapshot(s=>{
