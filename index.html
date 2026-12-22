@@ -115,6 +115,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 /* your cap in the clock bar, on every screen size */
 .mycap{grid-column:1/-1;font-size:13px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px;min-width:0}
 .mycap>div:first-child{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}.mycap b{font-size:14px}.mycap .capbar{height:6px;margin-top:5px;background:rgba(255,255,255,.14)}
+.lgpick{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px}.lgpick label{flex:0 1 280px;min-width:0}.lgpick select{width:100%}
 .teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:16px 0}
 .tslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tslot .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -224,6 +225,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .pkcard:not(.hide)~.toast{bottom:224px}
   #rHead h1{font-size:30px!important}
   #commCtl{width:100%}#commCtl button{flex:1}
+  .lgpick{gap:8px}.lgpick label{flex:1 1 100%}.lgpick button{flex:1}
   .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tslot{padding:8px}.tslot .badge{width:36px;height:36px}.tslot b{font-size:14px}
   #pool .xf{gap:3px}#pool .xf b{display:none}#pool .xf img{width:20px;height:20px}
@@ -352,6 +354,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="wrap" id="tLobby">
     <div class="note" id="lobbyNote"></div>
     <div id="keepBox"></div>
+    <div class="lgpick" id="lgPick"><label>League<select id="lgSel"></select></label><label>Team<select id="lgTeam"></select></label><button id="lgClaim">Claim</button><button class="ghost" id="lgSeat">Assign</button></div>
     <div class="teamgrid" id="teamGrid"></div>
     <div id="orderBox"></div>
   </div>
@@ -487,7 +490,189 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <script>
 {
 const TEAMS=[["ANA","Anaheim Ducks","#F47A38","#111111"],["BOS","Boston Bruins","#111111","#FFB81C"],["BUF","Buffalo Sabres","#003087","#FFB81C"],["CGY","Calgary Flames","#C8102E","#F1BE48"],["CAR","Carolina Hurricanes","#CC0000","#111111"],["CHI","Chicago Blackhawks","#CF0A2C","#111111"],["COL","Colorado Avalanche","#6F263D","#236192"],["CBJ","Columbus Blue Jackets","#002654","#CE1126"],["DAL","Dallas Stars","#006847","#8F8F8C"],["DET","Detroit Red Wings","#CE1126","#FFFFFF"],["EDM","Edmonton Oilers","#041E42","#FF4C00"],["FLA","Florida Panthers","#041E42","#C8102E"],["LAK","Los Angeles Kings","#111111","#A2AAAD"],["MIN","Minnesota Wild","#154734","#A6192E"],["MTL","Montreal Canadiens","#AF1E2D","#192168"],["NSH","Nashville Predators","#FFB81C","#041E42"],["NJD","New Jersey Devils","#CE1126","#111111"],["NYI","New York Islanders","#00539B","#F47D30"],["NYR","New York Rangers","#0038A8","#CE1126"],["OTT","Ottawa Senators","#C52032","#C2912C"],["PHI","Philadelphia Flyers","#F74902","#111111"],["PIT","Pittsburgh Penguins","#111111","#FCB514"],["SJS","San Jose Sharks","#006D75","#EA7200"],["SEA","Seattle Kraken","#001628","#99D9D9"],["STL","St. Louis Blues","#002F87","#FCB514"],["TBL","Tampa Bay Lightning","#002868","#FFFFFF"],["TOR","Toronto Maple Leafs","#00205B","#FFFFFF"],["UTA","Utah Mammoth","#6CACE4","#010101"],["VAN","Vancouver Canucks","#00205B","#00843D"],["VGK","Vegas Golden Knights","#333F42","#B4975A"],["WSH","Washington Capitals","#041E42","#C8102E"],["WPG","Winnipeg Jets","#041E42","#AC162C"]];
-const TM=Object.fromEntries(TEAMS.map(t=>[t[0],{ab:t[0],name:t[1],c1:t[2],c2:t[3]}]));
+/* teams from the other leagues in the game: [league, label, "CODE|Name|colour 1|colour 2" per line]. A team's id is LEAGUE_CODE; NHL teams keep their plain id */
+const XT=[["AHL","AHL",`ABB|Abbotsford Canucks|00205B|00843D
+BAK|Bakersfield Condors|FF4C00|041E42
+BEL|Belleville Senators|C52032|111111
+CGY|Calgary Wranglers|C8102E|F1BE48
+CLT|Charlotte Checkers|C8102E|041E42
+CHI|Chicago Wolves|7A2531|F2A900
+CLE|Cleveland Monsters|041E42|7DA9D0
+CV|Coachella Valley Firebirds|C8102E|68D2DF
+COL|Colorado Eagles|6F263D|236192
+GR|Grand Rapids Griffins|C8102E|111111
+HAM|Hamilton Hammers|00539B|F47D30
+HFD|Hartford Wolf Pack|0038A8|CE1126
+HSK|Henderson Silver Knights|333F48|B4975A
+HER|Hershey Bears|4F2C1D|A28D5B
+IA|Iowa Wild|154734|DDCBA4
+LAV|Laval Rocket|AF1E2D|192168
+LV|Lehigh Valley Phantoms|F74902|111111
+MB|Manitoba Moose|041E42|55A0D3
+MIL|Milwaukee Admirals|041E42|FFB81C
+ONT|Ontario Reign|111111|A2AAAD
+PRO|Providence Bruins|111111|FFB81C
+ROC|Rochester Americans|003087|C8102E
+RFD|Rockford IceHogs|CF0A2C|111111
+SD|San Diego Gulls|F47A38|041E42
+SJ|San Jose Barracuda|006D75|EA7200
+SPR|Springfield Thunderbirds|002F87|FCB514
+SYR|Syracuse Crunch|002868|A2AAAD
+TEX|Texas Stars|006847|111111
+TOR|Toronto Marlies|00205B|8A8D8F
+TUC|Tucson Roadrunners|8C2633|E2D6B5
+UTC|Utica Comets|CE1126|111111
+WBS|Wilkes-Barre/Scranton Penguins|111111|FCB514`],
+["ECHL","ECHL",`ADK|Adirondack Thunder|C8102E|111111
+ALN|Allen Americans|002868|BF0A30
+ATL|Atlanta Gladiators|111111|C8102E
+BLM|Bloomington Bison|003C71|F2A900
+CIN|Cincinnati Cyclones|C8102E|111111
+FLA|Florida Everblades|00573F|004B87
+FW|Fort Wayne Komets|F47920|111111
+GSO|Greensboro Gargoyles|4B2E83|111111
+GVL|Greenville Swamp Rabbits|041E42|F47A38
+IDH|Idaho Steelheads|111111|0072CE
+IND|Indy Fuel|C8102E|FFB81C
+JAX|Jacksonville Icemen|041E42|69B3E7
+KAL|Kalamazoo Wings|C8102E|003087
+KC|Kansas City Mavericks|F47A38|111111
+MNE|Maine Mariners|003865|1D6F42
+NM|New Mexico Goatheads|A6192E|FFC72C
+NOR|Norfolk Admirals|041E42|FFB81C
+ORL|Orlando Solar Bears|582C83|F47A38
+RC|Rapid City Rush|C8102E|FFC72C
+REA|Reading Royals|582C83|A2AAAD
+SAV|Savannah Ghost Pirates|0B3D2E|79C99E
+SC|South Carolina Stingrays|003087|C8102E
+TAH|Tahoe Knight Monsters|0B3C5D|6CACE4
+TOL|Toledo Walleye|003057|FFB81C
+TRE|Trenton Ironhawks|7A2531|A2AAAD
+TR|Trois-Rivières Lions|041E42|A2AAAD
+TUL|Tulsa Oilers|002868|F47A38
+WHL|Wheeling Nailers|111111|FFB81C
+WIC|Wichita Thunder|003DA5|FFB81C
+WOR|Worcester Railers|0057B8|A2AAAD`],
+["SHL","SHL (Sweden)",`BIF|Brynäs IF|111111|FFC72C
+DIF|Djurgårdens IF|002F6C|FFCD00
+FBK|Färjestad BK|00573F|FFC72C
+FHC|Frölunda HC|00573F|C8102E
+HV|HV71|041E42|FFC72C
+IFB|IF Björklöven|00693C|FFCD00
+LHC|Linköping HC|003DA5|C8102E
+LUL|Luleå Hockey|C8102E|FFC72C
+MAL|Malmö Redhawks|C8102E|111111
+ORE|Örebro Hockey|C8102E|111111
+RBK|Rögle BK|00693C|A2AAAD
+SKE|Skellefteå AIK|111111|FFC72C
+TIK|Timrå IK|C8102E|003DA5
+VLH|Växjö Lakers|003087|F47A38`],
+["HA","HockeyAllsvenskan (Sweden)",`AIK|AIK|111111|FFCD00
+ALM|Almtuna IS|C8102E|111111
+BIK|BIK Karlskoga|003DA5|FFCD00
+IKO|IK Oskarshamn|003087|C8102E
+KAL|Kalmar HC|C8102E|111111
+LIF|Leksands IF|003DA5|A2AAAD
+MOD|MoDo Hockey|C8102E|00693C
+MIK|Mora IK|00573F|C8102E
+NYB|Nybro Vikings|003DA5|FFCD00
+OIK|Östersunds IK|C8102E|111111
+SSK|Södertälje SK|003087|FFCD00
+VIK|Västerås IK|FFCD00|111111
+VIM|Vimmerby Hockey|C8102E|111111
+VIS|Visby Roma HK|003DA5|C8102E`],
+["NL","National League (Switzerland)",`BIE|EHC Biel-Bienne|C8102E|FFCD00
+KLO|EHC Kloten|003087|C8102E
+ZUG|EV Zug|003DA5|A2AAAD
+GEN|Genève-Servette HC|7A1F2B|A2AAAD
+AJO|HC Ajoie|C8102E|FFCD00
+AMB|HC Ambrì-Piotta|003087|6CACE4
+DAV|HC Davos|003087|FFCD00
+FRI|HC Fribourg-Gottéron|111111|003DA5
+LUG|HC Lugano|111111|FFCD00
+LAU|Lausanne HC|C8102E|111111
+BER|SC Bern|C8102E|FFCD00
+RAP|SC Rapperswil-Jona Lakers|C8102E|003087
+SCL|SCL Tigers|C8102E|FFCD00
+ZSC|ZSC Lions|003087|C8102E`],
+["CZ","Extraliga (Czechia)",`LIB|Bílí Tygři Liberec|003DA5|A2AAAD
+MBL|BK Mladá Boleslav|00693C|111111
+PCE|HC Dynamo Pardubice|C8102E|111111
+KVA|HC Energie Karlovy Vary|00693C|FFCD00
+KOM|HC Kometa Brno|003DA5|A2AAAD
+LIT|HC Litvínov|FFCD00|111111
+CBU|HC Motor České Budějovice|C8102E|FFCD00
+TRI|HC Oceláři Třinec|C8102E|A2AAAD
+OLO|HC Olomouc|C8102E|111111
+PLZ|HC Plzeň|003DA5|C8102E
+SPA|HC Sparta Praha|7A1F2B|FFCD00
+VIT|HC Vítkovice|003DA5|C8102E
+MHK|Mountfield HK|111111|C8102E
+KLA|Rytíři Kladno|003DA5|C8102E`],
+["WHL","WHL",`BDN|Brandon Wheat Kings|111111|FFC72C
+CGY|Calgary Hitmen|111111|C8102E
+EDM|Edmonton Oil Kings|A6192E|041E42
+EVT|Everett Silvertips|00573F|A2AAAD
+KAM|Kamloops Blazers|003087|F47A38
+KEL|Kelowna Rockets|C8102E|008C95
+LET|Lethbridge Hurricanes|C8102E|041E42
+MH|Medicine Hat Tigers|F47A38|111111
+MJ|Moose Jaw Warriors|C8102E|111111
+PEN|Penticton Vees|003087|FFC72C
+POR|Portland Winterhawks|C8102E|111111
+PA|Prince Albert Raiders|00573F|FFC72C
+PG|Prince George Cougars|C8102E|111111
+RD|Red Deer Rebels|6F263D|111111
+REG|Regina Pats|003087|C8102E
+SAS|Saskatoon Blades|003DA5|FFC72C
+SEA|Seattle Thunderbirds|003087|00843D
+SPO|Spokane Chiefs|C8102E|003087
+SC|Swift Current Broncos|003DA5|00843D
+TC|Tri-City Americans|041E42|C8102E
+VAN|Vancouver Giants|111111|C8102E
+VIC|Victoria Royals|003087|A2AAAD
+WEN|Wenatchee Wild|003DA5|A2AAAD`],
+["OHL","OHL",`BAR|Barrie Colts|041E42|FFC72C
+BRM|Brampton Steelheads|003087|A2AAAD
+BFD|Brantford Bulldogs|111111|FFC72C
+ER|Erie Otters|041E42|FFC72C
+FLN|Flint Firebirds|041E42|F47A38
+GUE|Guelph Storm|A6192E|111111
+KGN|Kingston Frontenacs|111111|FFC72C
+KIT|Kitchener Rangers|003087|C8102E
+LDN|London Knights|00573F|FFC72C
+NIA|Niagara IceDogs|C8102E|111111
+NB|North Bay Battalion|4B5320|FFC72C
+OSH|Oshawa Generals|041E42|C8102E
+OTT|Ottawa 67's|C8102E|111111
+OS|Owen Sound Attack|C8102E|FFC72C
+PBO|Peterborough Petes|6F263D|A2AAAD
+SAG|Saginaw Spirit|041E42|C8102E
+SAR|Sarnia Sting|111111|FFC72C
+SOO|Soo Greyhounds|C8102E|A2AAAD
+SBY|Sudbury Wolves|003DA5|A2AAAD
+WSR|Windsor Spitfires|041E42|C8102E`],
+["QMJHL","QMJHL",`BC|Baie-Comeau Drakkar|C8102E|FFC72C
+BLB|Blainville-Boisbriand Armada|111111|A2AAAD
+CAP|Cape Breton Eagles|111111|FFC72C
+CHA|Charlottetown Islanders|111111|B4975A
+CHI|Chicoutimi Saguenéens|003087|A2AAAD
+DRU|Drummondville Voltigeurs|C8102E|111111
+GAT|Gatineau Olympiques|111111|A2AAAD
+HAL|Halifax Mooseheads|00573F|C8102E
+MON|Moncton Wildcats|041E42|FFC72C
+NFL|Newfoundland Regiment|6F263D|A2AAAD
+QUE|Québec Remparts|C8102E|111111
+RIM|Rimouski Océanic|003087|6CACE4
+ROU|Rouyn-Noranda Huskies|C8102E|111111
+SNB|Saint John Sea Dogs|003087|00843D
+SHA|Shawinigan Cataractes|003087|FFC72C
+SHE|Sherbrooke Phoenix|003087|A2AAAD
+VDO|Val-d'Or Foreurs|00573F|FFC72C
+VIC|Victoriaville Tigres|111111|FFC72C`]];
+const NOLOGO=[]; /* teams with no file in logos/x/: they show their letters on the team colour */
+const TM=Object.fromEntries(TEAMS.map(t=>[t[0],{ab:t[0],sh:t[0],lg:"NHL",name:t[1],c1:t[2],c2:t[3],img:`logos/${t[0]}.svg`}]));
+for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,name,c1,c2]=r.split("|"),ab=lg+"_"+sh;TM[ab]={ab,sh,lg,name,c1:"#"+c1,c2:"#"+c2,img:NOLOGO.includes(ab)?null:`logos/x/${ab}.webp`}}
 const MIN_SAL=850000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -498,7 +683,7 @@ let skew=0;const tnow=()=>Date.now()+skew;
 const money=v=>v==null?"—":"$"+(v/1e6).toFixed(v%1e5?3:1).replace(/\.?0+$/,"")+"M";
 const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255};
 const fg=c=>lum(c)>0.6?"#111":"#fff";
-const badge=(ab,sm)=>TM[ab]?`<span class="badge${sm?" sm":""}" title="${esc(TM[ab].name)}"><img src="logos/${ab}.svg" alt="${esc(ab)}"></span>`:`<span class="badge${sm?" sm":""}">${esc(ab||"FA")}</span>`;
+const badge=(ab,sm)=>TM[ab]?`<span class="badge${sm?" sm":""}" title="${esc(TM[ab].name)}"${TM[ab].img?"":` style="background:${TM[ab].c1};color:${fg(TM[ab].c1)}"`}>${TM[ab].img?`<img src="${TM[ab].img}" alt="${esc(TM[ab].sh)}">`:esc(TM[ab].sh)}</span>`:`<span class="badge${sm?" sm":""}">${esc(ab||"FA")}</span>`;
 const SP={c:128,cols:30,rows:27};
 const head=(p,z)=>{if(p?.hs==null)return `<span class="head" style="width:${z}px;height:${z}px;font-size:${Math.round(z/2.6)}px">${esc((p?.n||"?").split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;const i=+p.hs,x=i%SP.cols,y=Math.floor(i/SP.cols);return `<span class="head" style="width:${z}px;height:${z}px;background-image:url(heads.webp);background-size:${SP.cols*100}% ${SP.rows*100}%;background-position:${x/(SP.cols-1)*100}% ${y/(SP.rows-1)*100}%"></span>`};
 const ovrCls=o=>o>=90?"e":o>=85?"g":"";
@@ -623,7 +808,7 @@ const gmH=ab=>dot(S.teams[ab]?.gm)+esc(gmOf(ab));
 const isComm=()=>!!S.d&&(S.d.comm===S.uid||S.owner);
 const myTeam=()=>Object.keys(S.teams).find(k=>S.teams[k].gm&&S.teams[k].gm===S.uid)||null;
 const inDraft=()=>Object.keys(S.teams).filter(k=>S.teams[k].gm||S.teams[k].cpu||S.teams[k].hand);
-const order=()=>{const o=(S.d?.order||[]).filter(k=>inDraft().includes(k));return o.length?o:inDraft()};
+const order=()=>{const o=(S.d?.order||[]).filter(k=>inDraft().includes(k));if(S.d?.status==="lobby")inDraft().forEach(k=>{if(!o.includes(k))o.push(k)});return o.length?o:inDraft()};
 const capOf=p=>p?.c??MIN_SAL;
 /* Free agents with no contract get the average cap hit of signed players within 1 OVR (wider if too few), so nobody is free. */
 function fillContracts(ps){
@@ -772,7 +957,10 @@ async function claim(ab){
     if(cur.gm&&cur.gm!==S.uid){toast("That team was just taken.");return}
     const old=myTeam();
     if(old&&S.d.status!=="lobby"){toast("Teams are locked once the draft starts.");return}
-    if(old&&old!==ab&&!rosterOf(old).length)await S.db.doc(`drafts/${S.code}/teams/${old}`).set({gm:null,cpu:!!S.mock});
+    if(old&&old!==ab&&!rosterOf(old).length)await S.db.doc(`drafts/${S.code}/teams/${old}`).set({gm:null,cpu:!!S.mock&&TM[ab].lg==="NHL"&&TM[old].lg==="NHL"});
+    /* a mock is always 32 teams: a team from another league takes the place of a CPU team */
+    if(S.mock&&!old&&TM[ab].lg!=="NHL"){const out=[...order()].reverse().find(k=>isAuto(k));if(out)await S.db.doc(`drafts/${S.code}/teams/${out}`).set({gm:null,cpu:false})}
+    if(S.mock&&old&&TM[old].lg!=="NHL"&&TM[ab].lg==="NHL"&&cur.cpu){const back=TEAMS.map(t=>t[0]).find(k=>!inDraft().includes(k));if(back)await S.db.doc(`drafts/${S.code}/teams/${back}`).set({gm:null,cpu:true})}
     await ref.set({gm:S.uid,cpu:false});
     toast(`You're the GM of the ${TM[ab].name}.`);S.tab="draft";renderAll();
   }catch(e){toast(e?.code==="invalid_argument"?"You need edit access to this page to claim a team.":"Could not claim that team. Try again.")}
@@ -955,7 +1143,7 @@ function picksAway(ab){
   const f=new Set(S.picks.map(p=>p.n)),end=totalPicks();
   for(let n=S.d.pick,k=0;n<end;n++){if(n>S.d.pick&&f.has(n))continue;if(teamAt(n)===ab)return k;k++}
   return null}
-const nick=ab=>TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|\S+)$/)[0];
+const nick=ab=>["SHL","HA","NL","CZ"].includes(TM[ab].lg)?TM[ab].name:TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|Wolf Pack|Silver Knights|Swamp Rabbits|Solar Bears|Ghost Pirates|Knight Monsters|Sea Dogs|Wheat Kings|Oil Kings|\S+)$/)[0];
 function renderHead(){
   keepAwake();
   const d=S.d,me=myTeam();
@@ -1008,7 +1196,7 @@ function renderAuction(){
   const sugg=hi?(isBud()?[hi.amt+1,hi.amt+5,hi.amt+25]:[hi.amt+100000,hi.amt+250000,hi.amt+1000000]):[];
   box.innerHTML=`<div><div class="small mute">On the block</div><div class="row" style="margin:4px 0">${head(p,56)}<span class="ovr ${ovrCls(p?.o)}">${p?.o||"—"}</span><span class="cond" style="font-size:28px">${esc(p?.n)}</span><span class="pill">${esc(p?.p)}</span>${badge(p?.t,1)}</div>
   <div class="bigbid">${bidFmt(hi?.amt)} <span class="small mute" style="font-family:Inter;font-weight:500">${hi?"by "+esc(TM[hi.team].name)+" ("+esc(gmOf(hi.team))+")":""}</span></div>
-  <div class="small mute">${bs.slice(1,4).map(b=>esc(TM[b.team].ab)+" ("+esc(gmOf(b.team))+") "+bidFmt(b.amt)).join(" · ")}${p?.c!=null?` · ${isBud()?"cap hit":"real cap hit"} ${money(p.c)}`:""}</div></div>
+  <div class="small mute">${bs.slice(1,4).map(b=>esc(TM[b.team].sh)+" ("+esc(gmOf(b.team))+") "+bidFmt(b.amt)).join(" · ")}${p?.c!=null?` · ${isBud()?"cap hit":"real cap hit"} ${money(p.c)}`:""}</div></div>
   <div>${me?(canBid?`<div class="row">${sugg.filter(v=>v<=mb).map(v=>`<button data-bid="${v}">${bidFmt(v)}</button>`).join("")}</div><div class="row" style="margin-top:8px"><input id="bidAmt" type="number" step="${isBud()?1:0.05}" min="0" placeholder="${isBud()?"$":"$M"}" inputmode="${isBud()?"numeric":"decimal"}" style="width:110px" aria-label="${isBud()?"Custom bid in dollars":"Custom bid in millions"}"><button class="ghost" data-a="custombid">Bid</button></div><div class="small mute" style="margin-top:6px">${mb===Infinity?"No cap limit":"Max bid "+bidFmt(mb)}${isBud()&&me?`<br>Cap room ${money(S.d.cap-spent(me))}${p&&!fitsCap(me,p)?` · <span class="err">cap hit doesn’t fit</span>`:""}`:""}</div>`:`<div class="small mute">${hi?.team===me?"You're the high bidder.":slotsLeft(me)<=0?"Your roster is full.":"Bidding paused."}</div>`):`<div class="small mute">Claim a team to bid.</div>`}</div>`;
   const nw=$("bidAmt");if(nw&&oldV){nw.value=oldV;if(hadF)nw.focus()}
 }
@@ -1021,8 +1209,9 @@ $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){S.tab=b.dataset
 
 function renderLobby(){
   const d=S.d,me=myTeam(),comm=isComm();renderKeepers();
-  $("lobbyNote").innerHTML=d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the NHL team you want to run. Each team can only have one GM."):(me?`The draft has started, so teams are locked. You're the GM of the <b>${esc(TM[me].name)}</b>.`:`The draft has started. Teams are locked, but you can still take over an open or CPU team.`);
-  $("teamGrid").innerHTML=TEAMS.map(([ab,name])=>{
+  $("lobbyNote").innerHTML=d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the team you want to run, from the NHL or any other league. Each team can only have one GM."):(me?`The draft has started, so teams are locked. You're the GM of the <b>${esc(TM[me].name)}</b>.`:`The draft has started. Teams are locked, but you can still take over an open or CPU team.`);
+  renderLgPick();
+  $("teamGrid").innerHTML=[...inDraft().filter(ab=>TM[ab]?.lg!=="NHL").map(ab=>[ab,TM[ab].name]),...TEAMS].map(([ab,name])=>{
     const t=S.teams[ab]||{},mine=t.gm&&t.gm===S.uid;
     let act="";
     const locked=d.status!=="lobby";
@@ -1036,6 +1225,17 @@ function renderLobby(){
   const o=order();
   $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<button class="ghost sm" data-a="lotStart" style="margin-bottom:8px">${d.lotStart!==false?"🎱 Lottery draw at start: On":"🎱 Lottery draw at start: Off"}</button><p class="small mute" style="margin:0 0 8px">${d.lotStart!==false?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||d.lotStart===false)?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
 }
+/* any team from any league: the NHL cards stay below, other leagues' teams get a card once someone has them */
+$("lgSel").innerHTML=`<option value="NHL">NHL</option>`+XT.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("");
+let lgHtml="";
+function renderLgPick(){
+  const open=S.d.status==="lobby",me=myTeam(),lg=$("lgSel").value,used=inDraft();$("lgPick").classList.toggle("hide",!open);if(!open)return;
+  const h=Object.values(TM).filter(t=>t.lg===lg).map(t=>{const u=S.teams[t.ab];return `<option value="${t.ab}" ${u?.gm||used.includes(t.ab)&&!S.mock?"disabled":""}>${esc(t.name)}${u?.gm?" · "+esc(nm(u.gm)):used.includes(t.ab)&&!S.mock?" · "+esc(seatName(t.ab)):""}</option>`}).join("");
+  if(h!==lgHtml){const v=$("lgTeam").value;$("lgTeam").innerHTML=lgHtml=h;const o=[...$("lgTeam").options],k=o.find(x=>x.value===v&&!x.disabled)||o.find(x=>!x.disabled);if(k)$("lgTeam").value=k.value}
+  $("lgClaim").textContent=me?"Switch to this team":"Claim";$("lgSeat").classList.toggle("hide",!isComm()||!!S.mock)}
+$("lgSel").onchange=()=>renderLgPick();
+$("lgClaim").onclick=()=>{const ab=$("lgTeam").value;if(ab)claim(ab)};
+$("lgSeat").onclick=()=>{const ab=$("lgTeam").value;if(ab)openSeat(ab)};
 /* assign a team to someone who can't be there, or to the CPU */
 let seatAb=null;
 function openSeat(ab){if(!isComm())return;seatAb=ab;const t=S.teams[ab]||{},auc=S.d.mode==="auction";
@@ -1194,8 +1394,8 @@ function renderBoard(){
     const rows=[...S.picks].sort((a,b)=>a.n-b.n);
     $("board").innerHTML=`<table><thead><tr><th>Lot</th><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Won by</th><th class="num">${isBud()?"Bid":"Salary"}</th>${isBud()?`<th class="num hidem">Cap hit</th>`:""}</tr></thead><tbody>${rows.map(x=>{const p=S.by.get(String(x.pid));return `<tr><td>${x.keeper?"Keeper":x.n+1}</td><td>${esc(p?.n)}</td><td>${esc(p?.p)}</td><td class="num">${p?.o||"—"}</td><td><span class="row">${badge(x.team,1)}${esc(TM[x.team].name)} <span class="mute small">${gmH(x.team)}</span></span></td><td class="num">${x.keeper?"Keeper":bidFmt(x.price)}</td>${isBud()?`<td class="num hidem">${money(p?.c)}</td>`:""}</tr>`}).join("")||'<tr><td colspan="6" class="mute">No players sold yet.</td></tr>'}</tbody></table>`;return}
   const byN=new Map(S.picks.map(p=>[p.n,p])),T=o.length;
-  let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(ab)}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
-  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
+  let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(TM[ab].sh)}${TM[ab].lg==="NHL"?"":` <span class="mute small">${TM[ab].lg}</span>`}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
+  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(TM[pk.team]?.sh||pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(TM[d.swaps[n]]?.sh||d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
   $("board").innerHTML=h+"</tbody></table>";
 }
 
@@ -1205,7 +1405,7 @@ function renderRosters(){
   $("rgrid").innerHTML=o.map(ab=>{
     const t=TM[ab],r=rosterOf(ab),sp=spent(ab),rated=r.filter(x=>x.pl?.o),avg=rated.length?Math.round(rated.reduce((s,x)=>s+x.pl.o,0)/rated.length):null;
     const grp=g=>r.filter(x=>posGroup(x.pl?.p)===g).sort((a,b)=>(b.pl?.o||0)-(a.pl?.o||0)).map(x=>`<div class="pl" data-info="${esc(x.pid)}" style="cursor:pointer"><span class="ovr ${ovrCls(x.pl?.o)}" style="width:32px;height:24px;font-size:15px">${x.pl?.o||"—"}</span>${head(x.pl,26)}<span class="grow">${esc(x.pl?.n)}</span><span class="mute">${esc(x.pl?.p)}</span><span class="num" style="min-width:58px;text-align:right">${money(d.mode==="auction"&&!d.bud?x.price:x.pl?.c)}</span></div>`).join("")||'<div class="mute small">None yet</div>';
-    return `<div class="tcard"><header style="background:${t.c1};color:${fg(t.c1)};border-bottom:4px solid ${t.c2}"><img class="bg" src="logos/${ab}.svg" alt="">${badge(ab)}<div class="grow"><div class="cond" style="font-size:22px">${esc(t.name)}</div><div class="small" style="opacity:.85">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))} · ${r.length}/${d.rounds}${avg?` · avg OVR ${avg}`:""}</div></div></header><div class="body">${d.capOn||d.mode==="auction"?`<div class="small">${money(sp)}${d.capOn?` of ${money(d.cap)}`:""}</div>${d.capOn?`<div class="capbar"><i class="${sp>d.cap?"over":""}" style="width:${Math.min(100,sp/d.cap*100)}%"></i></div>`:""}`:""}${slotsLeft(ab)>0?budgetHtml(ab,1):""}${tierChips(ab)}${r.length?`<button class="ghost sm" data-lines="${ab}" style="margin-top:10px;width:100%">${(S.teams[ab]?.gm===S.uid||isComm())?"Set lines":"View lines"}${Object.keys(linesOf(ab)).length?" ✓":""}</button>`:""}<h4>Forwards</h4>${grp("F")}<h4>Defense</h4>${grp("D")}<h4>Goalies</h4>${grp("G")}</div></div>`}).join("");
+    return `<div class="tcard"><header style="background:${t.c1};color:${fg(t.c1)};border-bottom:4px solid ${t.c2}">${t.img?`<img class="bg" src="${t.img}" alt="">`:""}${badge(ab)}<div class="grow"><div class="cond" style="font-size:22px">${esc(t.name)}</div><div class="small" style="opacity:.85">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))} · ${r.length}/${d.rounds}${avg?` · avg OVR ${avg}`:""}</div></div></header><div class="body">${d.capOn||d.mode==="auction"?`<div class="small">${money(sp)}${d.capOn?` of ${money(d.cap)}`:""}</div>${d.capOn?`<div class="capbar"><i class="${sp>d.cap?"over":""}" style="width:${Math.min(100,sp/d.cap*100)}%"></i></div>`:""}`:""}${slotsLeft(ab)>0?budgetHtml(ab,1):""}${tierChips(ab)}${r.length?`<button class="ghost sm" data-lines="${ab}" style="margin-top:10px;width:100%">${(S.teams[ab]?.gm===S.uid||isComm())?"Set lines":"View lines"}${Object.keys(linesOf(ab)).length?" ✓":""}</button>`:""}<h4>Forwards</h4>${grp("F")}<h4>Defense</h4>${grp("D")}<h4>Goalies</h4>${grp("G")}</div></div>`}).join("");
 }
 $("board").onclick=e=>{const r=e.target.closest("[data-info]");if(r)showPlayer(r.dataset.info)};
 $("rgrid").onclick=e=>{const l=e.target.closest("[data-lines]");if(l)return openLines(l.dataset.lines);const r=e.target.closest("[data-info]");if(r)showPlayer(r.dataset.info)};
@@ -1405,7 +1605,7 @@ async function makeRecap(){
   const font=(w,sz,fam)=>x.font=`${w} ${sz}px ${fam||"'Saira Condensed', Inter, sans-serif"}`;
   font(700,64);x.fillStyle="#fff";x.fillText(d.name,pad,95);
   font(500,26,"Inter, sans-serif");x.fillStyle="#8f9bab";x.fillText(`${modeLabel(d)} · ${d.rounds} rounds${d.capOn?" · cap "+money(d.cap):""} · ${d.status==="done"?"Final":"In progress"}`,pad,140);
-  const logo=ab=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=`logos/${ab}.svg`});
+  const logo=ab=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);if(TM[ab].img)i.src=TM[ab].img;else res(null)});
   const logos=await Promise.all(R.map(r=>logo(r.ab)));
   R.forEach((r,i)=>{const cx=pad+(i%cols)*(cw+20),cy=180+Math.floor(i/cols)*(cardH+20),t=TM[r.ab];
     x.fillStyle="#10161e";x.beginPath();x.roundRect(cx,cy,cw,cardH,16);x.fill();
@@ -1671,6 +1871,7 @@ function renderKeepers(){
   const d=S.d,me=myTeam(),box=$("keepBox");
   if(!d.keepOn||d.status!=="lobby"){box.innerHTML="";return}
   if(!me){box.innerHTML=`<div class="panel" style="margin-top:12px"><h3>Keepers are on</h3><p class="small mute">Each team can keep up to ${d.keepN||3} players from its real NHL roster. Claim a team to pick yours.</p></div>`;return}
+  if(TM[me].lg!=="NHL"){box.innerHTML=`<div class="panel" style="margin-top:12px"><h3>Keepers are on</h3><p class="small mute">Keepers come from a team's real NHL roster, so the ${esc(TM[me].name)} have none.</p></div>`;return}
   const cur=(S.teams[me]?.keep||[]).map(String),err=keeperCheck(me,cur);
   const pool=S.players.filter(p=>p.t===me).sort((a,b)=>(b.o||0)-(a.o||0));
   box.innerHTML=`<div class="panel" style="margin-top:12px"><h3>Your keepers (${cur.length}/${d.keepN||3})</h3><p class="small mute">Pick up to ${d.keepN||3} ${esc(TM[me].name)} players to protect. They fill your first rounds at their real cap hit. CPU teams keep their best players automatically.</p>${err?`<p class="small err">${esc(err)}</p>`:""}
