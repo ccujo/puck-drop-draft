@@ -670,7 +670,7 @@ SHA|Shawinigan Cataractes|003087|FFC72C
 SHE|Sherbrooke Phoenix|003087|A2AAAD
 VDO|Val-d'Or Foreurs|00573F|FFC72C
 VIC|Victoriaville Tigres|111111|FFC72C`]];
-const NOLOGO=["SHL_LHC","SHL_MAL","HA_MOD","HA_OIK","HA_SSK","HA_VIK","HA_VIM","HA_VIS","NL_BIE","NL_KLO","NL_ZUG","NL_GEN","NL_AJO","NL_AMB","NL_DAV","NL_FRI","NL_LUG","NL_LAU","NL_BER","NL_RAP","NL_SCL","NL_ZSC","CZ_LIB","CZ_MBL","CZ_PCE","CZ_KVA","CZ_KOM","CZ_LIT","CZ_CBU","CZ_TRI","CZ_OLO","CZ_PLZ","CZ_SPA","CZ_VIT","CZ_MHK","CZ_KLA","WHL_BDN","WHL_KEL","WHL_PEN","WHL_SAS","OHL_BRM"]; /* teams with no file in logos/x/: they show their letters on the team colour */
+const NOLOGO=[]; /* teams with no file in logos/x/: they show their letters on the team colour */
 const TM=Object.fromEntries(TEAMS.map(t=>[t[0],{ab:t[0],sh:t[0],lg:"NHL",name:t[1],c1:t[2],c2:t[3],img:`logos/${t[0]}.svg`}]));
 for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,name,c1,c2]=r.split("|"),ab=lg+"_"+sh;TM[ab]={ab,sh,lg,name,c1:"#"+c1,c2:"#"+c2,img:NOLOGO.includes(ab)?null:`logos/x/${ab}.webp`}}
 const MIN_SAL=850000;
