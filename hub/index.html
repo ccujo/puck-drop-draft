@@ -678,11 +678,11 @@ function h2h(id){
 }
 function renderGMs(){
   const id=gmSel,ab=TEAMOF[CUR][id],st=standings(CUR),pos=st.findIndex(t=>t.id===id)+1,me=st[pos-1],V=vs(CUR)[id];
-  /* head-to-head table: regular season W-L-OTL plus playoff W-L against each opponent */
-  const HR=H.map(r=>({...r,pw:0,pl:0}));playoffs().filter(g=>g.h===id||g.a===id).forEach(g=>{const op=g.h===id?g.a:g.h;let r=HR.find(x=>x.op===op);if(!r)HR.push(r={op,gp:0,w:0,l:0,o:0,gf:0,ga:0,pw:0,pl:0,last:null});winner(g)===id?r.pw++:r.pl++;if(!r.last||g.d>=r.last.d)r.last=g});
   const pov={w:0,l:0};playoffs().filter(g=>g.h===id||g.a===id).forEach(g=>winner(g)===id?pov.w++:pov.l++);/* playoff games: a loss is a loss, OT or not */
   const allv={w:0,l:0,o:0};allGames().filter(g=>g.h===id||g.a===id).forEach(g=>{if(winner(g)===id)allv.w++;else if(g.ot)allv.o++;else allv.l++});
   const H=h2h(id),hp=r=>(r.w+.5*r.o)/r.gp;
+  /* head-to-head table: regular season W-L-OTL plus playoff W-L against each opponent */
+  const HR=H.map(r=>({...r,pw:0,pl:0}));playoffs().filter(g=>g.h===id||g.a===id).forEach(g=>{const op=g.h===id?g.a:g.h;let r=HR.find(x=>x.op===op);if(!r)HR.push(r={op,gp:0,w:0,l:0,o:0,gf:0,ga:0,pw:0,pl:0,last:null});winner(g)===id?r.pw++:r.pl++;if(!r.last||g.d>=r.last.d)r.last=g});
   const rival=H[0],nem=[...H].filter(r=>r.gp>=3).sort((a,b)=>hp(a)-hp(b))[0],vic=[...H].filter(r=>r.gp>=3).sort((a,b)=>hp(b)-hp(a))[0];
   const met=new Set(allGames().filter(g=>g.s===CUR&&(g.h===id||g.a===id)).map(g=>g.h===id?g.a:g.h));
   const todo=GMS.filter(g=>g.id!==id&&!met.has(g.id));
