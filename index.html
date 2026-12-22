@@ -78,7 +78,7 @@ label.chk input{width:20px;height:20px;min-height:0}
 .bar .t i{position:absolute;inset:0 auto 0 0;border-radius:4px}
 .bar b{text-align:right}
 .badge.sm{width:30px;height:30px;font-size:12px;border-radius:8px}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin:18px 0 40px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin:18px auto 40px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .filters label.chk{white-space:nowrap}.filters input{flex:1 1 150px;width:auto}.filters select{width:auto;max-width:100%}.filters #sort,.filters #team,.filters #xcSel{flex:1 1 130px;min-width:0}
 .advg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
@@ -124,8 +124,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tslot.mine{outline:3px solid var(--gold)}
 .tslot .badge{width:48px;height:48px}
 .board{overflow-x:auto;margin:18px 0 40px}
-.board table{min-width:max-content}
+.board table{width:100%;border-collapse:separate;border-spacing:0}
 .board td,.board th{border:1px solid var(--line);min-width:130px;font-size:13px;vertical-align:top}
+.board.snake tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;width:38px;background:var(--soft);background-clip:padding-box}
 .board td.now{outline:3px solid var(--red);outline-offset:-3px}
 .board th{background:var(--soft);color:var(--ink)}
 .auction{background:var(--card);border:2px solid var(--red);border-radius:16px;padding:16px;margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
@@ -254,7 +255,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar.mine{border-color:var(--gold);background:linear-gradient(90deg,#3a2c00,#0d131b)}.clockbar.mine .oc .cond{color:var(--gold)}
   #pool .mpos{display:block;line-height:1.3}#pool .pname{line-height:1.25;display:block}#pool td.num{font-size:12.5px}#pool td .row{gap:4px}#pool td [data-info]{gap:6px!important}#pool button[data-pick],#pool button[data-nom]{padding:6px 7px}
   #posChips{flex-wrap:nowrap;gap:5px}#posChips button{flex:1 1 auto;padding:6px 7px}
-  .board tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;background:var(--soft);background-clip:padding-box}.board table{border-collapse:separate;border-spacing:0}
+  .prof .ph{gap:12px;padding:16px 14px 0}.prof .ph .head{width:84px!important;height:84px!important}.prof .ph .small{line-height:1.3}
+  #grades th,#grades td{padding:8px 4px}#grades th{font-size:12px}#grades .gr{width:36px;font-size:22px}#grades td .row{gap:6px}
+  .board table{min-width:max-content;width:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -952,7 +955,7 @@ function renderHead(){
   keepAwake();
   const d=S.d,me=myTeam();
   $("rName").textContent=d.name;
-  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span class="hidem">Commissioner: ${esc(nm(d.comm))}</span>${me?`<span class="hidem">Your team: <b>${esc(TM[me].name)}</b> (${esc(nm(S.uid))})</span>`:""}`;
+  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span class="hidem">Commissioner: ${esc(nm(d.comm))}</span>${me?`<span class="hidem">Your team: <b>${esc(TM[me].name)}</b></span>`:""}`;
   const cc=[],it=[],mi=(a,l,c)=>`<button role="menuitem" ${c?`class="${c}"`:""} data-a="${a}">${l}</button>`;
   if(isComm()){
     if(d.status==="lobby")cc.push(`<button class="sm" data-a="start">${d.lottery?.pending?"Finish lottery & start":"Start draft"}</button>`);
@@ -1180,13 +1183,14 @@ function showPlayer(id){id=String(id);
 $("pClose").onclick=()=>$("pDlg").close();
 
 function renderBoard(){
+  $("board").classList.toggle("snake",S.d.mode==="snake");
   const d=S.d,o=order();if(!o.length){$("board").innerHTML='<p class="mute">No teams yet.</p>';return}
   if(d.mode==="auction"){
     const rows=[...S.picks].sort((a,b)=>a.n-b.n);
     $("board").innerHTML=`<table><thead><tr><th>Lot</th><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Won by</th><th class="num">${isBud()?"Bid":"Salary"}</th>${isBud()?`<th class="num hidem">Cap hit</th>`:""}</tr></thead><tbody>${rows.map(x=>{const p=S.by.get(String(x.pid));return `<tr><td>${x.keeper?"Keeper":x.n+1}</td><td>${esc(p?.n)}</td><td>${esc(p?.p)}</td><td class="num">${p?.o||"—"}</td><td><span class="row">${badge(x.team,1)}${esc(TM[x.team].name)} <span class="mute small">${gmH(x.team)}</span></span></td><td class="num">${x.keeper?"Keeper":bidFmt(x.price)}</td>${isBud()?`<td class="num hidem">${money(p?.c)}</td>`:""}</tr>`}).join("")||'<tr><td colspan="6" class="mute">No players sold yet.</td></tr>'}</tbody></table>`;return}
   const byN=new Map(S.picks.map(p=>[p.n,p])),T=o.length;
   let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(ab)}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
-  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[r%2?T-1-i:i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
+  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
   $("board").innerHTML=h+"</tbody></table>";
 }
 
@@ -1621,7 +1625,7 @@ function renderGrades(){
   const R=gradeRows(),w=R[0],f=v=>v==null?"—":v.toFixed(1);
   $("grades").innerHTML=`<div class="winner">${badge(w.ab)}<div><div class="small" style="color:var(--gold);font-weight:700">${d.status==="done"?"🏆 Won the draft":"Leading the draft right now"}</div><div class="cond" style="font-size:26px">${esc(TM[w.ab].name)} <span class="small mute" style="font-family:Inter">${esc(gmOf(w.ab))}</span></div></div></div>
   <details class="panel" ${d.status==="done"?"open":""} style="padding:12px 16px"><summary style="cursor:pointer;font-weight:700">Team grades</summary>
-  <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>Grade</th><th>Team</th><th class="num">Top 6 F</th><th class="num">Top 4 D</th><th class="num">Starting G</th><th class="num hidem">Depth</th>${d.capOn?`<th class="num hidem">Cap left</th>`:""}</tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td><span class="gr ${r.g[0]}">${r.g}</span></td><td><span class="row" style="flex-wrap:nowrap">${badge(r.ab,1)}<span>${esc(TM[r.ab].name)}<br><span class="small mute">${gmH(r.ab)}</span></span></span></td><td class="num">${f(r.f6)}</td><td class="num">${f(r.d4)}</td><td class="num">${f(r.g1)}</td><td class="num hidem">${f(r.depth)}</td>${d.capOn?`<td class="num hidem">${money(r.left)}</td>`:""}</tr>`).join("")}</tbody></table></div>
+  <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#</th><th>Grade</th><th>Team</th><th class="num"><span class="hidem">Top 6 </span>F</th><th class="num"><span class="hidem">Top 4 </span>D</th><th class="num"><span class="hidem">Starting </span>G</th><th class="num hidem">Depth</th>${d.capOn?`<th class="num hidem">Cap left</th>`:""}</tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td><span class="gr ${r.g[0]}">${r.g}</span></td><td><span class="row" style="flex-wrap:nowrap">${badge(r.ab,1)}<span><span class="hidem">${esc(TM[r.ab].name)}</span><span class="monly">${esc(nick(r.ab))}</span><br><span class="small mute">${gmH(r.ab)}</span></span></span></td><td class="num">${f(r.f6)}</td><td class="num">${f(r.d4)}</td><td class="num">${f(r.g1)}</td><td class="num hidem">${f(r.depth)}</td>${d.capOn?`<td class="num hidem">${money(r.left)}</td>`:""}</tr>`).join("")}</tbody></table></div>
   <p class="small mute" style="margin:8px 0 0">Score = average OVR of the top 6 forwards (45%), top 4 defense (30%) and starting goalie (25%), plus a small bonus for depth. Teams that set lines are graded on their top 2 lines, top 2 pairs and G1. Empty spots count as 60. Grades are curved against the other teams in this draft.</p></details>`;
 }
 
