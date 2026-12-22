@@ -397,6 +397,9 @@ const logo=t=>`logos/${t}.svg`;
 const tm=(id,s=CUR,sub="")=>`<span class="tm"><img src="${logo(TEAMOF[s][id])}" alt=""><span><b>${esc(GM[id].n)}</b>${sub?` <small>${sub}</small>`:""}</span></span>`;
 const winner=g=>g.hs>g.as?g.h:g.a, loser=g=>g.hs>g.as?g.a:g.h;
 const ws=g=>Math.max(g.hs,g.as), ls=g=>Math.min(g.hs,g.as);
+/* shootout goals count for nothing in stats: rgh/rga = goals without the shootout winner */
+const rgh=g=>g.hs-(g.ot==="SO"&&g.hs>g.as?1:0), rga=g=>g.as-(g.ot==="SO"&&g.as>g.hs?1:0);
+const rws=g=>Math.max(rgh(g),rga(g)), rls=g=>Math.min(rgh(g),rga(g));
 const recStr=r=>`${r.w}-${r.l}-${r.o}`;
 const pct=r=>{const gp=r.w+r.l+r.o;return gp?(2*r.w+r.o)/(2*gp):0};
 const p3=x=>x.toFixed(3).replace(/^0/,"");
@@ -406,8 +409,8 @@ const ord=n=>n+(["th","st","nd","rd"][(n%100-20)%10]||["th","st","nd","rd"][n%10
 function vs(s,skip=0){
   const T={};GMS.forEach(g=>T[g.id]={id:g.id,w:0,l:0,o:0,gf:0,ga:0,seq:[]});
   const gs=allGames().filter(g=>g.s===s);(skip?gs.slice(0,-skip):gs).forEach(g=>{
-    for(const [me,mf,mg] of [[g.h,g.hs,g.as],[g.a,g.as,g.hs]]){const t=T[me];t.gf+=mf;t.ga+=mg;
-      if(mf>mg){t.w++;t.seq.push("W")}else if(g.ot){t.o++;t.seq.push("O")}else{t.l++;t.seq.push("L")}}
+    for(const [me,mf,mg,won] of [[g.h,rgh(g),rga(g),g.hs>g.as],[g.a,rga(g),rgh(g),g.as>g.hs]]){const t=T[me];t.gf+=mf;t.ga+=mg;
+      if(won){t.w++;t.seq.push("W")}else if(g.ot){t.o++;t.seq.push("O")}else{t.l++;t.seq.push("L")}}
   });
   Object.values(T).forEach(t=>{t.gp=t.w+t.l+t.o;const last=t.seq.at(-1);let n=0;for(let i=t.seq.length-1;i>=0&&t.seq[i]===last;i--)n++;t.strk=last?(last==="O"?"OTL":last)+n:"–";t.l5=t.seq.slice(-5)});
   return T;
@@ -538,7 +541,7 @@ function gowHTML(g,tag){
   <p>${gowBlurb(g)}</p><button type="button" class="sm ghost" style="margin-top:10px" data-box="${esc(g.id)}">Box score and three stars</button>`;
 }
 function gowBlurb(g){
-  const W=esc(GM[winner(g)].n),L=esc(GM[loser(g)].n),tot=g.hs+g.as;
+  const W=esc(GM[winner(g)].n),L=esc(GM[loser(g)].n),tot=rgh(g)+rga(g);
   const prior=allGames().filter(x=>x.s===g.s&&x.d<g.d&&[x.h,x.a].includes(g.h)&&[x.h,x.a].includes(g.a));
   const again=prior.length?` Their second meeting this season, after ${esc(GM[winner(prior[0])].n)} won the first.`:"";
   if(g.ot==="SO")return `${W} took it in a shootout after ${L} forced extra time.${again}`;
@@ -580,7 +583,7 @@ function renderStandings(){
 let recapGm="",recapN=18;
 function renderRecaps(){
   const all=recent(999,recapGm),gs=all.slice(0,recapN),last=recent(),g=featured();
-  const rc={};last.forEach(x=>{for(const id of [x.h,x.a])rc[id]??={w:0,l:0,o:0,gf:0};rc[winner(x)].w++;x.ot?rc[loser(x)].o++:rc[loser(x)].l++;rc[x.h].gf+=x.hs;rc[x.a].gf+=x.as});
+  const rc={};last.forEach(x=>{for(const id of [x.h,x.a])rc[id]??={w:0,l:0,o:0,gf:0};rc[winner(x)].w++;x.ot?rc[loser(x)].o++:rc[loser(x)].l++;rc[x.h].gf+=rgh(x);rc[x.a].gf+=rga(x)});
   const best=Object.entries(rc).sort((a,b)=>b[1].w-a[1].w||b[1].gf-a[1].gf)[0];
   const blow=[...last].sort((a,b)=>Math.abs(b.hs-b.as)-Math.abs(a.hs-a.as))[0];
   $("v-recaps").innerHTML=`
@@ -588,7 +591,7 @@ function renderRecaps(){
   ${last.length?`<div class="cols">
     <div class="gow">${g?gowHTML(g,`Featured game · last ${RECENT} results`):""}</div>
     <div class="writeup" style="margin:0"><h3>The last ${last.length} results</h3>
-      <p>Played from ${fmt(last.at(-1).d)} to ${fmt(last[0].d)}: ${last.reduce((a,x)=>a+x.hs+x.as,0)} goals, ${last.filter(x=>x.ot).length} past regulation.</p>
+      <p>Played from ${fmt(last.at(-1).d)} to ${fmt(last[0].d)}: ${last.reduce((a,x)=>a+rgh(x)+rga(x),0)} goals, ${last.filter(x=>x.ot).length} past regulation.</p>
       ${best&&best[1].w?`<p>${esc(GM[best[0]].n)} has been best in that stretch at ${best[1].w}-${best[1].l}-${best[1].o} with ${best[1].gf} goals.</p>`:""}
       ${blow&&last.length>1?`<p>Most lopsided: ${esc(gameLine(blow))}.</p>`:""}
     </div>
@@ -623,9 +626,9 @@ let gmSel="";
 function h2h(id){
   const R={};
   allGames().filter(g=>g.h===id||g.a===id).forEach(g=>{
-    const op=g.h===id?g.a:g.h,mf=g.h===id?g.hs:g.as,mg=g.h===id?g.as:g.hs;
+    const op=g.h===id?g.a:g.h,mf=g.h===id?rgh(g):rga(g),mg=g.h===id?rga(g):rgh(g),won=winner(g)===id;
     const r=R[op]??={op,gp:0,w:0,l:0,o:0,gf:0,ga:0,last:null};
-    r.gp++;r.gf+=mf;r.ga+=mg;if(mf>mg)r.w++;else if(g.ot)r.o++;else r.l++;r.last=g;
+    r.gp++;r.gf+=mf;r.ga+=mg;if(won)r.w++;else if(g.ot)r.o++;else r.l++;r.last=g;
   });
   return Object.values(R).sort((a,b)=>b.gp-a.gp||Math.abs(a.gf-a.ga)-Math.abs(b.gf-b.ga));
 }
@@ -671,12 +674,12 @@ function renderGMs(){
 function records(){
   const gs=allGames(),R=[];
   if(!gs.length)return R;
-  const big=[...gs].sort((a,b)=>(ws(b)-ls(b))-(ws(a)-ls(a)))[0];
-  R.push({h:"Biggest win",v:`+${ws(big)-ls(big)}`,t:gameLine(big),g:big});
-  const most=[...gs].sort((a,b)=>ws(b)-ws(a))[0];
-  R.push({h:"Most goals in a game",v:ws(most),t:`${GM[winner(most)].n} against ${GM[loser(most)].n}`,g:most});
-  const tot=[...gs].sort((a,b)=>(b.hs+b.as)-(a.hs+a.as))[0];
-  R.push({h:"Highest-scoring game",v:tot.hs+tot.as,t:gameLine(tot),g:tot});
+  const big=[...gs].sort((a,b)=>(rws(b)-rls(b))-(rws(a)-rls(a)))[0];
+  R.push({h:"Biggest win",v:`+${rws(big)-rls(big)}`,t:gameLine(big),g:big});
+  const most=[...gs].sort((a,b)=>rws(b)-rws(a))[0],mh=rgh(most)>=rga(most);
+  R.push({h:"Most goals in a game",v:rws(most),t:`${GM[mh?most.h:most.a].n} against ${GM[mh?most.a:most.h].n}`,g:most});
+  const tot=[...gs].sort((a,b)=>(rgh(b)+rga(b))-(rgh(a)+rga(a)))[0];
+  R.push({h:"Highest-scoring game",v:rgh(tot)+rga(tot),t:gameLine(tot),g:tot});
   let streak={n:0};const run={};
   for(const g of gs){for(const id of [g.h,g.a]){run[id]=winner(g)===id?(run[id]||0)+1:0;if(run[id]>streak.n)streak={n:run[id],id,d:g.d}}}
   R.push({h:"Longest win streak",v:streak.n,t:`${GM[streak.id].n}, ended or still going after ${fmt(streak.d,true)}`});
@@ -716,7 +719,7 @@ function statsFor(s){
   const sk={},gk={},tm={};GMS.forEach(g=>tm[g.id]={id:g.id,gp:0,w:0,l:0,o:0,gf:0,ga:0,sf:0,sa:0,ppg:0,ppo:0,pkga:0,pko:0,fo:0,hits:0,pim:0});
   for(const g of allGames().filter(x=>x.s===s)){
     const B=boxOf(g);
-    for(const t of ["a","h"]){const me=g[t],o=t==="a"?"h":"a",T=tm[me],mf=t==="a"?g.as:g.hs,mg=t==="a"?g.hs:g.as,won=winner(g)===me;
+    for(const t of ["a","h"]){const me=g[t],o=t==="a"?"h":"a",T=tm[me],mf=t==="a"?rga(g):rgh(g),mg=t==="a"?rgh(g):rga(g),won=winner(g)===me;
       T.gp++;T.gf+=mf;T.ga+=mg;won?T.w++:g.ot?T.o++:T.l++;
       if(!B)continue;
       const i=t==="a"?0:1,j=1-i,X=B.team;
