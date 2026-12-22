@@ -190,6 +190,13 @@ th.num .sortb{text-align:right}
 .stt td{padding:7px 8px;font-size:15px}
 
 .bx{width:min(780px,100%);gap:16px}
+#ovPl{z-index:30}
+.plk{all:unset;cursor:pointer;color:inherit;font-weight:inherit}.plk:hover,.plk:focus-visible{text-decoration:underline;outline:none}
+.plh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.plh h3{font-family:"Saira Condensed";font-size:34px;line-height:1;margin:0}
+.plh .fmeta{justify-content:flex-start;margin-top:6px}
+.pltot td:first-child,.pltot th:first-child{text-align:left;white-space:nowrap}
+.gl td{white-space:nowrap}.gl .po{color:var(--gold);font-size:11px}
 .bx h4{font-size:18px;margin-bottom:8px}
 .bxh{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center;gap:8px}
 .bxh img{width:min(110px,100%);aspect-ratio:3/2;object-fit:contain}
@@ -337,6 +344,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
 </div>
 
 <div class="ov" id="ovBox" role="dialog" aria-modal="true" aria-label="Box score"><div class="dlg bx" id="boxBody"></div></div>
+<div class="ov" id="ovPl" role="dialog" aria-modal="true" aria-label="Player profile"><div class="dlg bx" id="plBody"></div></div>
 
 <script src="../config.js"></script>
 <script src="../fb.js"></script>
@@ -500,6 +508,44 @@ function cleanBox(d){
     sk:{a:arr(d.sk?.a).map(skC),h:arr(d.sk?.h).map(skC)},
     gl:{a:arr(d.gl?.a).slice(0,3).map(glC),h:arr(d.gl?.h).slice(0,3).map(glC)}};
 }
+/* ---------- player profile: tap any player name ---------- */
+const plBtn=(n,gm,label=esc(n))=>gm?`<button type="button" class="plk" data-pl="${esc(n+"|"+gm)}">${label}</button>`:label;
+function playerLog(n,gm){
+  const out=[];
+  for(const g of allGames().concat(playoffs()).sort(byDay)){
+    const t=g.h===gm?"h":g.a===gm?"a":null;if(!t)continue;const B=boxOf(g);if(!B)continue;
+    const sk=B.sk[t].find(x=>x.n===n),gl=B.gl[t].findIndex(x=>x.n===n&&(x.sa||x.toi));
+    if(sk||gl>=0)out.push({g,t,B,sk,gl:gl>=0?B.gl[t][gl]:null,start:gl===0});
+  }
+  return out;
+}
+function renderPlayer(n,gm){
+  const L=playerLog(n,gm),ab=TEAMOF[CUR][gm],isG=L.some(x=>x.gl)&&!L.some(x=>x.sk);
+  const pos=isG?"G":(L.find(x=>x.sk)?.sk.pos||posOf({n,ab})||"");
+  const dash=`<span class="mute">–</span>`,sum=(a,k)=>a.reduce((x,y)=>x+(y[k]??0),0),has=(a,k)=>a.some(y=>y[k]!=null);
+  const res=x=>{const g=x.g,me=x.t,won=winner(g)===gm,my=me==="h"?g.hs:g.as,op=me==="h"?g.as:g.hs;return `${won?"W":g.ot&&!g.po?"OTL":"L"} ${my}–${op}${g.ot?` <small class="mute">${g.ot}</small>`:""}`};
+  const opp=x=>{const o=x.t==="h"?x.g.a:x.g.h;return `<span class="tm">${x.t==="h"?"vs":"@"} <img src="${logo(TEAMOF[x.g.s][o])}" alt="">${esc(GM[o].n)}</span>`};
+  let tot,log;
+  if(isG){
+    const row=(lbl,a)=>{const gs=a.filter(x=>x.gl),sa=gs.reduce((s,x)=>s+x.gl.sa,0),sv=gs.reduce((s,x)=>s+x.gl.sv,0),st=gs.filter(x=>x.start);
+      const w=st.filter(x=>winner(x.g)===gm).length,o=st.filter(x=>winner(x.g)!==gm&&x.g.ot&&!x.g.po).length,so=st.filter(x=>x.gl.sa&&x.gl.sa===x.gl.sv&&x.B.gl[x.t].filter(k=>k.sa).length===1).length;
+      return gs.length?`<tr><td>${lbl}</td><td class="num">${gs.length}</td><td class="num">${w}</td><td class="num">${st.length-w-o}</td><td class="num">${o}</td><td class="num">${sa}</td><td class="num">${sv}</td><td class="num">${sa-sv}</td><td class="num">${sa?p3(sv/sa):dash}</td><td class="num">${f2((sa-sv)/gs.length)}</td><td class="num">${so}</td></tr>`:""};
+    tot=`<thead><tr><th></th><th class="num">GP</th><th class="num">W</th><th class="num">L</th><th class="num">OTL</th><th class="num">SA</th><th class="num">SV</th><th class="num">GA</th><th class="num">SV%</th><th class="num">GAA</th><th class="num">SO</th></tr></thead><tbody>${row("Regular season",L.filter(x=>!x.g.po))}${row("Playoffs",L.filter(x=>x.g.po))}${L.some(x=>x.g.po)&&L.some(x=>!x.g.po)?row("Combined",L):""}</tbody>`;
+    log=`<thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="num">Dec</th><th class="num">SA</th><th class="num">SV</th><th class="num">GA</th><th class="num">SV%</th><th class="num">TOI</th></tr></thead><tbody>${[...L].reverse().filter(x=>x.gl).map(x=>{const k=x.gl,dec=x.start?(winner(x.g)===gm?"W":x.g.ot&&!x.g.po?"OTL":"L"):"";
+      return `<tr><td>${fmt(x.g.d)}${x.g.po?` <span class="po">${esc(x.g.po)}</span>`:""}</td><td>${opp(x)}</td><td>${res(x)}</td><td class="num">${dec||dash}</td><td class="num">${k.sa}</td><td class="num">${k.sv}</td><td class="num">${k.sa-k.sv}</td><td class="num">${k.sa?p3(k.sv/k.sa):dash}</td><td class="num">${k.toi!=null?mmss(k.toi):dash}</td></tr>`}).join("")}</tbody>`;
+  }else{
+    const row=(lbl,a)=>{const s=a.filter(x=>x.sk).map(x=>x.sk);if(!s.length)return "";const G=sum(s,"g"),A=sum(s,"a"),S=sum(s,"s"),tn=s.filter(x=>x.toi!=null);
+      return `<tr><td>${lbl}</td><td class="num">${s.length}</td><td class="num">${G}</td><td class="num">${A}</td><td class="num"><b>${G+A}</b></td><td class="num">${has(s,"pm")?((v=>v>0?"+"+v:v)(sum(s,"pm"))):dash}</td><td class="num">${has(s,"pim")?sum(s,"pim"):dash}</td><td class="num">${S}</td><td class="num">${S?pc(G/S):dash}</td><td class="num">${tn.length?mmss(sum(tn,"toi")/tn.length):dash}</td><td class="num">${has(s,"hit")?sum(s,"hit"):dash}</td><td class="num">${has(s,"fot")&&sum(s,"fot")?pc(sum(s,"fow")/sum(s,"fot")):dash}</td></tr>`};
+    tot=`<thead><tr><th></th><th class="num">GP</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th><th class="num">PIM</th><th class="num">S</th><th class="num">S%</th><th class="num">TOI/GP</th><th class="num">Hits</th><th class="num">FOW%</th></tr></thead><tbody>${row("Regular season",L.filter(x=>!x.g.po))}${row("Playoffs",L.filter(x=>x.g.po))}${L.some(x=>x.g.po)&&L.some(x=>!x.g.po)?row("Combined",L):""}</tbody>`;
+    const v=(k,x)=>k==null?dash:x;
+    log=`<thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th><th class="num">PIM</th><th class="num">S</th><th class="num">TOI</th><th class="num">Hits</th><th class="num">FO</th></tr></thead><tbody>${[...L].reverse().filter(x=>x.sk).map(x=>{const k=x.sk;
+      return `<tr><td>${fmt(x.g.d)}${x.g.po?` <span class="po">${esc(x.g.po)}</span>`:""}</td><td>${opp(x)}</td><td>${res(x)}</td><td class="num">${k.g}</td><td class="num">${k.a}</td><td class="num"><b>${k.g+k.a}</b></td><td class="num">${v(k.pm,k.pm>0?"+"+k.pm:k.pm)}</td><td class="num">${v(k.pim,k.pim)}</td><td class="num">${k.s}</td><td class="num">${v(k.toi,mmss(k.toi??0))}</td><td class="num">${v(k.hit,k.hit)}</td><td class="num">${k.fot?`${k.fow}/${k.fot}`:dash}</td></tr>`}).join("")}</tbody>`;
+  }
+  $("plBody").innerHTML=`<div class="plh">${headHTML(n,ab)}<div><h3>${esc(fullName(n,ab))}</h3><div class="fmeta"><img src="${logo(ab)}" alt="">${esc(GM[gm].n)} · ${esc(TEAM[ab][0])}${pos?` · ${esc(pos)}`:""}</div></div></div>
+  ${L.length?`<div><h4>Totals</h4><div class="scroll"><table class="pltot">${tot}</table></div></div>
+  <div><h4>Game log</h4><div class="scroll"><table class="gl">${log}</table></div></div>`:`<p class="empty">No games with a box score yet.</p>`}
+  <button type="button" class="ghost" data-plclose>Close</button>`;
+}
 function findGame(id){return allGames().find(g=>g.id===id)||playoffs().find(g=>g.id===id)}
 function renderBox(id){
   const g=findGame(id);if(!g)return;
@@ -510,14 +556,14 @@ function renderBox(id){
   const sc=t=>{const v=B.periods.map(p=>p[t==="a"?0:1]);if(B.so)v.push(winner(g)===g[t]?1:0);return v};
   const bar=(lbl,a,h,fmtv=x=>x)=>{const tot=(+a)+(+h)||1;return `<div class="cmp"><b>${fmtv(a,0)}</b><span>${lbl}</span><b>${fmtv(h,1)}</b><div class="cb"><i style="width:${a/tot*100}%"></i><i style="width:${h/tot*100}%"></i></div></div>`};
   const T=B.team,ppf=(x,i)=>`${T.pp[i][0]}/${T.pp[i][1]}`;
-  const skT=t=>`<h4>${esc(nm[t])} skaters</h4><div class="scroll"><table><thead><tr><th>Player</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">S</th></tr></thead><tbody>${[...B.sk[t]].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s).map(s=>`<tr><td>${esc(s.n)} <small class="mute">${esc(s.pos)}</small></td><td class="num">${s.g}</td><td class="num">${s.a}</td><td class="num"><b>${s.g+s.a}</b></td><td class="num">${s.s}</td></tr>`).join("")}</tbody></table></div>
-    ${B.gl[t].map(k=>`<p class="small" style="margin:6px 0 0">Goalie: <b>${esc(k.n)}</b>, ${k.sv}/${k.sa} saves${k.sa?` (${p3(k.sv/k.sa)})`:""}</p>`).join("")}`;
+  const skT=t=>`<h4>${esc(nm[t])} skaters</h4><div class="scroll"><table><thead><tr><th>Player</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">S</th></tr></thead><tbody>${[...B.sk[t]].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s).map(s=>`<tr><td>${plBtn(s.n,g[t])} <small class="mute">${esc(s.pos)}</small></td><td class="num">${s.g}</td><td class="num">${s.a}</td><td class="num"><b>${s.g+s.a}</b></td><td class="num">${s.s}</td></tr>`).join("")}</tbody></table></div>
+    ${B.gl[t].map(k=>`<p class="small" style="margin:6px 0 0">Goalie: <b>${plBtn(k.n,g[t])}</b>, ${k.sv}/${k.sa} saves${k.sa?` (${p3(k.sv/k.sa)})`:""}</p>`).join("")}`;
   $("boxBody").innerHTML=`${head}
   ${B.sample?`<p class="note" style="text-align:center;margin:0">Sample box score. Real ones come from your screenshots.</p>`:""}
   <div class="scroll"><table class="per"><thead><tr><th></th>${per.map(p=>`<th class="num">${p}</th>`).join("")}<th class="num">T</th></tr></thead><tbody>${["a","h"].map(t=>`<tr><td><span class="tm"><img src="${logo(ab[t])}" alt=""><b>${esc(nm[t])}</b></span></td>${sc(t).map(v=>`<td class="num">${v}</td>`).join("")}<td class="num"><b>${t==="a"?g.as:g.hs}</b></td></tr>`).join("")}</tbody></table></div>
-  ${B.stars.length?`<div><h4>Three stars</h4><div class="stars">${B.stars.map((s,i)=>`<div class="st3"><span class="si">${"★".repeat(i+1)}</span><img src="${logo(ab[s.t])}" alt=""><div><b>${esc(s.n)}</b><span>${esc(s.l)}</span></div></div>`).join("")}</div></div>`:""}
+  ${B.stars.length?`<div><h4>Three stars</h4><div class="stars">${B.stars.map((s,i)=>`<div class="st3"><span class="si">${"★".repeat(i+1)}</span><img src="${logo(ab[s.t])}" alt=""><div><b>${plBtn(s.n,g[s.t])}</b><span>${esc(s.l)}</span></div></div>`).join("")}</div></div>`:""}
   <div><h4>Team stats</h4>${bar("Shots",T.shots[0],T.shots[1])}${bar("Hits",T.hits[0],T.hits[1])}${bar("Faceoff %",T.fo[0],T.fo[1])}${bar("Penalty minutes",T.pim[0],T.pim[1])}${bar("Power play",T.pp[0][0],T.pp[1][0],ppf)}</div>
-  ${B.goals.length?`<div><h4>Scoring</h4><div class="goals">${B.goals.map(x=>`<div><span class="mute">${x.p>3?"OT":"P"+x.p} ${esc(x.tm)}</span><img src="${logo(ab[x.t])}" alt=""><span><b>${esc(x.n)}</b>${x.pp?` <span class="ppt">PP</span>`:""}<br><small class="mute">${x.as.length?esc(x.as.join(", ")):"Unassisted"}</small></span></div>`).join("")}</div></div>`:""}
+  ${B.goals.length?`<div><h4>Scoring</h4><div class="goals">${B.goals.map(x=>`<div><span class="mute">${x.p>3?"OT":"P"+x.p} ${esc(x.tm)}</span><img src="${logo(ab[x.t])}" alt=""><span><b>${plBtn(x.n,g[x.t])}</b>${x.pp?` <span class="ppt">PP</span>`:""}<br><small class="mute">${x.as.length?esc(x.as.join(", ")):"Unassisted"}</small></span></div>`).join("")}</div></div>`:""}
   <div class="g2 bxs"><div>${skT("a")}</div><div>${skT("h")}</div></div>
   <button type="button" class="ghost" data-close>Close</button>`;
 }
@@ -827,7 +873,7 @@ function leadCard(key,A){
   const isT=key==="tm",ab=r=>TEAMOF[ST.season][isT?r.id:r.gm];
   const name=r=>isT?GM[r.id].n:fullName(r.n,r.ab);
   const feat=!sel?`<p class="empty">No stats yet.</p>`:`<div class="feat">${isT?`<span class="hs logo"><img src="${logo(ab(sel))}" alt=""></span>`:headHTML(sel.n,sel.ab)}
-    <h4>${esc(name(sel)).replace(" ","<br>")}</h4>
+    <h4>${isT?esc(name(sel)).replace(" ","<br>"):plBtn(sel.n,sel.gm,esc(name(sel)).replace(" ","<br>"))}</h4>
     <div class="fmeta"><img src="${logo(ab(sel))}" alt="">${isT?esc(TEAM[ab(sel)][0]):`${esc(GM[sel.gm].n)} · ${esc(posOf(sel))}`}</div>
     <div class="flbl">${esc(lbl)}</div><div class="fbig">${fm(sel[k])}</div></div>`;
   return `<section class="lcard" data-card="${key}">
@@ -856,7 +902,7 @@ function renderStats(){
   const key=r=>sk==="gm"?GM[r.gm].n:sk==="id"?GM[r.id].n:r[sk];
   rows=[...rows].sort((a,b)=>{const x=key(a),y=key(b);if(x==null||y==null)return (x==null)-(y==null)||b.gp-a.gp;return (typeof x==="string"?x.localeCompare(y):x-y)*dir||(b.gp-a.gp)});
   const ab=id=>TEAMOF[ST.season][id];
-  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${esc(fullName(r.n,r.ab))}</span></span></td>`:k==="gm"||k==="id"?`<td><span class="tm"><img src="${logo(ab(r[k]))}" alt=""><span>${esc(GM[r[k]].n)}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
+  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</span></span></td>`:k==="gm"||k==="id"?`<td><span class="tm"><img src="${logo(ab(r[k]))}" alt=""><span>${esc(GM[r[k]].n)}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
   $("v-stats").innerHTML=`<h2 class="sth">Statistics</h2>${bar}
   <div class="panel scroll stt"><table><thead><tr><th class="num">#</th>${cols.map(([k,n,f])=>`<th class="${f===0?"":"num"}"><button type="button" class="sortb${k===sk?" on":""}" data-sort="${k}" aria-label="Sort by ${n}">${n}${k===sk?(dir<0?" ▼":" ▲"):""}</button></th>`).join("")}</tr></thead>
   <tbody>${rows.length?rows.map((r,i)=>`<tr><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length+1}" class="empty">No stats yet.</td></tr>`}</tbody></table></div>`;
@@ -896,6 +942,8 @@ document.addEventListener("click",e=>{
   else if(b.dataset.gm){gmSel=b.dataset.gm;history.replaceState(null,"","#gm-"+gmSel);renderGMs()}
   else if(b.dataset.open)openOv(b.dataset.open);
   else if(b.hasAttribute("data-close"))closeOv();
+  else if(b.dataset.pl){const i=b.dataset.pl.lastIndexOf("|"),gm=b.dataset.pl.slice(i+1);if(GM[gm]){renderPlayer(b.dataset.pl.slice(0,i),gm);$("ovPl").classList.add("on");$("plBody").scrollTop=0;$("plBody").querySelector("[data-plclose]")?.focus()}}
+  else if(b.dataset.plclose!=null){$("ovPl").classList.remove("on")}
   else if(b.dataset.box){openOv("ovBox");renderBox(b.dataset.box);$("boxBody").scrollTop=0}
   else if(b.dataset.del){const g=findGame(b.dataset.del);if(g&&isComm()&&confirm(`Remove ${GM[g.a].n} ${g.as} at ${GM[g.h].n} ${g.hs} (${fmt(g.d)})${g.po?", "+g.po:""}?\n\nIt disappears from standings, recaps and stats for everyone in the league. This can't be undone.`))delDoc("games",g.id)}
   else if(b.dataset.delm){const m=allMoves().find(x=>x.id===b.dataset.delm);if(m&&isComm()&&confirm(`Remove this ${KIND[m.k].toLowerCase()} (${GM[m.gm].n}, ${fmt(m.d)})?\n\nIt disappears for everyone in the league. This can't be undone.`))delDoc("moves",m.id)}
@@ -914,8 +962,8 @@ function openOv(id){
   $(id).classList.add("on");$(id).querySelector("select,input")?.focus();
 }
 function closeOv(){document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));lastFocus?.focus?.()}
-document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)closeOv()}));
-addEventListener("keydown",e=>{if(e.key==="Escape")closeOv()});
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o){if(o.id==="ovPl")o.classList.remove("on");else closeOv()}}));
+addEventListener("keydown",e=>{if(e.key==="Escape"){if($("ovPl").classList.contains("on"))$("ovPl").classList.remove("on");else closeOv()}});
 
 function fillGmOpts(){
   const o=GMS.map(g=>`<option value="${g.id}">${esc(g.n)} (${TEAMOF[CUR][g.id]})</option>`).join("");
