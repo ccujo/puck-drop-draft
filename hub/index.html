@@ -128,6 +128,7 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .gm .ln{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .gm .ln .s{font-family:"Saira Condensed";font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .gm .ln.l{opacity:.6}
+.gm .ft b.po{color:var(--gold);font-weight:700}.poh{margin:22px 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .gm .ft{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;align-items:center}
 .gm .ft button{min-height:28px;padding:2px 8px;font-size:12px;background:none;border:1px solid var(--line);color:var(--mute)}
 .weeks{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
@@ -285,11 +286,12 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
     <h3 id="rT">Enter a result</h3>
     <div class="g2">
       <label>Date played<input id="rDate" type="date" required></label>
-      <label>Finish<select id="rFin"><option value="">Regulation</option><option value="OT">Overtime</option><option value="SO">Shootout</option></select></label>
+      <label>Game<select id="rPo"><option value="">Regular season</option><option>Quarter-final</option><option>Semi-final</option><option>Final</option></select></label>
       <label>Home GM<select id="rHome"></select></label>
       <label>Home goals<input id="rHs" type="number" min="0" max="20" inputmode="numeric" required></label>
       <label>Away GM<select id="rAway"></select></label>
       <label>Away goals<input id="rAs" type="number" min="0" max="20" inputmode="numeric" required></label>
+      <label style="grid-column:1/-1">Finish<select id="rFin"><option value="">Regulation</option><option value="OT">Overtime</option><option value="SO">Shootout</option></select></label>
     </div>
     <div class="err" id="rErr"></div>
     <div class="g2"><button type="button" class="ghost" data-close>Cancel</button><button type="submit">Save result</button></div>
@@ -373,7 +375,11 @@ for(const S of SEASONS){
 
 /* hand-entered data from the shared db */
 let EXTRA=[],XMOVES=[];
-const allGames=()=>G.concat(EXTRA).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+const byDay=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.t||0)-(b.t||0);
+/* playoff games (po = stage) stay out of standings, power rankings, records and season stats */
+const allGames=()=>G.concat(EXTRA.filter(g=>!g.po)).sort(byDay);
+const playoffs=()=>EXTRA.filter(g=>g.po).sort(byDay);
+const STAGES=["Quarter-final","Semi-final","Final"];
 const lastDate=()=>{const gs=allGames().filter(g=>g.s===CUR);return gs.length?gs.at(-1).d:LG?.demo?SAMPLE_TODAY:TODAY};
 
 /* ---------- sample moves (season 3) ---------- */
@@ -479,11 +485,11 @@ function cleanBox(d){
     sk:{a:arr(d.sk?.a).map(s=>({n:str(s?.n),pos:str(s?.pos,2),g:n0(s?.g,20),a:n0(s?.a,20),s:n0(s?.s,40)})),h:arr(d.sk?.h).map(s=>({n:str(s?.n),pos:str(s?.pos,2),g:n0(s?.g,20),a:n0(s?.a,20),s:n0(s?.s,40)}))},
     gl:{a:arr(d.gl?.a).slice(0,3).map(s=>({n:str(s?.n),sa:n0(s?.sa,99),sv:n0(s?.sv,99)})),h:arr(d.gl?.h).slice(0,3).map(s=>({n:str(s?.n),sa:n0(s?.sa,99),sv:n0(s?.sv,99)}))}};
 }
-function findGame(id){return allGames().find(g=>g.id===id)}
+function findGame(id){return allGames().find(g=>g.id===id)||playoffs().find(g=>g.id===id)}
 function renderBox(id){
   const g=findGame(id);if(!g)return;
   const B=boxOf(g),ab={a:TEAMOF[g.s][g.a],h:TEAMOF[g.s][g.h]},nm={a:GM[g.a].n,h:GM[g.h].n};
-  const head=`<div class="bxh"><div class="side"><img src="${logo(ab.a)}" alt=""><b>${esc(nm.a)}</b></div><div class="num"><span class="${g.as>g.hs?"w":""}">${g.as}</span><em>–</em><span class="${g.hs>g.as?"w":""}">${g.hs}</span></div><div class="side"><img src="${logo(ab.h)}" alt=""><b>${esc(nm.h)}</b></div></div><div class="fin">${finTxt(g)} · ${fmt(g.d,true)}</div>`;
+  const head=`${g.po?`<p class="note" style="text-align:center;margin:0 0 6px;color:var(--gold)">${esc(g.po)}</p>`:""}<div class="bxh"><div class="side"><img src="${logo(ab.a)}" alt=""><b>${esc(nm.a)}</b></div><div class="num"><span class="${g.as>g.hs?"w":""}">${g.as}</span><em>–</em><span class="${g.hs>g.as?"w":""}">${g.hs}</span></div><div class="side"><img src="${logo(ab.h)}" alt=""><b>${esc(nm.h)}</b></div></div><div class="fin">${finTxt(g)} · ${fmt(g.d,true)}</div>`;
   if(!B){$("boxBody").innerHTML=`${head}<p class="empty">No box score for this game yet.</p><button type="button" class="ghost" data-close>Close</button>`;return}
   const per=B.periods.map((_,i)=>i<3?String(i+1):"OT");if(B.so)per.push("SO");
   const sc=t=>{const v=B.periods.map(p=>p[t==="a"?0:1]);if(B.so)v.push(winner(g)===g[t]?1:0);return v};
@@ -582,7 +588,7 @@ function renderStandings(){
 /* ---------- recaps ---------- */
 let recapGm="",recapN=18;
 function renderRecaps(){
-  const all=recent(999,recapGm),gs=all.slice(0,recapN),last=recent(),g=featured();
+  const all=recent(999,recapGm),gs=all.slice(0,recapN),last=recent(),g=featured(),po=playoffs().filter(x=>!recapGm||x.h===recapGm||x.a===recapGm).reverse();
   const rc={};last.forEach(x=>{for(const id of [x.h,x.a])rc[id]??={w:0,l:0,o:0,gf:0};rc[winner(x)].w++;x.ot?rc[loser(x)].o++:rc[loser(x)].l++;rc[x.h].gf+=rgh(x);rc[x.a].gf+=rga(x)});
   const best=Object.entries(rc).sort((a,b)=>b[1].w-a[1].w||b[1].gf-a[1].gf)[0];
   const blow=[...last].sort((a,b)=>Math.abs(b.hs-b.as)-Math.abs(a.hs-a.as))[0];
@@ -597,12 +603,13 @@ function renderRecaps(){
     </div>
   </div>`:""}
   <div class="weeks" role="group" aria-label="Filter by GM" style="margin-top:22px"><button type="button" data-rg="" aria-pressed="${!recapGm}">All GMs</button>${GMS.map(x=>`<button type="button" data-rg="${x.id}" aria-pressed="${recapGm===x.id}">${esc(x.n)}</button>`).join("")}</div>
+  ${po.length?`<h3 class="poh">Playoffs</h3><div class="games">${po.map(x=>gameCard(x,g)).join("")}</div><h3 class="poh">Regular season</h3>`:""}
   ${gs.length?`<div class="games">${gs.map(x=>gameCard(x,g)).join("")}</div>`:`<p class="empty">No games logged yet. Use Enter result after each one.</p>`}
   ${all.length>recapN?`<button type="button" class="ghost" data-more style="margin-top:14px;width:100%">Show older results (${all.length-recapN} more)</button>`:""}`;
 }
 function gameCard(x,g){
   const ln=(id,sc,won)=>`<div class="ln ${won?"":"l"}">${tm(id,x.s)}<span class="s">${sc}</span></div>`;
-  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}<div class="ft"><span>${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
+  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}<div class="ft"><span>${x.po?`<b class="po">${esc(x.po)}</b> · `:""}${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
 }
 
 /* ---------- moves ---------- */
@@ -869,13 +876,13 @@ const okDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s);
 const num=(x,m)=>Math.max(0,Math.min(m,Math.floor(Number(x))||0));
 const clean=(d,id)=>{
   if(!GM[d.h]||!GM[d.a]||d.h===d.a||!okDate(d.d))return null;
-  const g={id:String(id),s:CUR,d:d.d,h:d.h,a:d.a,hs:num(d.hs,30),as:num(d.as,30),ot:["OT","SO"].includes(d.ot)?d.ot:"",entered:true};
+  const g={id:String(id),s:CUR,d:d.d,h:d.h,a:d.a,hs:num(d.hs,30),as:num(d.as,30),ot:["OT","SO"].includes(d.ot)?d.ot:"",po:STAGES.includes(d.po)?d.po:"",t:Number(d.t)||0,entered:true};
   return g.hs===g.as?null:g;};
 const cleanM=(d,id)=>{if(!GM[d.gm]||!KIND[d.k]||!okDate(d.d))return null;return{id:String(id),k:d.k,d:d.d,gm:d.gm,gm2:GM[d.gm2]?d.gm2:"",gets:String(d.gets||"").slice(0,160),gives:String(d.gives||"").slice(0,160),t:Number(d.t)||0,entered:true}};
 $("dbState").textContent="Connecting to the shared league data…";
 $("fResult").addEventListener("submit",async e=>{
   e.preventDefault();
-  const d={d:$("rDate").value,h:$("rHome").value,a:$("rAway").value,hs:+$("rHs").value,as:+$("rAs").value,ot:$("rFin").value,t:Date.now()};
+  const d={d:$("rDate").value,h:$("rHome").value,a:$("rAway").value,hs:+$("rHs").value,as:+$("rAs").value,ot:$("rFin").value,po:$("rPo").value,t:Date.now()};
   if(d.h===d.a)return $("rErr").textContent="Pick two different GMs.";
   if(d.hs===d.as)return $("rErr").textContent="Games can't end tied. Add the OT or shootout winner's goal.";
   if(d.ot&&Math.abs(d.hs-d.as)!==1)return $("rErr").textContent="An OT or shootout game is decided by one goal.";
