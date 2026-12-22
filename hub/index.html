@@ -439,8 +439,8 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .sri:hover,.sri:focus-visible{background:var(--soft)}.sri span{display:grid}.sri small{font-size:12px}.srl{width:34px;height:24px;object-fit:contain}
 .srb{padding:6px 10px;display:inline-flex;align-items:center}
 .ldh{margin-top:22px;align-items:center;display:flex}.ldh>div{flex:1}.ldl{flex:none;font-weight:700;font-size:14px;color:var(--ink);text-decoration:none;white-space:nowrap}
-.ldb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ldb h4{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:0 0 6px}
-@media (max-width:700px){.ldb{grid-template-columns:minmax(0,1fr)}}
+.ldb{display:grid;gap:12px}.ldc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ldr[hidden]{display:none}.ldb h4{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:0 0 6px}
+@media (max-width:700px){.ldc{grid-template-columns:minmax(0,1fr);gap:6px}}
 @media(min-width:861px){.stc{grid-template-rows:auto 1fr}.stc>.pwr{grid-column:2;grid-row:1/3}.stc>.ldw{grid-column:1;grid-row:2}}
 .ssel{font-size:13px;padding:4px 8px;min-height:32px;border-radius:6px;background:#111;color:#fff;border:1px solid #444;max-width:170px}
 .awhb{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}.awhb span{color:var(--mute)}
@@ -1230,15 +1230,29 @@ function poMarks(st,P=playoffs()){
     else if(o.filter(u=>u.pts>mx(t)).length>=n)m[t.id]="e"});
   return {n,m};
 }
-/* League leaders block under the standings: top 3 in points, goals, save % (goalies need 40% of their team's games) */
+/* League leaders under the standings: one row per stat (top 3 across). Points, goals and save % always show;
+   on computers more rows are added while there is room beside the power rankings (fitLeaders) */
 function leadersBlock(){
   const S=statsFor(CUR);if(!S.sk.some(r=>r.p>0))return "";
-  const T=Object.fromEntries(standings(CUR).map(t=>[t.id,t.gp]));
-  const top=(rows,k)=>[...rows].filter(r=>r[k]>0).sort((a,b)=>b[k]-a[k]||b.g-a.g||a.gp-b.gp).slice(0,3);
-  const gk=S.gk.filter(r=>r.svp!=null&&r.gp>=Math.max(1,Math.ceil(.4*(T[r.gm]||0)))).sort((a,b)=>b.svp-a.svp||a.gaa-b.gaa).slice(0,3);
-  const col=(h,rows,f,l)=>rows.length?`<div><h4>${h}</h4><div class="ncs">${rows.map(r=>miniPl(r,f(r),l,r.gm)).join("")}</div></div>`:"";
-  return `<div class="sechead ldh"><div><h2>League leaders</h2></div><a class="ldl" href="#stats">All stats ›</a></div><div class="ldb">${col("Points",top(S.sk,"p"),r=>r.p,"PTS")}${col("Goals",top(S.sk,"g"),r=>r.g,"G")}${col("Save %",gk,r=>p3(r.svp),"SV%")}</div>`;
+  const T=Object.fromEntries(standings(CUR).map(t=>[t.id,t.gp])),q=r=>r.gp>=Math.max(1,Math.ceil(.4*(T[r.gm]||0)));
+  const top=(rows,k,lo)=>[...rows].filter(r=>r[k]!=null&&(lo||r[k]>0)).sort((a,b)=>(lo?a[k]-b[k]:b[k]-a[k])||b.p-a.p||a.gp-b.gp).slice(0,3);
+  const gq=S.gk.filter(r=>r.svp!=null&&q(r)),D=S.sk.filter(r=>r.pos==="D"),hasK=k=>S.sk.some(r=>r[k]);
+  const R=[["Points",top(S.sk,"p"),r=>r.p,"PTS"],["Goals",top(S.sk,"g"),r=>r.g,"G"],["Save %",[...gq].sort((a,b)=>b.svp-a.svp||a.gaa-b.gaa).slice(0,3),r=>p3(r.svp),"SV%"],
+    ["Assists",top(S.sk,"a"),r=>r.a,"A"],["Goals against average",top(gq,"gaa",1),r=>f2(r.gaa),"GAA"],
+    ...(hasK("pm")?[["Plus/minus",top(S.sk,"pm"),r=>(r.pm>0?"+":"")+r.pm,"+/-"]]:[]),["Defencemen points",top(D,"p"),r=>r.p,"PTS"],
+    ...(hasK("ppp")?[["Power play points",top(S.sk,"ppp"),r=>r.ppp,"PPP"]]:[]),["Shots",top(S.sk,"s"),r=>r.s,"S"],
+    ...(hasK("hit")?[["Hits",top(S.sk,"hit"),r=>r.hit,"HITS"]]:[]),["Shutouts",top(S.gk,"so"),r=>r.so,"SO"],["Wins",top(S.gk,"w"),r=>r.w,"W"]].filter(x=>x[1].length);
+  return `<div class="sechead ldh"><div><h2>League leaders</h2></div><a class="ldl" href="#stats">All stats ›</a></div><div class="ldb">${R.map(([h,rows,f,l],i)=>`<div class="ldr${i>2?" ldx":""}"><h4>${h}</h4><div class="ldc">${rows.map(r=>miniPl(r,f(r),l,r.gm)).join("")}</div></div>`).join("")}</div>`;
 }
+/* keep extra leader rows only while the left column is no taller than the power rankings */
+function fitLeaders(){
+  const L=document.querySelector("#v-standings .ldw"),P=document.querySelector("#v-standings .pwr");if(!L||!P)return;
+  const xs=[...L.querySelectorAll(".ldx")];xs.forEach(x=>x.hidden=false);
+  if(innerWidth<861){xs.forEach(x=>x.hidden=true);return}
+  const bottom=()=>L.getBoundingClientRect().bottom,lim=P.getBoundingClientRect().bottom;
+  for(let k=xs.length-1;k>=0&&bottom()>lim+4;k--)xs[k].hidden=true;
+}
+addEventListener("resize",()=>{if(!$("v-standings").hidden)fitLeaders()});
 function renderStandings(){
   const TS=statsFor(CUR).tm,M=[["pp","points %",p3],["gfg","goals per game",f2],["gag","goals against per game",f2,1],["pppct","power play",x=>pc(x)+"%"],["pkpct","penalty kill",x=>pc(x)+"%"],["sfg","shots per game",f1],["sag","shots against per game",f1,1],["fop","faceoffs",x=>pc(x)+"%"]];
   if(!TS.filter(r=>r.gp).every(r=>r.bx))M.length=3;/* shots, PP, faceoffs only when every team has box scores */
@@ -1273,6 +1287,7 @@ function renderStandings(){
         return `<div class="prr"><div class="rk">${i+1}<span class="mv ${d>0?"up":d<0?"dn":"eq"}">${d>0?"▲ "+d:d<0?"▼ "+(-d):"–"}</span></div><div>${gmL(t.id,CUR,recStr(t))}<p>${v.strk[0]==="W"&&v.strk!=="W1"?`Won ${v.strk.slice(1)} straight.<br>`:v.strk[0]==="L"&&v.strk!=="L1"?`Lost ${v.strk.slice(1)} in a row.<br>`:""}${sw(t.id)}</p></div></div>`}).join("")}</div>`}
     </div>
   </div>`;
+  fitLeaders();
 }
 
 /* ---------- recaps ---------- */
