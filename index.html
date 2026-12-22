@@ -67,6 +67,10 @@ label.chk input{width:20px;height:20px;min-height:0}
 .xfl{display:grid;gap:8px}
 .xfl .xfi{background:var(--soft);border-left:4px solid var(--red);border-radius:8px;padding:8px 12px;font-size:14px;display:flex;gap:12px;align-items:center}
 .xfi img{width:56px;height:56px;flex:none;object-fit:contain}
+/* X-Factor colours from the game: r = red, b = blue, g = gold, none = not known */
+.xc{--xc:var(--mute)}.xc-r{--xc:#ff6a4d}.xc-b{--xc:#8fa8ff}.xc-g{--xc:#e3b352}
+.xfl .xfi.xc{border-left-color:var(--xc)}.xfi.xc small{color:var(--xc);font-weight:700;margin-left:6px}
+.xc-b img{filter:hue-rotate(188deg) saturate(1.5) brightness(1.15)}.xc-r img{filter:hue-rotate(-32deg) saturate(2.6) brightness(1.05)}.xc- img{filter:grayscale(1)}
 .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
 .grp h4{margin:0 0 6px;font-family:"Saira Condensed";font-size:18px;display:flex;justify-content:space-between}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
@@ -90,7 +94,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ovr{display:inline-grid;place-items:center;width:38px;height:30px;border-radius:8px;font-weight:800;font-family:"Saira Condensed";font-size:19px;background:var(--soft);color:var(--ink)}
 .ovr.e{background:var(--gold);color:#111}.ovr.g{background:var(--blue);color:#fff}
 .pname{font-weight:600}
-.xf{font-size:12px;color:var(--red);font-weight:600}
+.xf{font-size:12px;font-weight:600;display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.xf .xc{color:var(--xc);display:inline-flex;align-items:center;gap:4px}.xf img{width:18px;height:18px;flex:none}
 .side{display:grid;gap:16px;align-content:start}
 .side .panel{padding:16px}
 .feed{display:grid;gap:8px;margin-top:8px}
@@ -213,10 +218,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   #commCtl{width:100%}#commCtl button{flex:1}
   .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tslot{padding:8px}.tslot .badge{width:36px;height:36px}.tslot b{font-size:14px}
-  #pool .xf{display:none!important}
+  #pool .xf{gap:3px}#pool .xf b{display:none}#pool .xf img{width:20px;height:20px}
   #pool .cpos{display:none}
   .mpos{display:inline}
-  #pool td{padding:8px 4px}
+  #pool td{padding:8px 2px}
   #pool .head{width:30px!important;height:30px!important}
   #pool button.sm{padding:6px 10px}
   .filters input{flex-basis:100%}
@@ -479,7 +484,8 @@ function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
 
 /* ---------- data ---------- */
 fetch("players.json").then(r=>r.json()).then(ps=>{
-  fillContracts(ps);S.players=ps;ps.forEach(p=>S.by.set(String(p.id),p));
+  ps.forEach(p=>S.by.set(String(p.id),p));ps=ps.filter(p=>!p.dup);/* dup: same person listed twice */
+  fillContracts([...S.by.values()]);S.players=ps;
   const rated=ps.filter(p=>p.o).length,capped=ps.filter(p=>p.c!=null&&!p.ce).length;
   $("dataNote").textContent=`${ps.length} players from current NHL rosters, free agents and the AHL. ${rated} have NHL 27 overall ratings${capped?`, ${capped} have 2026-27 cap hits`:""}. Free agents with no contract count at the average cap hit of players with a similar overall.`;
   $("team").innerHTML+=TEAMS.map(t=>`<option value="${t[0]}">${esc(t[1])}</option>`).join("")+`<option value="FA">Free agents</option><option value="AHL">AHL players</option>`;
@@ -1041,7 +1047,7 @@ function renderDraft(){
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
     else if(snakeTurn)act=`<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":"Force pick"}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
-    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${p.x?.length?`<span class="xf" style="display:block">${p.x.map(esc).join(" · ")}</span>`:""}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
+    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
   // my panel
   if(me){const r=rosterOf(me),sp=spent(me),nd=needs(me);
@@ -1062,7 +1068,9 @@ $("auctionBox").onclick=e=>{const b=e.target.closest("button");if(!b)return;cons
   if(b.dataset.bid)bid(me,+b.dataset.bid);
   if(b.dataset.a==="custombid"){const v=isBud()?Math.round(+$("bidAmt").value):Math.round(+$("bidAmt").value*1e6/10000)*10000;if(v>0)bid(me,v)}};
 
-let XF={};fetch("xfactors.json").then(r=>r.json()).then(x=>XF=x).catch(()=>{});
+let XF={};fetch("xfactors.json").then(r=>r.json()).then(x=>{XF=x;if(S.d)renderDraft()}).catch(()=>{});
+const XCN={r:"Red",b:"Blue",g:"Gold"},xcOf=(p,i)=>XCN[p.xt?.[i]]?p.xt[i]:"";
+const xfRow=p=>p.x?.length?`<span class="xf">${p.x.map((x,i)=>{const c=xcOf(p,i),t=esc(x)+(c?` (${XCN[c]})`:"");return `<span class="xc xc-${c}" title="${t}">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="${t}">`:""}<b>${esc(x)}</b></span>`}).join("")}</span>`:"";
 const GROUPS={Skating:[["acceleration","Acceleration"],["agility","Agility"],["balance","Balance"],["endurance","Endurance"],["speed","Speed"]],Shooting:[["slapshotAccuracy","Slap shot accuracy"],["slapshotPower","Slap shot power"],["wristshotAccuracy","Wrist shot accuracy"],["wristshotPower","Wrist shot power"]],Hands:[["deking","Deking"],["handeye","Hand-eye"],["passing","Passing"],["puckControl","Puck control"]],Checking:[["aggression","Aggression"],["bodyChecking","Body checking"],["durability","Durability"],["fightingSkill","Fighting skill"],["strength","Strength"]],Defense:[["defensiveAwareness","Defensive awareness"],["faceoffs","Faceoffs"],["shotBlocking","Shot blocking"],["stickChecking","Stick checking"]],Senses:[["discipline","Discipline"],["offensiveAwareness","Offensive awareness"],["poise","Poise"]]};
 const GGROUPS={"High saves":[["glovesideHigh","Glove high"],["sticksideHigh","Stick high"]],"Low saves":[["glovesideLow","Glove low"],["sticksideLow","Stick low"],["fiveHole","Five hole"]],Positioning:[["angles","Angles"],["breakaway","Breakaway"],["reboundControl","Rebound control"],["shotRecover","Shot recovery"],["vision","Vision"]],Other:[["pokeCheck","Poke check"],["aggressiveness","Aggressiveness"],["passing","Passing"],["puckplayingFrequency","Puck playing"],["agility","Agility"],["speed","Speed"]]};
 const barCol=v=>v>=90?"#f2b705":v>=80?"#3fcf86":v>=70?"#2f6bff":"#8f9bab";
@@ -1077,7 +1085,7 @@ function showPlayer(id){
   $("pBody").innerHTML=`<div style="background:linear-gradient(135deg,${c1} 0,${c1}cc 45%,#05070a 100%);color:#fff">
     <div class="ph">${t?`<img class="logo" src="logos/${p.t}.svg" alt="">`:""}${head(p,120)}<div style="padding-bottom:10px"><div class="small" style="opacity:.85">${p.no?"#"+esc(p.no)+" · ":""}${esc(t?.name||p.tl||"Free agent")}</div><h2 style="font-size:clamp(30px,5vw,44px)">${esc(p.n)}</h2>${taken?`<div class="row small" style="margin-top:6px">${badge(taken.team,1)} Drafted by ${esc(TM[taken.team].name)} (${esc(gmOf(taken.team))})</div>`:""}</div><div class="ovrbig" style="padding-bottom:12px;color:${p.o>=90?"#f2b705":"#fff"}">${p.o||"—"}<small>OVR</small></div></div>
     <div class="facts">${facts.map(([k,v])=>`<div><span style="opacity:.7">${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
-    <div class="pb">${p.x?.length?`<div><h3 style="margin-bottom:8px">X-Factors</h3><div class="xfl">${p.x.map(x=>`<div class="xfi">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="">`:""}<span><b>${esc(x)}</b>${XF[x]?.[0]?`<br><span class="mute">${esc(XF[x][0].split("\n")[0])}</span>`:""}</span></div>`).join("")}</div></div>`:""}
+    <div class="pb">${p.x?.length?`<div><h3 style="margin-bottom:8px">X-Factors</h3><div class="xfl">${p.x.map((x,i)=>`<div class="xfi xc xc-${xcOf(p,i)}">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="">`:""}<span><b>${esc(x)}</b>${XCN[xcOf(p,i)]?`<small>${XCN[xcOf(p,i)]}</small>`:""}${XF[x]?.[0]?`<br><span class="mute">${esc(XF[x][0].split("\n")[0])}</span>`:""}</span></div>`).join("")}</div></div>`:""}
     ${groups?`<div class="groups">${groups}</div>`:`<p class="mute small">Detailed NHL 27 attributes aren't available for this player, only the overall rating.</p>`}</div>`;
   const dl=$("pDlg");dl.showModal();dl.scrollTop=0;requestAnimationFrame(()=>{dl.scrollTop=0});
 }
@@ -1216,7 +1224,7 @@ function openCmp(){
   const allG=ps.every(p=>p.p==="G"),G=allG?GGROUPS:GROUPS;
   const row=(label,vals,num,cls)=>{const mx=num?Math.max(...vals.map(v=>typeof v==="number"?v:-1)):null;return `<tr class="${cls||""}"><td>${esc(label)}</td>${vals.map(v=>`<td class="${num&&v===mx&&vals.filter(x=>x===mx).length<vals.length?"best":""}">${v==null||v===-1?"—":esc(typeof v==="number"&&!Number.isInteger(v)?v.toFixed(0):v)}</td>`).join("")}</tr>`};
   let h=`<table class="cmpt"><thead><tr><th></th>${ps.map(p=>`<th><div style="display:flex;flex-direction:column;align-items:center;gap:4px">${head(p,56)}<b>${esc(p.n)}</b><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><button class="ghost sm" data-cmprm="${esc(String(p.id))}">Remove</button></div></th>`).join("")}</tr></thead><tbody>`;
-  h+=row("Position",ps.map(p=>p.p))+row("NHL team",ps.map(p=>p.t))+row("Age",ps.map(p=>p.a??null))+row("Cap hit",ps.map(p=>p.c!=null?money(p.c):null))+row("Height",ps.map(p=>p.ht?`${Math.floor(p.ht/12)}'${p.ht%12}"`:null))+row("X-Factors",ps.map(p=>(p.x||[]).join(", ")||null));
+  h+=row("Position",ps.map(p=>p.p))+row("NHL team",ps.map(p=>p.t))+row("Age",ps.map(p=>p.a??null))+row("Cap hit",ps.map(p=>p.c!=null?money(p.c):null))+row("Height",ps.map(p=>p.ht?`${Math.floor(p.ht/12)}'${p.ht%12}"`:null))+row("X-Factors",ps.map(p=>(p.x||[]).map((x,i)=>x+(xcOf(p,i)?` (${XCN[xcOf(p,i)]})`:"")).join(", ")||null));
   for(const [g,rows] of Object.entries(G)){const ks=rows.filter(([k])=>ps.some(p=>p.st?.[k]!=null));if(!ks.length)continue;
     h+=row(g+" average",ps.map(p=>{const v=ks.map(([k])=>p.st?.[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null}),true,"grp");
     for(const [k,l] of ks)h+=row(l,ps.map(p=>p.st?.[k]??null),true)}
