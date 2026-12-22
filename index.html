@@ -112,10 +112,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .capbar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:6px}
 .capbar i{display:block;height:100%;background:var(--ok)}
 .capbar i.over{background:var(--red)}
-/* your cap in the clock bar: only where the team panel drops below the player list */
+/* your cap in the clock bar, on every screen size */
 .mycap{grid-column:1/-1;font-size:13px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px;min-width:0}
 .mycap>div:first-child{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}.mycap b{font-size:14px}.mycap .capbar{height:6px;margin-top:5px;background:rgba(255,255,255,.14)}
-@media(min-width:901px){.mycap{display:none}}
 .teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:16px 0}
 .tslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tslot .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
