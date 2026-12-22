@@ -116,6 +116,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mycap{grid-column:1/-1;font-size:13px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px;min-width:0}
 .mycap>div:first-child{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}.mycap b{font-size:14px}.mycap .capbar{height:6px;margin-top:5px;background:rgba(255,255,255,.14)}
 .lgpick{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px}.lgpick label{flex:0 1 280px;min-width:0}.lgpick select{width:100%}
+.hubbox{margin-top:16px;padding:14px;border:1px solid var(--gold);border-radius:12px;background:var(--soft)}.hubbox p{margin:4px 0 12px}.hubbox button{width:100%}
 .teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:16px 0}
 .tslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tslot .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -410,7 +411,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="wrap hide" id="tBoard"><div class="board" id="board"></div></div>
 
   <div class="wrap hide" id="tRosters">
-    <div class="row" style="margin-top:18px"><button class="ghost sm" id="copyCsv">Copy all rosters (CSV)</button><button class="ghost sm" id="recapBtn">Share recap image</button></div>
+    <div class="row" style="margin-top:18px"><button class="ghost sm" id="copyCsv">Copy all rosters (CSV)</button><button class="sm hide" id="hubBtn" type="button">Make a league hub</button><button class="ghost sm" id="recapBtn">Share recap image</button></div>
     <div id="grades"></div>
     <div class="rgrid" id="rgrid"></div>
   </div>
@@ -477,7 +478,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <label class="chk" id="seatHandL" style="margin:8px 0"><input type="radio" name="seatWho" id="seatHand">I pick for them</label>
   <p class="small mute" style="margin:8px 0 0">If they show up, they can still claim this team and take over.</p>
   <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" type="button" id="seatCancel">Cancel</button><button type="submit">Save</button></div></form></dialog>
-<dialog id="grDlg" style="max-width:480px"><div class="dlgx"><h2 tabindex="-1" id="grH">Your draft grade</h2><button class="ghost sm" type="button" id="grX" aria-label="Close">✕</button></div><div id="grBody"></div><button type="button" id="grGo" style="width:100%;margin-top:16px">Go to rosters</button></dialog>
+<dialog id="grDlg" style="max-width:480px"><div class="dlgx"><h2 tabindex="-1" id="grH">Your draft grade</h2><button class="ghost sm" type="button" id="grX" aria-label="Close">✕</button></div><div id="grBody"></div><div id="grHub" class="hubbox hide"></div><button type="button" id="grGo" style="width:100%;margin-top:16px">Go to rosters</button></dialog>
 <dialog id="recapDlg" style="max-width:640px"><div class="dlgx"><h2 tabindex="-1" id="recapH">Draft recap</h2><button class="ghost sm" type="button" id="recapX" aria-label="Close">✕</button></div><p class="small mute" style="margin-top:0">Save it, then post it in your group chat. On a phone you can also press and hold the image.</p><img id="recapImg" alt="Draft recap" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="recapDl">Save image</button></div></dialog>
 <dialog id="lotDlg"><div class="dlgx"><h2 tabindex="-1" id="lotH">Draft lottery</h2><button class="ghost sm" type="button" id="lotX" aria-label="Close">✕</button></div><p class="mute small" id="lotSub" style="margin:0"></p><div class="drumWrap" id="lotStage"><div class="drum" id="lotDrum"></div><div class="lotPop" id="lotPop"></div></div><div class="lot" id="lotList"></div></dialog>
 <div class="cmpbar hide" id="cmpBar"><span id="cmpN" class="small"></span><button class="sm" type="button" id="cmpGo">Compare</button><button class="ghost sm" type="button" id="cmpClr">Clear</button></div>
@@ -1400,7 +1401,7 @@ function renderBoard(){
 }
 
 function renderRosters(){
-  const d=S.d,o=order();renderGrades();
+  const d=S.d,o=order();renderGrades();renderHubBtn();
   if(!o.length){$("rgrid").innerHTML='<p class="mute">No teams yet.</p>';return}
   $("rgrid").innerHTML=o.map(ab=>{
     const t=TM[ab],r=rosterOf(ab),sp=spent(ab),rated=r.filter(x=>x.pl?.o),avg=rated.length?Math.round(rated.reduce((s,x)=>s+x.pl.o,0)/rated.length):null;
@@ -1669,7 +1670,7 @@ $("mgYes").onclick=async()=>{
     if(MG==="restart"){
       await upd({status:"paused",cur:null});
       await wipe(play,"Clearing");
-      await upd({status:"lobby",pick:0,lot:0,cur:null,clock:0,left:0,swaps:{}});
+      await upd({status:"lobby",pick:0,lot:0,cur:null,clock:0,left:0,swaps:{},hub:null});
       for(const ab of Object.keys(S.teams))if(S.teams[ab].away)await S.db.doc(`${base}/teams/${ab}`).update({away:false});
       $("mgDlg").close();S.tab="lobby";toast("Draft restarted. Everyone's back in the lobby.");renderAll();
     }else{
@@ -1839,8 +1840,18 @@ const nth=n=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"})[n%10]||"th");
 function checkDone(){
   const d=S.d,was=S.lastStatus;S.lastStatus=d.status;
   if(d.status!=="done"){clearTimeout(S.grT);if($("grDlg").open){S.grSkip=true;$("grDlg").close()}return}
+  renderHubBtn();
   if(was&&was!=="done"){const code=S.code;clearTimeout(S.grT);S.grT=setTimeout(()=>{if(S.code===code&&S.d?.status==="done"&&S.picks.length)openGrade()},1500)}
 }
+/* finished draft -> league hub. The hub reads the draft itself (hub/?from=CODE), then writes its league code back to draft.hub so everyone gets the link */
+const hubKind=()=>!window.PD_FIREBASE||S.mock||!S.code||S.d?.status!=="done"||!S.picks.length?null:S.d.hub?"open":isComm()?"make":null;
+const goHub=()=>{location.href=S.d.hub?"hub/?league="+encodeURIComponent(S.d.hub):"hub/?from="+encodeURIComponent(S.code)};
+function renderHubBtn(){const k=hubKind(),l=k==="open"?"Open the league hub":"Make a league hub";
+  $("hubBtn").classList.toggle("hide",!k);$("hubBtn").textContent=l;
+  $("grHub").classList.toggle("hide",!k);$("grGo").classList.toggle("ghost",!!k);
+  const h=k?`<b>${k==="open"?"Your league hub is ready":"Turn this draft into a league?"}</b><p class="small mute">${k==="open"?"Standings, results and stats for this league.":"Your GMs and teams carry over. You choose the format next."}</p><button type="button" data-hub>${l}</button>`:"";
+  if($("grHub").dataset.k!==String(k)){$("grHub").dataset.k=String(k);$("grHub").innerHTML=h}}
+$("grHub").onclick=e=>{if(e.target.closest("[data-hub]"))goHub()};$("hubBtn").onclick=goHub;
 function openGrade(){
   const R=gradeRows(),me=myTeam(),i=R.findIndex(r=>r.ab===me),r=R[i],w=R[0];if(!w)return;
   const place=k=>nth(R.filter(x=>(x[k]??0)>(r[k]??0)).length+1),win=`<div class="grrow"><span>🏆 Won the draft</span><b>${esc(TM[w.ab].name)} (${w.g})</b></div>`;
@@ -1849,7 +1860,7 @@ function openGrade(){
   <div style="margin-top:8px">${[["Top 6 forwards","f6"],["Top 4 defense","d4"],["Starting goalie","g1"],["Depth","depth"]].map(([l,k])=>`<div class="grrow"><span>${l}</span><span><b>${r[k]==null?"—":r[k].toFixed(1)}</b> <span class="mute small">${r[k]==null?"":place(k)}</span></span></div>`).join("")}${i?win:""}</div>
   ${i?"":`<p style="margin:12px 0 0"><b>🏆 You won the draft!</b></p>`}<p class="small mute" style="margin:10px 0 0">Numbers are average overall. Grades are curved against the other teams in this draft.</p>`:win;
   for(const id of ["luDlg","pDlg","cmpDlg"])if($(id).open)$(id).close();cfClose();hidePick();
-  if(!$("grDlg").open)$("grDlg").showModal();$("grH").focus({preventScroll:true});$("grDlg").scrollTop=0;
+  renderHubBtn();if(!$("grDlg").open)$("grDlg").showModal();$("grH").focus({preventScroll:true});$("grDlg").scrollTop=0;
 }
 $("grX").onclick=$("grGo").onclick=()=>$("grDlg").close();
 $("grDlg").addEventListener("click",e=>{if(e.target===$("grDlg")){const q=$("grDlg").getBoundingClientRect();if(e.clientY<q.top||e.clientY>q.bottom||e.clientX<q.left||e.clientX>q.right)$("grDlg").close()}});
