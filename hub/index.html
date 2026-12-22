@@ -328,6 +328,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
   <form class="dlg" id="fLeague" novalidate>
     <h3 id="lT">Create a league</h3>
     <label>League name<input id="lName" maxlength="40" autocomplete="off" required></label>
+    <label>Commish PIN<input id="lPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4 to 8 digits"></label>
     <div class="lrows" id="lRows"></div>
     <button type="button" class="ghost sm" id="lAdd">+ Add GM</button>
     <div class="err" id="lErr"></div>
@@ -641,7 +642,7 @@ function renderRecaps(){
 }
 function gameCard(x,g){
   const ln=(id,sc,won)=>`<div class="ln ${won?"":"l"}">${tm(id,x.s)}<span class="s">${sc}</span></div>`;
-  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}<div class="ft"><span>${x.po?`<b class="po">${esc(x.po)}</b> · `:""}${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
+  return `<div class="gm ${g&&g.id===x.id?"star":""}">${ln(x.a,x.as,x.as>x.hs)}${ln(x.h,x.hs,x.hs>x.as)}<div class="ft"><span>${x.po?`<b class="po">${esc(x.po)}</b> · `:""}${fmt(x.d)} · ${finTxt(x)}${g&&g.id===x.id?" · Featured":""}</span><span class="row2"><button type="button" data-box="${esc(x.id)}">Box score</button>${x.entered&&isComm()?`<button type="button" data-del="${esc(x.id)}">Remove</button>`:""}</span></div></div>`;
 }
 
 /* ---------- moves ---------- */
@@ -656,7 +657,7 @@ function renderMoves(){
   <div class="moves">${ms.length?ms.map(m=>`<article class="mvc"><span class="kind k-${m.k}">${KIND[m.k]}</span><div>
     <div class="when">${fmt(m.d)}</div>
     ${m.k==="trade"&&m.gm2?`<div class="swap"><div>${tm(m.gm)}<b>Gets</b> ${esc(m.gets)}</div><div>${tm(m.gm2)}<b>Gets</b> ${esc(m.gives||"–")}</div></div>`:`<div style="margin-top:6px">${tm(m.gm)}<div style="margin-top:6px">${esc(m.gets)}</div></div>`}
-    ${m.entered?`<button type="button" class="sm ghost" style="margin-top:8px" data-delm="${esc(m.id)}">Remove</button>`:""}
+    ${m.entered&&isComm()?`<button type="button" class="sm ghost" style="margin-top:8px" data-delm="${esc(m.id)}">Remove</button>`:""}
   </div></article>`).join(""):`<p class="empty">No moves of this type yet.</p>`}</div>`;
 }
 
@@ -879,8 +880,8 @@ document.addEventListener("click",e=>{
   else if(b.dataset.open)openOv(b.dataset.open);
   else if(b.hasAttribute("data-close"))closeOv();
   else if(b.dataset.box){openOv("ovBox");renderBox(b.dataset.box);$("boxBody").scrollTop=0}
-  else if(b.dataset.del)delDoc("games",b.dataset.del);
-  else if(b.dataset.delm)delDoc("moves",b.dataset.delm);
+  else if(b.dataset.del){const g=findGame(b.dataset.del);if(g&&isComm()&&confirm(`Remove ${GM[g.a].n} ${g.as} at ${GM[g.h].n} ${g.hs} (${fmt(g.d)})${g.po?", "+g.po:""}?\n\nIt disappears from standings, recaps and stats for everyone in the league. This can't be undone.`))delDoc("games",g.id)}
+  else if(b.dataset.delm){const m=allMoves().find(x=>x.id===b.dataset.delm);if(m&&isComm()&&confirm(`Remove this ${KIND[m.k].toLowerCase()} (${GM[m.gm].n}, ${fmt(m.d)})?\n\nIt disappears for everyone in the league. This can't be undone.`))delDoc("moves",m.id)}
   else if(b.dataset.lg)openLeague(b.dataset.lg);
   else if(b.dataset.editl!==undefined)openLeagueForm(LEAGUES.find(l=>l.code===b.dataset.editl));
   else if(b.hasAttribute("data-newl"))openLeagueForm();
@@ -954,7 +955,7 @@ function cleanL(d,code){
   const seen=new Set(),gms=[];
   for(const g of d.gms){if(!g||typeof g.id!=="string"||!/^[a-z0-9-]{1,24}$/.test(g.id)||!TEAM[g.team]||seen.has(g.id))continue;seen.add(g.id);gms.push({id:g.id,n:str(g.n,24).trim()||g.id,team:g.team})}
   if(gms.length<2)return null;
-  return{code:String(code),name:str(d.name,40).trim()||"League",gms,t:Number(d.t)||0};
+  return{code:String(code),name:str(d.name,40).trim()||"League",gms,t:Number(d.t)||0,pin:/^\d{4,8}$/.test(d.pin)?d.pin:""};
 }
 function subscribe(){
   UNSUB.forEach(f=>{try{f()}catch(x){}});UNSUB=[];
@@ -1020,10 +1021,15 @@ function lrow(g={}){
   d.querySelector("input").value=g.n||"";d.querySelector("select").value=g.team||"";
   $("lRows").append(d);return d;
 }
+/* commish: the browser that created the league or entered its PIN. Only the commish sees Remove buttons. */
+const MEM={};
+const kv={get:k=>{try{return localStorage.getItem(k)}catch(x){return MEM[k]??null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(x){MEM[k]=v}}};
+const isComm=(L=LG)=>!!L&&(L.demo||(!!L.pin&&kv.get("pdComm:"+L.code)===L.pin));
 function openLeagueForm(L){
   editing=L||null;
   $("lT").textContent=L?"Edit league":"Create a league";$("lSave").textContent=L?"Save league":"Create league";
   $("lName").value=L?L.name:"";$("lErr").textContent="";$("lRows").innerHTML="";
+  $("lPin").value=L&&isComm(L)?L.pin:"";$("lPin").placeholder=L&&L.pin&&!isComm(L)?"Enter the commish PIN to save":"4 to 8 digits";
   if(L)L.gms.forEach(lrow);else for(let k=0;k<4;k++)lrow();
   openOv("ovLeague");
 }
@@ -1033,6 +1039,9 @@ $("fLeague").addEventListener("submit",async e=>{
   e.preventDefault();
   const err=m=>{$("lErr").textContent=m};
   const name=$("lName").value.trim();if(!name)return err("Give the league a name.");
+  const pin=$("lPin").value.trim();
+  if(editing&&editing.pin&&!isComm(editing)&&pin!==editing.pin)return err(pin?"That's not the commish PIN.":"Enter the commish PIN to save changes.");
+  if(!/^\d{4,8}$/.test(pin))return err("Set a commish PIN of 4 to 8 digits.");
   const rows=[...$("lRows").querySelectorAll(".lrow")].map(r=>({id:r.dataset.id||"",n:r.querySelector("input").value.trim(),team:r.querySelector("select").value})).filter(r=>r.id||r.n||r.team);
   if(rows.length<2)return err("Add at least 2 GMs.");
   if(rows.some(r=>!r.n))return err("Every GM needs a name.");
@@ -1042,10 +1051,10 @@ $("fLeague").addEventListener("submit",async e=>{
   const used=new Set(rows.filter(r=>r.id).map(r=>r.id));
   for(const r of rows)if(!r.id){let b=slug(r.n),id=b,k=2;while(used.has(id))id=b+k++;r.id=id;used.add(id)}
   const code=editing?editing.code:Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");
-  const doc={name,gms:rows,t:editing?editing.t:Date.now()};
+  const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin};
   $("lSave").disabled=true;
   if(db){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
-  $("lSave").disabled=false;
+  $("lSave").disabled=false;kv.set("pdComm:"+code,pin);
   const L=cleanL(doc,code);LEAGUES=LEAGUES.filter(l=>l.code!==code).concat(L);
   closeOv();
   if(editing&&LG&&LG.code===code){applyMeta(L);renderAll()}else if(editing)renderAll();else openLeague(code);
