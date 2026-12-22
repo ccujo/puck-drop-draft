@@ -139,6 +139,12 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .rec .big{font-family:"Saira Condensed";font-size:40px;font-weight:800;line-height:1;color:var(--gold)}
 .rec h4{font-size:17px;margin-bottom:6px}
 .rec p{margin:6px 0 0;font-size:14px;color:#c9d3df}
+.od{padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;gap:6px}
+.od-r{display:grid;grid-template-columns:minmax(0,1fr) auto 56px;gap:10px;align-items:center}
+.od-p{font-family:"Saira Condensed";font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.od-m{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-weight:600}
+.od-bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:var(--soft);margin:4px 0}.od-bar i:first-child{background:var(--blue)}.od-bar i:last-child{background:var(--gold)}
+.od-x{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mute)}.od-x b{color:var(--ink);font-weight:600;text-align:right}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .gm{padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;gap:4px}
 .gm.star{border-color:var(--gold)}
@@ -385,7 +391,7 @@ const SAMPLE_TODAY="2026-12-20";
 /* the league on screen: LG is null while the league list is showing */
 let LG=null,GMS=[],GM={},SEASONS=[],CUR=1;
 /* league format: FMT null = no schedule set; DIV = division index per GM */
-let FMT=null,DIV={},stView="div";
+let FMT=null,DIV={},stView="div",ROVR={};/* ROVR: average overall of each GM's top 20 drafted players, when the league came from a draft */
 function sched(a,b){if(!FMT)return 0;const x=DIV[a],y=DIV[b];if(FMT.type==="rr"||x==null||y==null||x<0||y<0)return FMT.gp.oth;if(x===y)return FMT.gp.div;if(FMT.type==="conf"&&FMT.divs[x]?.c===FMT.divs[y]?.c)return FMT.gp.conf;return FMT.gp.oth}
 const totalGames=id=>GMS.reduce((t,g)=>g.id===id?t:t+sched(id,g.id),0);
 const gmL=(id,s,sub)=>`<button type="button" class="gml" data-gmgo="${id}">${tm(id,s,sub)}</button>`;
@@ -485,6 +491,44 @@ function featured(list){
   const st=standings(CUR),rk=Object.fromEntries(st.map((t,i)=>[t.id,i]));
   const sc=g=>(4-Math.min(4,Math.abs(g.hs-g.as)))*3+(g.hs+g.as)*.8+(g.ot?5:0)+(rk[g.h]<6&&rk[g.a]<6?4:0);
   return [...(list||recent())].sort((a,b)=>sc(b)-sc(a))[0];
+}
+/* ---------- odds for games still to play ----------
+   Each GM's goals for and against per game, pulled toward the league average until they have played a few games (K),
+   give each side's expected goals; a Poisson model turns those into win %, puck line and over/under. */
+const ODK=4;
+function oddsBase(){
+  const gs=allGames().filter(g=>g.s===CUR),T={};GMS.forEach(g=>T[g.id]={gp:0,gf:0,ga:0});
+  gs.forEach(g=>{T[g.h].gp++;T[g.a].gp++;T[g.h].gf+=rgh(g);T[g.h].ga+=rga(g);T[g.a].gf+=rga(g);T[g.a].ga+=rgh(g)});
+  const LA=gs.length?gs.reduce((a,g)=>a+rgh(g)+rga(g),0)/(2*gs.length):3;
+  /* starting point before results: league average, nudged 4% per overall point above or below the league's mean roster overall */
+  const ov=Object.values(ROVR),mo=ov.length?ov.reduce((a,b)=>a+b,0)/ov.length:0,adj=id=>ROVR[id]&&ov.length===GMS.length?Math.max(.6,Math.min(1.4,1+.04*(ROVR[id]-mo))):1;
+  const R={};for(const id in T){const t=T[id],f=adj(id);R[id]={att:(t.gf+ODK*LA*f)/(t.gp+ODK),def:(t.ga+ODK*LA/f)/(t.gp+ODK),gp:t.gp}}
+  return{LA,R};
+}
+function odds(a,b,O=oddsBase()){
+  const la=Math.max(.3,O.R[a].att*O.R[b].def/O.LA),lb=Math.max(.3,O.R[b].att*O.R[a].def/O.LA);
+  const P=l=>{const v=[Math.exp(-l)];for(let k=1;k<=15;k++)v.push(v[k-1]*l/k);return v},A=P(la),B=P(lb);
+  let aw=0,bw=0,tie=0,a2=0,b2=0;const tot=new Map();
+  for(let i=0;i<=15;i++)for(let j=0;j<=15;j++){const q=A[i]*B[j];if(i>j)aw+=q;else if(j>i)bw+=q;else tie+=q;if(i-j>=2)a2+=q;if(j-i>=2)b2+=q;const n=i+j+(i===j?1:0);tot.set(n,(tot.get(n)||0)+q)}
+  const pa=aw+tie*la/(la+lb),total=la+lb,line=Math.floor(total)+.5;let over=0;tot.forEach((q,n)=>{if(n>line)over+=q});
+  return{pa,pb:1-pa,la,lb,line,over,fav:pa>=.5?a:b,pl:pa>=.5?a2:b2};
+}
+const ml=p=>{p=Math.min(.99,Math.max(.01,p));const r=Math.round((p>=.5?-100*p/(1-p):100*(1-p)/p)/5)*5;return Math.abs(r)<=100?"EV":r>0?"+"+r:String(r)};
+function stillPairs(gm){
+  const met={};allGames().filter(g=>g.s===CUR).forEach(g=>{const k=[g.h,g.a].sort().join("|");met[k]=(met[k]||0)+1});
+  const out=[];for(let i=0;i<GMS.length;i++)for(let j=i+1;j<GMS.length;j++){const a=GMS[i].id,b=GMS[j].id;if(gm&&a!==gm&&b!==gm)continue;
+    const n=FMT?sched(a,b)-(met[[a,b].sort().join("|")]||0):(met[[a,b].sort().join("|")]?0:1);if(n>0)out.push({a:gm&&b===gm?b:a,b:gm&&b===gm?a:b,n})}
+  return out;
+}
+function oddsCard(m,O){
+  const o=odds(m.a,m.b,O),side=(id,p,l)=>`<div class="od-r">${tm(id)}<span class="od-p">${Math.round(p*100)}%</span><span class="od-m">${ml(p)}</span></div>`;
+  const fav=o.fav,dog=fav===m.a?m.b:m.a;
+  return `<div class="od">${side(m.a,o.pa)}${side(m.b,o.pb)}
+    <div class="od-bar" role="img" aria-label="Win probability ${esc(GM[m.a].n)} ${Math.round(o.pa*100)}%, ${esc(GM[m.b].n)} ${Math.round(o.pb*100)}%"><i style="width:${o.pa*100}%"></i><i style="width:${o.pb*100}%"></i></div>
+    <div class="od-x"><span>Puck line</span><b>${esc(GM[fav].n)} -1.5 (${ml(o.pl)}) · ${esc(GM[dog].n)} +1.5 (${ml(1-o.pl)})</b></div>
+    <div class="od-x"><span>O/U ${o.line}</span><b>Over ${ml(o.over)} · Under ${ml(1-o.over)}</b></div>
+    <div class="od-x"><span>Projected</span><b>${esc(GM[m.a].n)} ${o.la.toFixed(1)}, ${esc(GM[m.b].n)} ${o.lb.toFixed(1)}</b></div>
+    ${m.n>1?`<div class="od-x"><span>${m.n} games left</span></div>`:""}</div>`;
 }
 function finTxt(g){return g.ot==="OT"?"Final/OT":g.ot==="SO"?"Final/SO":"Final"}
 function gameLine(g){return `${GM[winner(g)].n} ${ws(g)}, ${GM[loser(g)].n} ${ls(g)}${g.ot?` (${g.ot})`:""}`}
@@ -726,6 +770,7 @@ function renderRecaps(){
     </div>
   </div>`:""}
   <div class="weeks" role="group" aria-label="Filter by GM" style="margin-top:22px"><button type="button" data-rg="" aria-pressed="${!recapGm}">All GMs</button>${GMS.map(x=>`<button type="button" data-rg="${x.id}" aria-pressed="${recapGm===x.id}">${esc(x.n)}</button>`).join("")}</div>
+  ${(()=>{const sp=LG&&!LG.demo?stillPairs(recapGm):[],O=oddsBase();return sp.length?`<h3 class="poh">Still to play</h3><div class="games">${sp.map(m=>oddsCard(m,O)).join("")}</div>`:""})()}
   ${po.length?`<h3 class="poh">Playoffs</h3><div class="games">${po.map(x=>gameCard(x,g)).join("")}</div><h3 class="poh">Regular season</h3>`:""}
   ${gs.length?`<div class="games">${gs.map(x=>gameCard(x,g)).join("")}</div>`:`<p class="empty">No games logged yet. Use Enter result after each one.</p>`}
   ${all.length>recapN?`<button type="button" class="ghost" data-more style="margin-top:14px;width:100%">Show older results (${all.length-recapN} more)</button>`:""}`;
@@ -1091,6 +1136,7 @@ function subscribe(){
   const on=(c,f)=>{const u=db.collection(NS+c).onSnapshot(s=>{if(LG!==mine)return;f(s);renderAll()},()=>{});if(typeof u==="function")UNSUB.push(u)};
   on("games",s=>{EXTRA=s.docs.map(d=>clean(d.data(),d.id)).filter(Boolean)});
   on("moves",s=>{XMOVES=s.docs.map(d=>cleanM(d.data(),d.id)).filter(Boolean)});
+  on("rosters",s=>{const o={};s.docs.forEach(d=>{const x=typeof d.data==="function"?d.data():d.data;const v=(Array.isArray(x?.players)?x.players:[]).map(q=>+q?.o).filter(n=>n>0&&n<100).sort((a,b)=>b-a).slice(0,20);if(v.length)o[d.id]=v.reduce((a,b)=>a+b,0)/v.length});ROVR=o});
   on("box",s=>{const o={};s.docs.forEach(d=>{const b=cleanBox(boxData(d.data()));if(b)o[d.id]=b});BOX=o});
 }
 function applyMeta(L){
@@ -1100,7 +1146,7 @@ function applyMeta(L){
   fillGmOpts();$("lgName").textContent=L.name;document.title=L.name+" · Puck Drop League Hub";
 }
 function setLeague(L){
-  LG=L;EXTRA=[];XMOVES=[];BOX={};
+  LG=L;EXTRA=[];XMOVES=[];BOX={};ROVR={};
   FMT=null;DIV={};
   if(L.demo){GMS=SAMPLE_GMS;SEASONS=SAMPLE_SEASONS;CUR=3;GM=Object.fromEntries(GMS.map(g=>[g.id,g]));sampleData();MOVES=SAMPLE_MOVES;sampleAwards()}
   else{SEASONS=[{n:1,cur:true}];CUR=1;STR={};G=[];MOVES=[];AW=[];applyMeta(L)}
