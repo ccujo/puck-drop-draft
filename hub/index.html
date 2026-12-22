@@ -1396,7 +1396,7 @@ function renderAwards(){
   loadBios();
   $("v-awards").innerHTML=`
   <h1 class="pgt">Awards</h1>
-  <h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.map(awardCard).join("")}</div>
+  <h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.filter(d=>d[0]!=="cup"||awardLocked(d)).map(awardCard).join("")}</div>
   <div class="awgrid" style="margin-top:20px">
     ${LG.demo?`<div class="awcard"><header><h3>Season ${CUR}</h3><span class="mute small">Leaders so far</span></header><ul>${cur.map(([a,id,n])=>`<li><span>${cup(TROPHY[a],1)}${esc(a)}<br><span class="mute">${esc(n)}</span></span>${tm(id)}</li>`).join("")}</ul></div>`:""}
     ${past.map(S=>`<div class="awcard"><header><h3>Season ${S.n}</h3><span class="mute small">Final</span></header><ul>${AW.filter(a=>a.s===S.n).map(a=>`<li><span>${cup(TROPHY[a.a],1)}${esc(a.a)}<br><span class="mute">${esc(a.note)}</span></span>${tm(a.gm,S.n)}</li>`).join("")}</ul></div>`).join("")}
