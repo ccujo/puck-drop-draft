@@ -1377,14 +1377,13 @@ function awardWinners(){/* locked awards and who won them, for the GM trophy cas
   return AWD.filter(awardLocked).map(d=>{const w=awardRace(d[0])[0];return w?{d,w,gm:w.id||w.r.gm}:null}).filter(Boolean);
 }
 function awardCard(d){
-  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
+  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,lock?1:3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
   const row=(x,i)=>{const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
     return `<li class="${lock&&i===0?"win":""}"><span class="ar">${lock&&i===0?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
       <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(ab)} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
   const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
   return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
     <div class="awb"><header><h3>${esc(name)}</h3><span class="pl ${lock?"po":""}">${lock?"Winner":k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
-    <p class="crit">${esc(crit)}${minNote}</p>
     ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
 }
 function renderAwards(){
