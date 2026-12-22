@@ -200,7 +200,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 .stick{position:sticky;top:0;z-index:7}
 .clockbar{box-shadow:0 8px 24px rgba(0,0,0,.5)}
-.mpos,.monly{display:none}
+.mpos,.monly,.fbtn,.fdone,.fsum{display:none}
+.mineIn{color:var(--gold)}
+.pacts{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;justify-content:flex-end;padding:12px 22px;background:var(--card);border-top:1px solid var(--line)}
+.pacts button,#pActs button{min-height:44px;padding:8px 14px;font-size:15px;white-space:nowrap}#pActs{display:flex;gap:8px}#pActs button[data-brk]{background:none;border:1px solid var(--red);color:#ff8a95}
 @media(max-width:600px){
   body{padding-bottom:76px}
   .tabs{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:8;background:#05070a;border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
@@ -230,11 +233,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   #pool button.sm{padding:6px 10px}
   .filters input{flex-basis:100%}
   .toast{bottom:90px}
-  #pool button[data-q]{padding:6px 8px}
+  #pool button[data-q]{padding:6px 5px;min-width:30px}
   .auction{padding:12px}.bigbid{font-size:30px}
   .rgrid{grid-template-columns:minmax(0,1fr)}
   /* compact header, clock bar and player rows */
-  .monly{display:inline}.monly.nx{display:block}
+  .monly{display:inline}.monly.nx,.mineIn{display:block}
+  .clock{line-height:1.1}.clock[data-r]::after{content:attr(data-r);display:block;font:600 12px/1.2 Inter,sans-serif;color:var(--mute)}
+  .pacts{padding:10px 12px;gap:6px}.pacts button,#pActs button{padding:8px 10px;font-size:14px}#pActs{flex:1;gap:6px}#pActs button{flex:1}
+  .fbtn{display:inline-block;padding:8px 14px}#tDraft .filters #q{flex:1 1 calc(100% - 130px);scroll-margin-top:136px}
+  #tDraft:not(.fopen) .fx{display:none}.fopen .fdone{display:block;width:100%;margin-bottom:12px}
+  .fsum:not(.hide){display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute);margin:-2px 0 6px}
   .top .wrap{gap:10px;padding-block:8px;flex-wrap:nowrap}.brand{font-size:21px;gap:8px;white-space:nowrap}.brand .puck{width:22px;height:10px}
   .hublink{font-size:16px;padding:4px 10px;min-height:36px;white-space:nowrap}.who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
   .clockbar{grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;padding:8px 12px}
@@ -244,7 +252,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar .ctl:not(:empty){grid-row:2}.clockbar .ctl:not(:has(>:not(.hidem))){display:none}
   .mycap{padding-top:6px}.mycap,.mycap b{font-size:12px}.mycap>div:first-child{column-gap:6px}
   .clockbar.mine{border-color:var(--gold);background:linear-gradient(90deg,#3a2c00,#0d131b)}.clockbar.mine .oc .cond{color:var(--gold)}
-  #pool .mpos{display:block;line-height:1.3}#pool .pname{line-height:1.25;display:block}#pool td.num{font-size:13px}#pool td .row{gap:5px}#pool td [data-info]{gap:8px!important}#pool button[data-pick],#pool button[data-nom]{padding:6px 8px}
+  #pool .mpos{display:block;line-height:1.3}#pool .pname{line-height:1.25;display:block}#pool td.num{font-size:12.5px}#pool td .row{gap:4px}#pool td [data-info]{gap:6px!important}#pool button[data-pick],#pool button[data-nom]{padding:6px 7px}
   #posChips{flex-wrap:nowrap;gap:5px}#posChips button{flex:1 1 auto;padding:6px 7px}
   .board tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;background:var(--soft);background-clip:padding-box}.board table{border-collapse:separate;border-spacing:0}
 }
@@ -349,17 +357,17 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div>
       <div class="note hide" id="capNote" role="alert" style="border-left:4px solid var(--red);margin:12px 0"></div>
       <div class="filters">
-        <input id="q" type="search" placeholder="Search players" aria-label="Search players">
-        <select id="sort" aria-label="Sort by"><option value="o">Overall</option></select><button class="ghost sm" id="dir" type="button" aria-label="Sort direction" title="Sort direction" style="min-height:44px">↓ High to low</button>
-        <select id="team" aria-label="NHL team"><option value="">All NHL teams</option></select>
-        <select id="xcSel" aria-label="X-Factor colour" title="X-Factor colour"><option value="">All X-Factors</option><option value="r">Red X-Factor</option><option value="rb">Blue+ X-Factor</option><option value="rbg">Gold+ X-Factor</option><option value="0">No X-Factor</option></select>
+        <input id="q" type="search" placeholder="Search players" aria-label="Search players"><button class="ghost fbtn" id="fBtn" type="button" aria-expanded="false" aria-controls="tDraft">Filters</button>
+        <select class="fx" id="sort" aria-label="Sort by"><option value="o">Overall</option></select><button class="ghost sm fx" id="dir" type="button" aria-label="Sort direction" title="Sort direction" style="min-height:44px">↓ High to low</button>
+        <select class="fx" id="team" aria-label="NHL team"><option value="">All NHL teams</option></select>
+        <select class="fx" id="xcSel" aria-label="X-Factor colour" title="X-Factor colour"><option value="">All X-Factors</option><option value="r">Red X-Factor</option><option value="rb">Blue+ X-Factor</option><option value="rbg">Gold+ X-Factor</option><option value="0">No X-Factor</option></select>
       </div>
-      <div class="filters">
+      <div class="filters fx">
         <div class="chips" id="posChips"></div>
         <label class="chk small"><input type="checkbox" id="avail" checked>Available only</label>
         <label class="chk small"><input type="checkbox" id="fits" checked>Draftable only</label>
       </div>
-      <details id="adv" class="panel" style="padding:12px 16px;margin-bottom:12px">
+      <details id="adv" class="panel fx" style="padding:12px 16px;margin-bottom:12px">
         <summary style="cursor:pointer;font-weight:600">Advanced filters <span class="mute small" id="advCount"></span></summary>
         <div class="advg">
           <label>OVR min<input id="oMin" type="number" min="0" max="99" inputmode="numeric"></label>
@@ -377,6 +385,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         </div>
         <div class="row" style="margin-top:12px"><button class="ghost sm" id="advReset" type="button">Clear filters</button></div>
       </details>
+      <button class="fdone" id="fDone" type="button">Show players</button>
+      <div class="fsum hide" id="fSum"><span></span><button class="ghost sm" id="fClear" type="button">Clear</button></div>
       <div class="scroll"><table id="pool">
         <thead><tr><th class="num">OVR</th><th>Player</th><th class="num" id="statH" hidden></th><th class="cpos">Pos</th><th class="hidem">Team</th><th class="num hidem">Age</th><th class="num">Cap hit</th><th></th></tr></thead>
         <tbody></tbody>
@@ -404,7 +414,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="wrap hide" id="tChat" style="padding-block:16px 40px"><div class="panel"><h2>Draft chat</h2><p class="mute small">Everyone in this draft sees these messages.</p><div class="chatlog big" data-chatlog></div><form class="chatf"><input maxlength="300" placeholder="Say something" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form></div></div>
 </section>
 
-<dialog id="pDlg" class="prof" style="max-height:92vh"><div id="pBody"></div><div class="row" style="padding:0 22px 20px;justify-content:flex-end"><button class="ghost" id="pCmp" type="button">Add to compare</button><button class="ghost" id="pClose" autofocus>Close</button></div></dialog>
+<dialog id="pDlg" class="prof" style="max-height:92vh"><div id="pBody"></div><div class="pacts"><button class="ghost" id="pClose" autofocus>Close</button><button class="ghost" id="pCmp" type="button">Compare</button><span id="pActs"></span></div></dialog>
 <dialog id="setDlg"><form id="setForm">
   <div class="dlgx"><h2 tabindex="-1" id="setH">Draft settings</h2><button class="ghost sm" type="button" id="sX" aria-label="Close">✕</button></div>
   <div class="grid2" style="margin-top:12px">
@@ -917,7 +927,7 @@ function tickTime(){
 }
 
 /* ---------- render ---------- */
-function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}checkDone();renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
+function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}checkDone();renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if($("pDlg").open)renderPActs();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
 
 /* keep the phone's screen on while a draft is live; the browser drops the lock when the page is hidden */
 let wake=null,wakeBusy=false;
@@ -931,6 +941,12 @@ async function keepAwake(){
 }
 addEventListener("pointerdown",()=>keepAwake());
 
+/* picks still to be made before this team is up (0 = on the clock now, null = no picks left); keeper picks are already filled */
+function picksAway(ab){
+  if(!ab||S.d.mode!=="snake")return null;
+  const f=new Set(S.picks.map(p=>p.n)),end=totalPicks();
+  for(let n=S.d.pick,k=0;n<end;n++){if(n>S.d.pick&&f.has(n))continue;if(teamAt(n)===ab)return k;k++}
+  return null}
 const nick=ab=>TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|\S+)$/)[0];
 function renderHead(){
   keepAwake();
@@ -954,12 +970,14 @@ function renderHead(){
   $("commCtl").innerHTML=cc.join("");
   // clock bar
   const live=d.status==="live"||d.status==="paused";
+  delete $("clock").dataset.r;
   $("clockbar").classList.toggle("hide",!live);
   let oc="",ctl="";
   if(live&&d.mode==="snake"&&d.pick<totalPicks()){
     const ab=teamAt(d.pick),T=order().length,rd=Math.floor(d.pick/T)+1,gm=S.teams[ab]?.gm;
-    const nextAb=d.pick+1<totalPicks()?teamAt(d.pick+1):null;
-    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px"><span class="hidem">${esc(TM[ab].name)} on the clock</span><span class="monly">${ab===me?"Your pick":esc(nick(ab))}</span></div><div class="small" style="opacity:.8"><span class="hidem">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · </span>${gm?nmH(gm):esc(seatName(ab))}${nextAb?`<span class="hidem"> · next: ${esc(TM[nextAb].name)}</span>`:""}<span class="monly nx">R${rd} P${d.pick%T+1}${nextAb?` · next ${esc(nextAb)}`:""}</span></div></div>`;
+    const nextAb=d.pick+1<totalPicks()?teamAt(d.pick+1):null,away=picksAway(me),mineIn=away===1?"You're next":away>1?`You pick in ${away}`:"";
+    $("clock").dataset.r=`R${rd} P${d.pick%T+1}`;
+    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px"><span class="hidem">${esc(TM[ab].name)} on the clock</span><span class="monly">${ab===me?"Your pick":esc(nick(ab))}</span></div><div class="small" style="opacity:.8"><span class="hidem">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · </span>${gm?nmH(gm):esc(seatName(ab))}${nextAb?`<span class="hidem"> · next: ${esc(TM[nextAb].name)}</span>`:""}${mineIn?`<span class="hidem"> · </span><b class="mineIn">${mineIn}</b>`:nextAb?`<span class="monly nx">Next: ${esc(nick(nextAb))}</span>`:""}</div></div>`;
     if(ab===me&&d.status==="live")ctl=S.teams[me]?.away?`<span class="pill">CPU simming</span>`:`<span class="pill live hidem">Your pick</span>`;
   }else if(live&&d.mode==="auction"){
     const nab=nominator();
@@ -1036,6 +1054,21 @@ $("tLobby").onclick=e=>{
 
 /* pool */
 $("posChips").innerHTML=["All","F","C","LW","RW","D","G"].map(p=>`<button data-p="${p}" aria-pressed="${p==="All"}">${p==="F"?"Forwards":p==="All"?"All":p}</button>`).join("");
+/* phones: every filter but search sits behind one Filters button; what's on is listed above the players */
+function renderFilterBtn(n){
+  const sel=i=>$(i).value?$(i).selectedOptions[0].text:"",L=[];
+  if(S.pos&&S.pos!=="All")L.push(S.pos==="F"?"Forwards":S.pos);
+  L.push(sel("team"),sel("xcSel"));
+  if($("sort").value!=="o")L.push("by "+$("sort").selectedOptions[0].text);
+  if(S.dir[$("sort").value]!=null)L.push($("dir").textContent.slice(2).toLowerCase());
+  if(!$("avail").checked)L.push("drafted players too");if(!$("fits").checked)L.push("undraftable too");
+  if(n)L.push(`${n} advanced`);
+  const on=L.filter(Boolean);
+  $("fBtn").textContent=on.length?`Filters (${on.length})`:"Filters";$("fSum").classList.toggle("hide",!on.length);$("fSum").firstElementChild.textContent=on.join(" · ")}
+function openFilters(o){$("tDraft").classList.toggle("fopen",o);$("fBtn").setAttribute("aria-expanded",o)}
+$("fBtn").onclick=()=>openFilters(!$("tDraft").classList.contains("fopen"));
+$("fDone").onclick=()=>{openFilters(false);$("q").scrollIntoView({block:"start"})};
+$("fClear").onclick=()=>{for(const i of ["team","xcSel"])$(i).value="";$("sort").value="o";S.dir={};$("sort").dispatchEvent(new Event("input"));$("avail").checked=$("fits").checked=true;$("advReset").click();$("posChips").querySelector('[data-p="All"]').click()};
 $("posChips").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;S.pos=b.dataset.p;S.limit=60;document.querySelectorAll("#posChips button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderDraft()};
 ["q","sort","team","xcSel","avail","fits"].forEach(id=>$(id).addEventListener("input",()=>{S.limit=60;renderDraft()}));
 $("more").onclick=()=>{S.limit+=60;renderDraft()};
@@ -1060,7 +1093,7 @@ function poolList(){
      or the team you're picking for. Skipped when there's no open spot to check against. */
   const ft=fits&&S.d?draftFor():null;
   let n=[oMin,oMax,aMin,aMax,capMax,hMin].filter(x=>x!=null).length+(hand?1:0)+(xf?1:0)+(born?1:0)+(role?1:0)+rules.length;
-  $("advCount").textContent=n?`(${n} on)`:"";
+  $("advCount").textContent=n?`(${n} on)`:"";renderFilterBtn(n);
   let l=S.players.filter(p=>(S.pos==="All"||(S.pos==="F"?FWD.includes(p.p):p.p===S.pos))&&(!tm||p.t===tm)&&(!av||!taken.has(String(p.id)))&&(!q||p.n.toLowerCase().includes(q))
     &&(oMin==null||(p.o||0)>=oMin)&&(oMax==null||(p.o||0)<=oMax)&&(aMin==null||(p.a??0)>=aMin)&&(aMax==null||(p.a??99)<=aMax)&&(capMax==null||(p.c??MIN_SAL)<=capMax*1e6)&&(hMin==null||(p.ht??0)>=hMin)
     &&(!hand||p.s===hand)&&(!xf||(xf==="*"?p.x?.length:p.x?.includes(xf)))&&xcHit(p,xc,xf)&&(!born||p.bc===born)&&(!role||p.r===role)&&(!ft||taken.has(String(p.id))||canAdd(ft,p))
@@ -1070,20 +1103,26 @@ function poolList(){
   else l.sort((a,b)=>{const x=val(a,sort),y=val(b,sort);if(x==null&&y==null)return (b.o||0)-(a.o||0);if(x==null)return 1;if(y==null)return -1;return (asc?x-y:y-x)||(b.o||0)-(a.o||0)});
   return l;
 }
+/* the Draft / Pick / Force / Nominate button for an available player, shared by the list and the player pop-up */
+function pickBtns(){
+  const d=S.d,me=myTeam(),live=d.status==="live";
+  const snakeTurn=d.mode==="snake"&&live&&d.pick<totalPicks()&&(teamAt(d.pick)===me||isComm())?teamAt(d.pick):null;
+  const handTurn=!!snakeTurn&&snakeTurn!==me&&!S.teams[snakeTurn]?.gm&&!isAuto(snakeTurn);
+  const nomTurn=d.mode==="auction"&&live&&!d.cur&&(nominator()===me||isComm())?nominator():null;
+  return p=>{const id=String(p.id);
+    if(snakeTurn)return `<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":`Force<span class="hidem"> pick</span>`}</button>`;
+    if(nomTurn&&String(d.cur?.pid)!==id)return nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
+    return ""}}
 function renderDraft(){
   if(!S.d)return;const d=S.d,me=myTeam(),taken=new Map(S.picks.map(p=>[String(p.pid),p.team]));
   const l=poolList(),shown=l.slice(0,S.limit),q=new Set(me?S.queues[me]||[]:[]);
   const sk=$("sort").value,sl=sortLabel(sk);$("statH").hidden=!sl;$("statH").textContent=sl||"";
-  const live=d.status==="live";
   {const ab=d.status==="live"||d.status==="paused"?d.mode==="snake"?(d.pick<totalPicks()?teamAt(d.pick):null):d.cur?null:nominator():null,x=lastResort(ab),n=$("capNote"),h=x?x.html:"";n.classList.toggle("hide",!x);if(n.dataset.h!==h){n.dataset.h=h;n.innerHTML=h}}
-  const snakeTurn=d.mode==="snake"&&live&&d.pick<totalPicks()&&(teamAt(d.pick)===me||isComm())?teamAt(d.pick):null;
-  const handTurn=!!snakeTurn&&snakeTurn!==me&&!S.teams[snakeTurn]?.gm&&!isAuto(snakeTurn);
-  const nomTurn=d.mode==="auction"&&live&&!d.cur&&(nominator()===me||isComm())?nominator():null;
+  const actOf=pickBtns();
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":`Force<span class="hidem"> pick</span>`}</button>`;
-    else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
+    else act=actOf(p);
     return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(p.p)} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
   // my panel
@@ -1112,8 +1151,20 @@ const GROUPS={Skating:[["acceleration","Acceleration"],["agility","Agility"],["b
 const GGROUPS={"High saves":[["glovesideHigh","Glove high"],["sticksideHigh","Stick high"]],"Low saves":[["glovesideLow","Glove low"],["sticksideLow","Stick low"],["fiveHole","Five hole"]],Positioning:[["angles","Angles"],["breakaway","Breakaway"],["reboundControl","Rebound control"],["shotRecover","Shot recovery"],["vision","Vision"]],Other:[["pokeCheck","Poke check"],["aggressiveness","Aggressiveness"],["passing","Passing"],["puckplayingFrequency","Puck playing"],["agility","Agility"],["speed","Speed"]]};
 const barCol=v=>v>=90?"#f2b705":v>=80?"#3fcf86":v>=70?"#2f6bff":"#8f9bab";
 const ht=h=>h?`${Math.floor(h/12)}'${h%12}"`:"";
-function showPlayer(id){
-  const p=S.by.get(id);if(!p)return;S.curProf=id;$("pCmp").textContent=S.cmp?.includes(id)?"Remove from compare":"Add to compare";
+const cmpLbl=()=>{const on=S.cmp?.includes(S.curProf);$("pCmp").textContent=on?"✓ Compare":"Compare";$("pCmp").setAttribute("aria-pressed",!!on)};
+/* queue and draft buttons in the player pop-up; redrawn on every update so they follow the clock */
+function renderPActs(){
+  const el=$("pActs"),id=S.curProf,p=S.by.get(id);let h="";
+  if(p&&S.d&&S.code&&!takenSet().has(String(id))){
+    const me=myTeam(),on=me&&(S.queues[me]||[]).includes(String(id));
+    if(me&&S.d.status!=="done")h=`<button class="ghost" type="button" data-q="${esc(String(id))}" aria-pressed="${!!on}">${on?"★ Queued":"☆ Queue"}</button>`;
+    h+=pickBtns()(p)}
+  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
+$("pActs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
+  if(ds.q)return toggleQueue(ds.q);
+  $("pDlg").close();if(ds.pick)confirmPick(ds.pick);if(ds.nom)confirmNom(ds.nom)};
+function showPlayer(id){id=String(id);
+  const p=S.by.get(id);if(!p)return;S.curProf=id;cmpLbl();renderPActs();
   const t=TM[p.t],c1=t?.c1||"#1a2431",st=p.st||{};
   const G=p.p==="G"?GGROUPS:GROUPS;
   const groups=Object.entries(G).map(([g,rows])=>{const r=rows.filter(([k])=>st[k]);if(!r.length)return"";const avg=Math.round(r.reduce((a,[k])=>a+st[k],0)/r.length);return `<div class="grp"><h4><span>${esc(g)}</span><span style="color:${barCol(avg)}">${avg}</span></h4>${r.map(([k,l])=>`<div class="bar"><span>${esc(l)}</span><b>${esc(st[k])}</b><span class="t"><i style="width:${Math.min(100,+st[k]||0)}%;background:${barCol(st[k])}"></i></span></div>`).join("")}</div>`}).join("");
@@ -1253,7 +1304,7 @@ function confirmNom(pid){const p=S.by.get(String(pid)),ab=nominator(),me=myTeam(
 /* ---------- compare ---------- */
 S.cmp=[];
 function renderCmpBar(){const n=S.cmp.length;$("cmpBar").classList.toggle("hide",!n);$("cmpN").textContent=n===1?"1 player picked. Add another.":`${n} players picked`;$("cmpGo").disabled=n<2}
-$("pCmp").onclick=()=>{const id=S.curProf;if(!id)return;if(S.cmp.includes(id))S.cmp=S.cmp.filter(x=>x!==id);else{if(S.cmp.length>=3)return toast("You can compare up to 3 players.");S.cmp.push(id)}$("pCmp").textContent=S.cmp.includes(id)?"Remove from compare":"Add to compare";renderCmpBar()};
+$("pCmp").onclick=()=>{const id=S.curProf;if(!id)return;if(S.cmp.includes(id))S.cmp=S.cmp.filter(x=>x!==id);else{if(S.cmp.length>=3)return toast("You can compare up to 3 players.");S.cmp.push(id)}cmpLbl();renderCmpBar()};
 $("cmpClr").onclick=()=>{S.cmp=[];renderCmpBar()};
 $("cmpX").onclick=()=>$("cmpDlg").close();
 function openCmp(){
