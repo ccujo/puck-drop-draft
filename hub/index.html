@@ -315,7 +315,7 @@ input,select,textarea{background:#fff;border-color:#c9cdd2;border-radius:6px}
 .sg .pl.po{background:#111;color:#fff}
 .sg .r{display:grid;grid-template-columns:24px auto minmax(0,1fr) auto;gap:6px;align-items:center;font-size:14px}
 .sg .r img{width:24px;height:18px;object-fit:contain}.sg .r b{font-weight:800}.sg .r small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sg .r span{font-variant-numeric:tabular-nums;font-weight:700}.sg .r.l{color:var(--mute)}.sg .r.l b{font-weight:600}.sg .r .rec{font-weight:500;color:var(--mute);font-size:12px}
+.sg .r span{font-variant-numeric:tabular-nums;font-weight:700}.sg .r.l{color:var(--mute)}.sg .r.l b{font-weight:600}.sg .r .rc{font-weight:500;color:var(--mute);font-size:12px}
 /* hero becomes a plain page title */
 .hero{background:#fff;border-bottom:1px solid var(--line);padding:22px 0 24px}
 .hero p,.gow p,.prr p,.writeup p,.rec p,.stats div span{color:var(--mute)}
@@ -1186,7 +1186,7 @@ function renderStrip(){
   const RM=recMap(),res=resultsList().slice(0,10),up=!LG.demo?stillPairs():[],O=oddsBase();
   const row=(id,right,cls)=>`<span class="r ${cls}"><img src="${logo(abOf(id))}" alt=""><b>${esc(abOf(id))}</b><small>${esc(GM[id].n)}</small><span>${right}</span></span>`;
   const fin=res.map(x=>`<button type="button" class="sg" data-box="${esc(x.id)}"><span class="pl${x.po?" po":""}">${x.po?esc(poLbl(x)):finTxt(x)}</span>${row(x.a,x.as,x.as>x.hs?"":"l")}${row(x.h,x.hs,x.hs>x.as?"":"l")}</button>`);
-  const nx=up.slice(0,12).map(m=>`<button type="button" class="sg" data-prev="${m.a}|${m.b}|${m.n}"><span class="pl">Next</span>${row(m.a,`<span class="rec">${RM[m.a]}</span>`,"")}${row(m.b,`<span class="rec">${RM[m.b]}</span>`,"")}</button>`);
+  const nx=up.slice(0,12).map(m=>`<button type="button" class="sg" data-prev="${m.a}|${m.b}|${m.n}"><span class="pl">Next</span>${row(m.a,`<span class="rc">${RM[m.a]}</span>`,"")}${row(m.b,`<span class="rc">${RM[m.b]}</span>`,"")}</button>`);
   el.innerHTML=fin.length||nx.length?`<div class="sl">Scores</div><div class="sc">${fin.concat(nx).join("")}</div>`:"";
   el.hidden=!(fin.length||nx.length);
 }
@@ -1384,10 +1384,11 @@ const LEAD={
   tm:{h:"Teams",tab:"tm",cats:[["pp","Points %",p3],["gfg","Goals per game",f2],["pppct","Power play %",pc]],rows:A=>A.tm}
 };
 function leadCard(key,A){
-  const L=LEAD[key],S=ST.lead[key],cat=L.cats.find(c=>c[0]===S.c)||L.cats[0],[k,lbl,f,asc]=cat,fm=f||(x=>x);
-  let rows=L.rows(A);if(ST.gm&&key!=="tm")rows=rows.filter(r=>r.gm===ST.gm);
-  rows=[...rows].sort((a,b)=>(asc?a[k]-b[k]:b[k]-a[k])||b.gp-a.gp||(b.ovr||0)-(a.ovr||0)).slice(0,10);
-  const rk=rows.map((r,i)=>{let j=i;while(j>0&&fm(rows[j-1][k])===fm(r[k]))j--;const tie=rows.some((x,ix)=>ix!==i&&fm(x[k])===fm(r[k]));return (tie?"T":"")+(j+1)});
+  const L=LEAD[key],S=ST.lead[key],cat=L.cats.find(c=>c[0]===S.c)||L.cats[0],[k,lbl,f,asc]=cat,fm=x=>x==null?"–":(f||(y=>y))(x);
+  let rows=L.rows(A);if(!rows.length&&key==="gk")rows=A.gk.filter(r=>r.ovr&&(!ST.gm||r.gm===ST.gm)).sort((a,b)=>b.ovr-a.ovr);/* before any goalie qualifies: drafted goalies by overall */if(ST.gm&&key!=="tm")rows=rows.filter(r=>r.gm===ST.gm);
+  rows=[...rows].sort((a,b)=>(a[k]==null)-(b[k]==null)||(asc?a[k]-b[k]:b[k]-a[k])||b.gp-a.gp||(b.ovr||0)-(a.ovr||0)).slice(0,10);
+  const flat=rows.every(r=>!r[k]);/* nobody has any yet: plain order by overall, no ties */
+  const rk=rows.map((r,i)=>{if(flat)return String(i+1);let j=i;while(j>0&&fm(rows[j-1][k])===fm(r[k]))j--;const tie=rows.some((x,ix)=>ix!==i&&fm(x[k])===fm(r[k]));return (tie?"T":"")+(j+1)});
   const sel=rows[Math.min(S.i,rows.length-1)];
   const isT=key==="tm",ab=r=>TEAMOF[ST.season][isT?r.id:r.gm];
   const name=r=>isT?GM[r.id].n:fullName(r.n,r.ab);
