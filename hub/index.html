@@ -33,7 +33,6 @@ a{color:var(--ice)}
 .tabs a{flex:none;color:var(--mute);text-decoration:none;font-family:"Saira Condensed";font-size:20px;font-weight:700;padding:12px 14px;border-bottom:3px solid transparent}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--red)}
 .hero{background:radial-gradient(1100px 480px at 15% -20%,#14305f 0,transparent 60%),#080b10;padding:30px 0 38px;position:relative;border-bottom:1px solid var(--line)}
-.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:10px;background:repeating-linear-gradient(90deg,#fff 0 40px,transparent 40px 80px);opacity:.12}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:center}
 .hero p{max-width:60ch;color:#c9d3df;margin:12px 0 0}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
@@ -797,7 +796,7 @@ const fullName=(n,ab)=>PINFO[n+"|"+ab]?.[0]||mugOf(n,ab)?.[1]||n;
 const posOf=(r)=>PINFO[r.n+"|"+r.ab]?.[1]||r.pos||"";
 const LEAD={
   sk:{h:"Skaters",tab:"sk",cats:[["p","Points"],["g","Goals"],["a","Assists"]],rows:A=>A.sk},
-  gk:{h:"Goalies",tab:"gk",cats:[["gaa","GAA",f2,1],["svp","SV%",p3],["so","Shutouts"]],rows:A=>A.gk.filter(r=>r.gp>=(ST.po?1:2)),note:ST.po?"":"min. 2 games"},
+  gk:{h:"Goalies",tab:"gk",cats:[["gaa","GAA",f2,1],["svp","SV%",p3],["so","Shutouts"]],rows:A=>A.gk.filter(r=>r.gp>=(ST.po?1:2)),get note(){return ST.po?"":"min. 2 games"}},
   d:{h:"Defencemen",tab:"sk",pos:"D",cats:[["p","Points"],["g","Goals"],["a","Assists"]],rows:A=>A.sk.filter(r=>r.pos==="D")},
   tm:{h:"Teams",tab:"tm",cats:[["pp","Points %",p3],["gfg","Goals per game",f2],["pppct","Power play %",pc]],rows:A=>A.tm}
 };
