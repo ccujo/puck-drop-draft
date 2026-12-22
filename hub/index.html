@@ -463,6 +463,8 @@ function genBox(g){
 const boxOf=g=>BOX[g.id]||(g.entered||!LG?.demo?null:genBox(g));
 const n0=(x,m=999)=>Math.max(0,Math.min(m,Math.floor(Number(x))||0));
 const str=(x,m=40)=>String(x??"").slice(0,m);
+/* Firestore can't hold nested arrays, so a box may be stored as {json:"..."} */
+const boxData=x=>{if(x&&typeof x.json==="string"){try{return JSON.parse(x.json)}catch(e){return null}}return x};
 function cleanBox(d){
   if(!d||typeof d!=="object")return null;
   const pair=x=>Array.isArray(x)?[n0(x[0]),n0(x[1])]:[0,0],tt=x=>x==="h"?"h":"a",arr=x=>Array.isArray(x)?x.slice(0,40):[];
@@ -913,7 +915,7 @@ function subscribe(){
   const on=(c,f)=>{const u=db.collection(NS+c).onSnapshot(s=>{if(LG!==mine)return;f(s);renderAll()},()=>{});if(typeof u==="function")UNSUB.push(u)};
   on("games",s=>{EXTRA=s.docs.map(d=>clean(d.data(),d.id)).filter(Boolean)});
   on("moves",s=>{XMOVES=s.docs.map(d=>cleanM(d.data(),d.id)).filter(Boolean)});
-  on("box",s=>{const o={};s.docs.forEach(d=>{const b=cleanBox(d.data());if(b)o[d.id]=b});BOX=o});
+  on("box",s=>{const o={};s.docs.forEach(d=>{const b=cleanBox(boxData(d.data()));if(b)o[d.id]=b});BOX=o});
 }
 function applyMeta(L){
   LG=L;GMS=L.gms.map(({id,n})=>({id,n}));GM=Object.fromEntries(GMS.map(g=>[g.id,g]));TEAMOF={1:Object.fromEntries(L.gms.map(g=>[g.id,g.team]))};
