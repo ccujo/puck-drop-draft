@@ -28,7 +28,7 @@ label.chk input{width:20px;height:20px;min-height:0}
 .top{background:#05070a;color:#fff;border-bottom:4px solid var(--red)}
 .top .wrap{display:flex;align-items:center;gap:16px;padding-block:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-family:"Saira Condensed";font-weight:800;font-size:26px;color:#fff;text-decoration:none;cursor:pointer;background:none;padding:0;min-height:0}
-.puck{width:30px;height:14px;border-radius:50%;background:#0b0e13;box-shadow:0 4px 0 #000}
+.puck{width:30px;height:14px;border-radius:50%;background:#3a4656;box-shadow:0 4px 0 #1d2530}
 .top .sp{flex:1}
 .hublink{color:#fff;font-family:"Saira Condensed",Impact,sans-serif;font-weight:700;font-size:19px;text-decoration:none;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 12px;min-height:40px;display:inline-flex;align-items:center}
 .hublink:hover{border-color:#fff}
@@ -200,7 +200,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 .stick{position:sticky;top:0;z-index:7}
 .clockbar{box-shadow:0 8px 24px rgba(0,0,0,.5)}
-.mpos{display:none}
+.mpos,.monly{display:none}
 @media(max-width:600px){
   body{padding-bottom:76px}
   .tabs{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:8;background:#05070a;border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
@@ -233,6 +233,20 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   #pool button[data-q]{padding:6px 8px}
   .auction{padding:12px}.bigbid{font-size:30px}
   .rgrid{grid-template-columns:minmax(0,1fr)}
+  /* compact header, clock bar and player rows */
+  .monly{display:inline}.monly.nx{display:block}
+  .top .wrap{gap:10px;padding-block:8px;flex-wrap:nowrap}.brand{font-size:21px;gap:8px;white-space:nowrap}.brand .puck{width:22px;height:10px}
+  .hublink{font-size:16px;padding:4px 10px;min-height:36px;white-space:nowrap}.who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
+  .clockbar{grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;padding:8px 12px}
+  .clockbar .oc{grid-column:2;grid-row:1;gap:8px}.oc .small{font-size:13px;line-height:1.35}
+  .clockbar .oc .cond,.clockbar .oc .small,.clockbar .nx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #luBtn{grid-column:3;grid-row:1}
+  .clockbar .ctl:not(:empty){grid-row:2}.clockbar .ctl:not(:has(>:not(.hidem))){display:none}
+  .mycap{padding-top:6px}.mycap,.mycap b{font-size:12px}.mycap>div:first-child{column-gap:6px}
+  .clockbar.mine{border-color:var(--gold);background:linear-gradient(90deg,#3a2c00,#0d131b)}.clockbar.mine .oc .cond{color:var(--gold)}
+  #pool .mpos{display:block;line-height:1.3}#pool .pname{line-height:1.25;display:block}#pool td.num{font-size:13px}#pool td .row{gap:5px}#pool td [data-info]{gap:8px!important}#pool button[data-pick],#pool button[data-nom]{padding:6px 8px}
+  #posChips{flex-wrap:nowrap;gap:5px}#posChips button{flex:1 1 auto;padding:6px 7px}
+  .board tr>:first-child{position:sticky;left:0;z-index:1;min-width:38px;background:var(--soft);background-clip:padding-box}.board table{border-collapse:separate;border-spacing:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -583,7 +597,7 @@ function openDraft(code){
 /* who's online: each open page writes a heartbeat every 20s; seen in the last 50s = online */
 function beat(off){if(!S.code||!S.uid||!S.presBase)return;S.db.doc(`${S.presBase}/${S.uid}`).set({at:off||document.hidden?0:Date.now()}).catch(()=>{})}
 function startPresence(base){S.presBase=base+"/presence";beat();clearInterval(S.presT);S.presT=setInterval(()=>{beat();renderAll()},20000);S.unsub.push(()=>{beat(true);clearInterval(S.presT);S.presBase=null})}
-document.addEventListener("visibilitychange",()=>beat());addEventListener("pagehide",()=>beat(true));
+document.addEventListener("visibilitychange",()=>{beat();keepAwake()});addEventListener("pagehide",()=>beat(true));
 const isOn=uid=>!!uid&&(uid===S.uid&&!document.hidden||Date.now()-(S.online?.[uid]||0)<50000);
 const dot=uid=>uid?`<i class="odot${isOn(uid)?" on":""}" title="${isOn(uid)?"Online":"Offline"}"></i>`:"";
 const nmH=uid=>dot(uid)+esc(nm(uid));
@@ -905,10 +919,24 @@ function tickTime(){
 /* ---------- render ---------- */
 function renderAll(){if(!S.code||!S.d)return;if(S.autoBusy){S.renderLater=true;return}checkDone();renderHead();renderTabs();({lobby:renderLobby,draft:renderDraft,board:renderBoard,rosters:renderRosters,trades:renderTrades,chat:()=>{}})[S.tab]?.();renderChat();checkAlert();renderLineup();if(CF&&CF.key!=null&&CF.key!==turnKey())cfClose()}
 
+/* keep the phone's screen on while a draft is live; the browser drops the lock when the page is hidden */
+let wake=null,wakeBusy=false;
+async function keepAwake(){
+  const want=!!S.code&&S.d?.status==="live"&&document.visibilityState==="visible";
+  if(!want){if(wake){const w=wake;wake=null;w.release().catch(()=>{})}return}
+  if(wake||wakeBusy||!navigator.wakeLock)return;
+  wakeBusy=true;
+  try{const w=await navigator.wakeLock.request("screen");wake=w;w.addEventListener("release",()=>{if(wake===w)wake=null})}catch{}
+  wakeBusy=false;
+}
+addEventListener("pointerdown",()=>keepAwake());
+
+const nick=ab=>TM[ab].name.match(/(Maple Leafs|Golden Knights|Red Wings|Blue Jackets|\S+)$/)[0];
 function renderHead(){
+  keepAwake();
   const d=S.d,me=myTeam();
   $("rName").textContent=d.name;
-  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span>Commissioner: ${esc(nm(d.comm))}</span>${me?`<span>Your team: <b>${esc(TM[me].name)}</b> (${esc(nm(S.uid))})</span>`:""}`;
+  $("rMeta").innerHTML=(S.mock?`<span class="pill mockpill">Mock draft · not saved</span>`:"")+`<span class="pill ${d.status==="live"?"live":d.status==="done"?"done":""}">${esc(({lobby:"Lobby",live:"Live",paused:"Paused",done:"Final"})[d.status])}</span><span>${esc(modeLabel(d))} · ${esc(d.rounds)} rounds · ${d.capOn?"cap "+money(d.cap):"no cap"}</span><span class="hidem">Commissioner: ${esc(nm(d.comm))}</span>${me?`<span class="hidem">Your team: <b>${esc(TM[me].name)}</b> (${esc(nm(S.uid))})</span>`:""}`;
   const cc=[],it=[],mi=(a,l,c)=>`<button role="menuitem" ${c?`class="${c}"`:""} data-a="${a}">${l}</button>`;
   if(isComm()){
     if(d.status==="lobby")cc.push(`<button class="sm" data-a="start">${d.lottery?.pending?"Finish lottery & start":"Start draft"}</button>`);
@@ -931,15 +959,15 @@ function renderHead(){
   if(live&&d.mode==="snake"&&d.pick<totalPicks()){
     const ab=teamAt(d.pick),T=order().length,rd=Math.floor(d.pick/T)+1,gm=S.teams[ab]?.gm;
     const nextAb=d.pick+1<totalPicks()?teamAt(d.pick+1):null;
-    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px">${esc(TM[ab].name)} on the clock</div><div class="small" style="opacity:.8">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · ${gm?nmH(gm):esc(seatName(ab))}${nextAb?` · next: ${esc(TM[nextAb].name)}`:""}</div></div>`;
-    if(ab===me&&d.status==="live")ctl=S.teams[me]?.away?`<span class="pill">CPU simming</span>`:`<span class="pill live">Your pick</span>`;
+    oc=`${badge(ab)}<div><div class="cond" style="font-size:24px"><span class="hidem">${esc(TM[ab].name)} on the clock</span><span class="monly">${ab===me?"Your pick":esc(nick(ab))}</span></div><div class="small" style="opacity:.8"><span class="hidem">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · </span>${gm?nmH(gm):esc(seatName(ab))}${nextAb?`<span class="hidem"> · next: ${esc(TM[nextAb].name)}</span>`:""}<span class="monly nx">R${rd} P${d.pick%T+1}${nextAb?` · next ${esc(nextAb)}`:""}</span></div></div>`;
+    if(ab===me&&d.status==="live")ctl=S.teams[me]?.away?`<span class="pill">CPU simming</span>`:`<span class="pill live hidem">Your pick</span>`;
   }else if(live&&d.mode==="auction"){
     const nab=nominator();
     if(d.cur){const p=S.by.get(String(d.cur.pid)),hi=curBids()[0];oc=`${badge(hi?.team||d.cur.nom)}<div><div class="cond" style="font-size:24px">${esc(p?.n)} · ${bidFmt(hi?.amt)}</div><div class="small" style="opacity:.8">High bid ${hi?esc(TM[hi.team].name)+" ("+esc(gmOf(hi.team))+")":""} · nominated by ${esc(TM[d.cur.nom].name)}</div></div>`}
     else if(nab)oc=`${badge(nab)}<div><div class="cond" style="font-size:24px">${esc(TM[nab].name)} to nominate</div><div class="small" style="opacity:.8">Lot ${d.lot+1} · ${S.teams[nab]?.gm?nmH(S.teams[nab].gm):esc(seatName(nab))}</div></div>`;
     if(!d.cur&&nab===me&&d.status==="live")ctl=`<span class="pill live">Your nomination</span>`;
   }
-  $("onclock").innerHTML=oc;$("clockCtl").innerHTML=ctl;tickClock();
+  $("onclock").innerHTML=oc;$("clockbar").classList.toggle("mine",live&&d.mode==="snake"&&d.pick<totalPicks()&&teamAt(d.pick)===me&&!S.teams[me]?.away);$("clockCtl").innerHTML=ctl;tickClock();
   renderAuction();
 }
 
@@ -1054,9 +1082,9 @@ function renderDraft(){
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
-    else if(snakeTurn)act=`<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":"Force pick"}</button>`;
+    else if(snakeTurn)act=`<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":`Force<span class="hidem"> pick</span>`}</button>`;
     else if(nomTurn&&String(d.cur?.pid)!==id)act=nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
-    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute"> · ${esc(p.p)} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
+    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(p.p)} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
   // my panel
   if(me){const r=rosterOf(me),sp=spent(me),nd=needs(me);
