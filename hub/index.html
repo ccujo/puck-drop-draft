@@ -397,6 +397,7 @@ main:has(#v-player:not([hidden])){padding-top:0}
 .arace .an{display:grid;line-height:1.2;font-weight:700;font-size:14px}.arace .an .plk,.arace .an .lk{font-weight:700;text-align:left;color:var(--ink);text-decoration:none}.arace .an small{font-weight:500;color:var(--mute);font-size:12px}
 .arace .av{font-size:12px;font-weight:700;text-align:right;max-width:150px}
 .gmh{margin:14px 0 8px;font-size:15px}
+.gmall summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.gmall summary::-webkit-details-marker{display:none}.gmall summary::before{content:"▸";font-size:14px;transition:transform .15s}.gmall[open] summary::before{transform:rotate(90deg)}.gmall summary h4{display:inline}
 .tro img{width:100%;height:80px;object-fit:contain}
 </style>
 </head>
@@ -1233,10 +1234,11 @@ function renderMoves(){
 }
 
 /* ---------- GM pages ---------- */
-let gmSel="",gmPo="";
+let gmSel="",gmPo="",gmAllOpen=false;/* all-time table starts collapsed */
 const GMT={gsk:["p",-1],ggk:["gp",-1],ask:["p",-1],agk:["gp",-1]},SORT_ASC=["n","gm","id","pos","gaa","l","ga","o","sa","gag","sag"];
 /* sortable stats table, same columns as the Stats tab, without the GM column */
 document.addEventListener("change",e=>{if(e.target.id==="gmPo"){gmPo=e.target.value;renderGMs()}});
+document.addEventListener("toggle",e=>{if(e.target.id==="gmAll")gmAllOpen=e.target.open},true);
 function statTable(rows,mode,tag){
   if(!rows.length)return "";
   const cols=COLS[mode].filter(c=>c[0]!=="gm"),[sk,dir]=GMT[tag];
@@ -1271,7 +1273,7 @@ function renderGMs(){
   const plTbl=`<div class="psh" style="margin-top:6px"><h3 style="flex:1">Players</h3><select id="gmPo" aria-label="Regular season or playoffs"><option value="">Regular season</option><option value="po"${gmPo==="po"?" selected":""}>Playoffs</option><option value="all"${gmPo==="all"?" selected":""}>Combined</option></select></div>
     ${(()=>{const T=statsFor(CUR,gmPo),A=statsFor("*",gmPo),f=r=>r.gm===id;
       return `<h4 class="gmh">This season</h4>${statTable(T.sk.filter(f),"sk","gsk")}${statTable(T.gk.filter(f),"gk","ggk")}
-      <h4 class="gmh">All-time with ${esc(GM[id].n)}</h4>${statTable(A.sk.filter(f).filter(r=>r.gp),"sk","ask")}${statTable(A.gk.filter(f).filter(r=>r.gp),"gk","agk")}`})()}`;
+      <details class="gmall" id="gmAll"${gmAllOpen?" open":""}><summary><h4 class="gmh">All-time with ${esc(GM[id].n)}</h4></summary>${statTable(A.sk.filter(f).filter(r=>r.gp),"sk","ask")||`<p class="empty">No games yet.</p>`}${statTable(A.gk.filter(f).filter(r=>r.gp),"gk","agk")}</details>`})()}`;
   const tro=AW.filter(a=>a.gm===id).concat(awardWinners().filter(x=>x.gm===id).map(x=>({a:x.d[1],s:CUR,img:x.d[2],who:x.w.r?fullName(x.w.r.n,x.w.r.ab):""})));
   const hist=SEASONS.map(S=>{const t=standings(S.n),i=t.findIndex(x=>x.id===id);return{S,t:t[i],i,v:vs(S.n)[id]}});
   const lastTxt=g=>{const w=winner(g)===id;return `${fmt(g.d,g.s!==CUR)}: ${w?"W":g.ot&&!g.po?"OTL":"L"} ${w?ws(g):ls(g)}–${w?ls(g):ws(g)}${g.po?`, ${g.po}`:""}`};
@@ -1395,7 +1397,7 @@ function renderAwards(){
   loadBios();
   $("v-awards").innerHTML=`
   <h1 class="pgt">Awards</h1>
-  ${LG.demo?"":`<h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.map(awardCard).join("")}</div>`}
+  <h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.map(awardCard).join("")}</div>
   <div class="awgrid" style="margin-top:20px">
     ${LG.demo?`<div class="awcard"><header><h3>Season ${CUR}</h3><span class="mute small">Leaders so far</span></header><ul>${cur.map(([a,id,n])=>`<li><span>${cup(TROPHY[a],1)}${esc(a)}<br><span class="mute">${esc(n)}</span></span>${tm(id)}</li>`).join("")}</ul></div>`:""}
     ${past.map(S=>`<div class="awcard"><header><h3>Season ${S.n}</h3><span class="mute small">Final</span></header><ul>${AW.filter(a=>a.s===S.n).map(a=>`<li><span>${cup(TROPHY[a.a],1)}${esc(a.a)}<br><span class="mute">${esc(a.note)}</span></span>${tm(a.gm,S.n)}</li>`).join("")}</ul></div>`).join("")}
