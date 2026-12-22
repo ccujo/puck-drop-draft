@@ -379,6 +379,188 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
 /* ---------- sample league ---------- */
 const SAMPLE_GMS=[["ducky","Ducky"],["mojo","Mojo"],["bender","Bender"],["tank","Tank"],["snipes","Snipes"],["biscuit","Biscuit"],["chewy","Chewy"],["grinder","Grinder"],["duster","Duster"],["wheels","Wheels"],["flash","Flash"],["moose","Moose"]].map(([id,n])=>({id,n}));
 const TEAM={ANA:["Anaheim","#F47A38"],BOS:["Boston","#B08A1A"],BUF:["Buffalo","#003087"],CGY:["Calgary","#C8102E"],CAR:["Carolina","#CE1126"],CHI:["Chicago","#CF0A2C"],COL:["Colorado","#6F263D"],CBJ:["Columbus","#002654"],DAL:["Dallas","#006847"],DET:["Detroit","#CE1126"],EDM:["Edmonton","#FF4C00"],FLA:["Florida","#C8102E"],LAK:["Los Angeles","#555555"],MIN:["Minnesota","#154734"],MTL:["Montréal","#AF1E2D"],NSH:["Nashville","#C9900A"],NJD:["New Jersey","#CE1126"],NYI:["NY Islanders","#00539B"],NYR:["NY Rangers","#0038A8"],OTT:["Ottawa","#C52032"],PHI:["Philadelphia","#F74902"],PIT:["Pittsburgh","#C9900A"],SJS:["San Jose","#006D75"],SEA:["Seattle","#355464"],STL:["St. Louis","#002F87"],TBL:["Tampa Bay","#002868"],TOR:["Toronto","#00205B"],UTA:["Utah","#4F7FAF"],VAN:["Vancouver","#00843D"],VGK:["Vegas","#8C7440"],WSH:["Washington","#C8102E"],WPG:["Winnipeg","#041E42"]};
+/* the other leagues' teams, on the website only (their logos live in the draft site's logos/x/). Same list as XT in ../index.html: change both */
+const XT=[["AHL","AHL",`ABB|Abbotsford Canucks|00205B|00843D
+BAK|Bakersfield Condors|FF4C00|041E42
+BEL|Belleville Senators|C52032|111111
+CGY|Calgary Wranglers|C8102E|F1BE48
+CLT|Charlotte Checkers|C8102E|041E42
+CHI|Chicago Wolves|7A2531|F2A900
+CLE|Cleveland Monsters|041E42|7DA9D0
+CV|Coachella Valley Firebirds|C8102E|68D2DF
+COL|Colorado Eagles|6F263D|236192
+GR|Grand Rapids Griffins|C8102E|111111
+HAM|Hamilton Hammers|00539B|F47D30
+HFD|Hartford Wolf Pack|0038A8|CE1126
+HSK|Henderson Silver Knights|333F48|B4975A
+HER|Hershey Bears|4F2C1D|A28D5B
+IA|Iowa Wild|154734|DDCBA4
+LAV|Laval Rocket|AF1E2D|192168
+LV|Lehigh Valley Phantoms|F74902|111111
+MB|Manitoba Moose|041E42|55A0D3
+MIL|Milwaukee Admirals|041E42|FFB81C
+ONT|Ontario Reign|111111|A2AAAD
+PRO|Providence Bruins|111111|FFB81C
+ROC|Rochester Americans|003087|C8102E
+RFD|Rockford IceHogs|CF0A2C|111111
+SD|San Diego Gulls|F47A38|041E42
+SJ|San Jose Barracuda|006D75|EA7200
+SPR|Springfield Thunderbirds|002F87|FCB514
+SYR|Syracuse Crunch|002868|A2AAAD
+TEX|Texas Stars|006847|111111
+TOR|Toronto Marlies|00205B|8A8D8F
+TUC|Tucson Roadrunners|8C2633|E2D6B5
+UTC|Utica Comets|CE1126|111111
+WBS|Wilkes-Barre/Scranton Penguins|111111|FCB514`],
+["ECHL","ECHL",`ADK|Adirondack Thunder|C8102E|111111
+ALN|Allen Americans|002868|BF0A30
+ATL|Atlanta Gladiators|111111|C8102E
+BLM|Bloomington Bison|003C71|F2A900
+CIN|Cincinnati Cyclones|C8102E|111111
+FLA|Florida Everblades|00573F|004B87
+FW|Fort Wayne Komets|F47920|111111
+GSO|Greensboro Gargoyles|4B2E83|111111
+GVL|Greenville Swamp Rabbits|041E42|F47A38
+IDH|Idaho Steelheads|111111|0072CE
+IND|Indy Fuel|C8102E|FFB81C
+JAX|Jacksonville Icemen|041E42|69B3E7
+KAL|Kalamazoo Wings|C8102E|003087
+KC|Kansas City Mavericks|F47A38|111111
+MNE|Maine Mariners|003865|1D6F42
+NM|New Mexico Goatheads|A6192E|FFC72C
+NOR|Norfolk Admirals|041E42|FFB81C
+ORL|Orlando Solar Bears|582C83|F47A38
+RC|Rapid City Rush|C8102E|FFC72C
+REA|Reading Royals|582C83|A2AAAD
+SAV|Savannah Ghost Pirates|0B3D2E|79C99E
+SC|South Carolina Stingrays|003087|C8102E
+TAH|Tahoe Knight Monsters|0B3C5D|6CACE4
+TOL|Toledo Walleye|003057|FFB81C
+TRE|Trenton Ironhawks|7A2531|A2AAAD
+TR|Trois-Rivières Lions|041E42|A2AAAD
+TUL|Tulsa Oilers|002868|F47A38
+WHL|Wheeling Nailers|111111|FFB81C
+WIC|Wichita Thunder|003DA5|FFB81C
+WOR|Worcester Railers|0057B8|A2AAAD`],
+["SHL","SHL (Sweden)",`BIF|Brynäs IF|111111|FFC72C
+DIF|Djurgårdens IF|002F6C|FFCD00
+FBK|Färjestad BK|00573F|FFC72C
+FHC|Frölunda HC|00573F|C8102E
+HV|HV71|041E42|FFC72C
+IFB|IF Björklöven|00693C|FFCD00
+LHC|Linköping HC|003DA5|C8102E
+LUL|Luleå Hockey|C8102E|FFC72C
+MAL|Malmö Redhawks|C8102E|111111
+ORE|Örebro Hockey|C8102E|111111
+RBK|Rögle BK|00693C|A2AAAD
+SKE|Skellefteå AIK|111111|FFC72C
+TIK|Timrå IK|C8102E|003DA5
+VLH|Växjö Lakers|003087|F47A38`],
+["HA","HockeyAllsvenskan (Sweden)",`AIK|AIK|111111|FFCD00
+ALM|Almtuna IS|C8102E|111111
+BIK|BIK Karlskoga|003DA5|FFCD00
+IKO|IK Oskarshamn|003087|C8102E
+KAL|Kalmar HC|C8102E|111111
+LIF|Leksands IF|003DA5|A2AAAD
+MOD|MoDo Hockey|C8102E|00693C
+MIK|Mora IK|00573F|C8102E
+NYB|Nybro Vikings|003DA5|FFCD00
+OIK|Östersunds IK|C8102E|111111
+SSK|Södertälje SK|003087|FFCD00
+VIK|Västerås IK|FFCD00|111111
+VIM|Vimmerby Hockey|C8102E|111111
+VIS|Visby Roma HK|003DA5|C8102E`],
+["NL","National League (Switzerland)",`BIE|EHC Biel-Bienne|C8102E|FFCD00
+KLO|EHC Kloten|003087|C8102E
+ZUG|EV Zug|003DA5|A2AAAD
+GEN|Genève-Servette HC|7A1F2B|A2AAAD
+AJO|HC Ajoie|C8102E|FFCD00
+AMB|HC Ambrì-Piotta|003087|6CACE4
+DAV|HC Davos|003087|FFCD00
+FRI|HC Fribourg-Gottéron|111111|003DA5
+LUG|HC Lugano|111111|FFCD00
+LAU|Lausanne HC|C8102E|111111
+BER|SC Bern|C8102E|FFCD00
+RAP|SC Rapperswil-Jona Lakers|C8102E|003087
+SCL|SCL Tigers|C8102E|FFCD00
+ZSC|ZSC Lions|003087|C8102E`],
+["CZ","Extraliga (Czechia)",`LIB|Bílí Tygři Liberec|003DA5|A2AAAD
+MBL|BK Mladá Boleslav|00693C|111111
+PCE|HC Dynamo Pardubice|C8102E|111111
+KVA|HC Energie Karlovy Vary|00693C|FFCD00
+KOM|HC Kometa Brno|003DA5|A2AAAD
+LIT|HC Litvínov|FFCD00|111111
+CBU|HC Motor České Budějovice|C8102E|FFCD00
+TRI|HC Oceláři Třinec|C8102E|A2AAAD
+OLO|HC Olomouc|C8102E|111111
+PLZ|HC Plzeň|003DA5|C8102E
+SPA|HC Sparta Praha|7A1F2B|FFCD00
+VIT|HC Vítkovice|003DA5|C8102E
+MHK|Mountfield HK|111111|C8102E
+KLA|Rytíři Kladno|003DA5|C8102E`],
+["WHL","WHL",`BDN|Brandon Wheat Kings|111111|FFC72C
+CGY|Calgary Hitmen|111111|C8102E
+EDM|Edmonton Oil Kings|A6192E|041E42
+EVT|Everett Silvertips|00573F|A2AAAD
+KAM|Kamloops Blazers|003087|F47A38
+KEL|Kelowna Rockets|C8102E|008C95
+LET|Lethbridge Hurricanes|C8102E|041E42
+MH|Medicine Hat Tigers|F47A38|111111
+MJ|Moose Jaw Warriors|C8102E|111111
+PEN|Penticton Vees|003087|FFC72C
+POR|Portland Winterhawks|C8102E|111111
+PA|Prince Albert Raiders|00573F|FFC72C
+PG|Prince George Cougars|C8102E|111111
+RD|Red Deer Rebels|6F263D|111111
+REG|Regina Pats|003087|C8102E
+SAS|Saskatoon Blades|003DA5|FFC72C
+SEA|Seattle Thunderbirds|003087|00843D
+SPO|Spokane Chiefs|C8102E|003087
+SC|Swift Current Broncos|003DA5|00843D
+TC|Tri-City Americans|041E42|C8102E
+VAN|Vancouver Giants|111111|C8102E
+VIC|Victoria Royals|003087|A2AAAD
+WEN|Wenatchee Wild|003DA5|A2AAAD`],
+["OHL","OHL",`BAR|Barrie Colts|041E42|FFC72C
+BRM|Brampton Steelheads|003087|A2AAAD
+BFD|Brantford Bulldogs|111111|FFC72C
+ER|Erie Otters|041E42|FFC72C
+FLN|Flint Firebirds|041E42|F47A38
+GUE|Guelph Storm|A6192E|111111
+KGN|Kingston Frontenacs|111111|FFC72C
+KIT|Kitchener Rangers|003087|C8102E
+LDN|London Knights|00573F|FFC72C
+NIA|Niagara IceDogs|C8102E|111111
+NB|North Bay Battalion|4B5320|FFC72C
+OSH|Oshawa Generals|041E42|C8102E
+OTT|Ottawa 67's|C8102E|111111
+OS|Owen Sound Attack|C8102E|FFC72C
+PBO|Peterborough Petes|6F263D|A2AAAD
+SAG|Saginaw Spirit|041E42|C8102E
+SAR|Sarnia Sting|111111|FFC72C
+SOO|Soo Greyhounds|C8102E|A2AAAD
+SBY|Sudbury Wolves|003DA5|A2AAAD
+WSR|Windsor Spitfires|041E42|C8102E`],
+["QMJHL","QMJHL",`BC|Baie-Comeau Drakkar|C8102E|FFC72C
+BLB|Blainville-Boisbriand Armada|111111|A2AAAD
+CAP|Cape Breton Eagles|111111|FFC72C
+CHA|Charlottetown Islanders|111111|B4975A
+CHI|Chicoutimi Saguenéens|003087|A2AAAD
+DRU|Drummondville Voltigeurs|C8102E|111111
+GAT|Gatineau Olympiques|111111|A2AAAD
+HAL|Halifax Mooseheads|00573F|C8102E
+MON|Moncton Wildcats|041E42|FFC72C
+NFL|Newfoundland Regiment|6F263D|A2AAAD
+QUE|Québec Remparts|C8102E|111111
+RIM|Rimouski Océanic|003087|6CACE4
+ROU|Rouyn-Noranda Huskies|C8102E|111111
+SNB|Saint John Sea Dogs|003087|00843D
+SHA|Shawinigan Cataractes|003087|FFC72C
+SHE|Sherbrooke Phoenix|003087|A2AAAD
+VDO|Val-d'Or Foreurs|00573F|FFC72C
+VIC|Victoriaville Tigres|111111|FFC72C`]];
+const XSH={};
+if(window.PD_FIREBASE)for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,n,c]=r.split("|");TEAM[lg+"_"+sh]=[n,"#"+c,lg];XSH[lg+"_"+sh]=sh}
 const SAMPLE_AB=["TOR","MTL","BOS","EDM","VAN","CGY","COL","DAL","VGK","NYR","TBL","PIT"];
 const SAMPLE_SEASONS=[{n:1,from:"2026-01-05",to:"2026-04-26"},{n:2,from:"2026-05-04",to:"2026-09-27"},{n:3,from:"2026-10-05",to:"2027-04-25",cur:true}];
 const SAMPLE_TODAY="2026-12-20";
@@ -449,7 +631,7 @@ const KIND={trade:"Trade",sign:"Signing",waiv:"Waivers"};
 /* ---------- helpers ---------- */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
-const logo=t=>`logos/${t}.svg`;
+const logo=t=>XSH[t]?`../logos/x/${t}.webp`:`logos/${t}.svg`;
 const tm=(id,s=CUR,sub="")=>`<span class="tm"><img src="${logo(TEAMOF[s][id])}" alt=""><span><b>${esc(GM[id].n)}</b>${sub?` <small>${sub}</small>`:""}</span></span>`;
 const winner=g=>g.hs>g.as?g.h:g.a, loser=g=>g.hs>g.as?g.a:g.h;
 const ws=g=>Math.max(g.hs,g.as), ls=g=>Math.min(g.hs,g.as);
@@ -1019,7 +1201,7 @@ document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.
 addEventListener("keydown",e=>{if(e.key==="Escape"){if($("ovPl").classList.contains("on"))$("ovPl").classList.remove("on");else closeOv()}});
 
 function fillGmOpts(){
-  const o=GMS.map(g=>`<option value="${g.id}">${esc(g.n)} (${TEAMOF[CUR][g.id]})</option>`).join("");
+  const o=GMS.map(g=>`<option value="${g.id}">${esc(g.n)} (${XSH[TEAMOF[CUR][g.id]]||TEAMOF[CUR][g.id]})</option>`).join("");
   ["rHome","rAway","mGm","mGm2"].forEach(i=>$(i).innerHTML=o);
   $("rAway").selectedIndex=1;$("mGm2").selectedIndex=1;
 }
@@ -1066,6 +1248,7 @@ async function delDoc(col,id){
 }
 /* ---------- leagues ---------- */
 const DEMO={code:"demo",name:"Sample league",demo:true};
+let fromDraft=null,wantDraft=HOSTED?new URLSearchParams(location.search).get("from"):null;
 let LEAGUES=[],UNSUB=[],leaguesReady=false,pending=HOSTED?new URLSearchParams(location.search).get("league"):null,editing=null;
 let lastCode="";try{lastCode=localStorage.getItem("pd_league")||""}catch(x){}
 function cleanF(f){
@@ -1143,7 +1326,8 @@ function renderLeagues(){
   <div class="lglist">${list.map(card).join("")}${card(DEMO)}
     <div class="lgc lgnew"><button type="button" data-newl>+ Create league</button></div></div>`;
 }
-const teamOpts=`<option value="">Team</option>`+Object.keys(TEAM).sort((a,b)=>TEAM[a][0].localeCompare(TEAM[b][0])).map(t=>`<option value="${t}">${esc(TEAM[t][0])}</option>`).join("");
+const optsOf=lg=>Object.keys(TEAM).filter(t=>(TEAM[t][2]||"NHL")===lg).sort((a,b)=>TEAM[a][0].localeCompare(TEAM[b][0])).map(t=>`<option value="${t}">${esc(TEAM[t][0])}</option>`).join("");
+const teamOpts=`<option value="">Team</option>`+(HOSTED?`<optgroup label="NHL">${optsOf("NHL")}</optgroup>`+XT.map(([lg,l])=>`<optgroup label="${esc(l)}">${optsOf(lg)}</optgroup>`).join(""):optsOf("NHL"));
 function lrow(g={}){
   const d=document.createElement("div");d.className="lrow";if(g.id)d.dataset.id=g.id;
   d.innerHTML=`<input aria-label="GM name" placeholder="GM name" maxlength="24" autocomplete="off"><select aria-label="Team">${teamOpts}</select><select aria-label="Division" class="dvs"></select>${g.id?`<span></span>`:`<button type="button" class="x" data-lrm aria-label="Remove this GM">✕</button>`}`;
@@ -1154,17 +1338,31 @@ function lrow(g={}){
 const MEM={};
 const kv={get:k=>{try{return localStorage.getItem(k)}catch(x){return MEM[k]??null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(x){MEM[k]=v}}};
 const isComm=(L=LG)=>!!L&&(L.demo||(!!L.pin&&kv.get("pdComm:"+L.code)===L.pin));
-function openLeagueForm(L){
-  editing=L||null;
+function openLeagueForm(L,F0){
+  editing=L||null;fromDraft=F0?F0.code:null;
   $("lT").textContent=L?"Edit league":"Create a league";$("lSave").textContent=L?"Save league":"Create league";
-  $("lName").value=L?L.name:"";$("lErr").textContent="";$("lRows").innerHTML="";
+  $("lName").value=L?L.name:F0?F0.name:"";$("lErr").textContent="";$("lRows").innerHTML="";
   $("lPin").value=L&&isComm(L)?L.pin:"";$("lPin").placeholder=L&&L.pin&&!isComm(L)?"Enter the commish PIN to save":"4 to 8 digits";
   const F=L&&L.fmt;$("lType").value=F?F.type:"rr";FG={div:F?.gp.div||2,conf:F?.gp.conf??2,oth:F?F.gp.oth:1};
   $("lDivs").innerHTML="";$("lC0").value=F?.confs[0]||"";$("lC1").value=F?.confs[1]||"";
   (F?.divs||[]).forEach((d,i)=>drow({...d,k:"d"+i}));
-  if(L)L.gms.forEach(lrow);else for(let k=0;k<4;k++)lrow();
+  if(L||F0)(L||F0).gms.forEach(g=>lrow(g));else for(let k=0;k<4;k++)lrow();
   fmtUI();
   openOv("ovLeague");
+}
+/* came from a finished draft: open its league if it has one, else fill the form with its GMs and teams */
+async function leagueFromDraft(code){
+  const u=new URL(location.href);u.searchParams.delete("from");try{history.replaceState(null,"",u)}catch(x){}
+  try{
+    const s=await db.doc("drafts/"+code).get();if(!s.exists)return;const d=s.data();
+    if(d.hub&&openLeague(d.hub,false))return;
+    const T=Object.fromEntries((await db.collection("drafts/"+code+"/teams").get()).docs.map(t=>[t.id,t.data()]));
+    const abs=[...new Set([...(d.order||[]),...Object.keys(T)])].filter(ab=>TEAM[ab]&&T[ab]&&(T[ab].gm||T[ab].label));
+    const P=await (await window.claude.use("user")).profiles(abs.map(ab=>T[ab].gm).filter(Boolean)),seen=new Set();
+    const gms=abs.map(ab=>{const b=str(T[ab].gm?P[T[ab].gm]?.name:T[ab].label,22).trim();let n=b,k=2;while(n&&seen.has(n.toLowerCase()))n=b+" "+k++;seen.add(n.toLowerCase());return{n,team:ab}});
+    while(gms.length<2)gms.push({});
+    openLeagueForm(null,{code,name:str(d.name,40).trim(),gms});
+  }catch(x){$("dbState").textContent="Couldn't read that draft. Go back and try again."}
 }
 /* league format in the form */
 let FG={div:2,conf:2,oth:1},dk=0;
@@ -1223,6 +1421,8 @@ $("fLeague").addEventListener("submit",async e=>{
   const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin,fmt};
   $("lSave").disabled=true;
   if(db){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
+  if(db&&fromDraft&&!editing)try{await db.doc("drafts/"+fromDraft).update({hub:code})}catch(x){}
+  fromDraft=null;
   $("lSave").disabled=false;kv.set("pdComm:"+code,pin);
   const L=cleanL(doc,code);LEAGUES=LEAGUES.filter(l=>l.code!==code).concat(L);
   closeOv();
@@ -1243,6 +1443,7 @@ $("fLeague").addEventListener("submit",async e=>{
     if(LG&&!LG.demo){const n=LEAGUES.find(l=>l.code===LG.code);if(n&&JSON.stringify(n)!==JSON.stringify(LG)){applyMeta(n);renderAll()}}
     if(pending){const c=pending;pending=null;if(openLeague(c,false))return}
     if(!LG)renderAll();
+    if(wantDraft){const c=wantDraft;wantDraft=null;leagueFromDraft(c)}
   },()=>{leaguesReady=true;if(!LG)renderAll()});
 })();
 
