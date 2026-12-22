@@ -52,7 +52,7 @@ a{color:var(--ice)}
 .gow .fin{font-family:"Saira Condensed";font-size:18px;color:var(--mute);text-align:center}
 .gow p{margin:8px 0 0;font-size:15px;color:#c9d3df}
 .bk{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:14px;margin-top:14px}
-.bk-c{display:flex;flex-direction:column;justify-content:space-around;gap:12px}
+.bk-c{display:flex;flex-direction:column;gap:10px}.bk-r{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
 .bk-c h4{margin:0;font-family:"Saira Condensed";font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .bk-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
 .bk-t{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0}
@@ -565,10 +565,10 @@ function bracketHTML(){
     cols.push(slots.slice(0,n));
   });
   const fin=po.find(x=>x.po==="Final"),champ=fin?winner(fin):null;
-  const row=(id,m,t)=>{const won=m.g&&winner(m.g)===id;return `<div class="bk-t${won?" w":""}${m.g&&!won?" l":""}">${id?`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`:`<b class="mute">TBD</b>`}<span>${m.g?(t==="a"?m.g.as:m.g.hs):""}</span></div>`};
+  const row=(id,m,t)=>{const won=m.g&&winner(m.g)===id;return `<div class="bk-t${won?" w":""}${m.g&&!won?" l":""}">${id?`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`:`<i></i><b class="mute">TBD</b>`}<span>${m.g?(t==="a"?m.g.as:m.g.hs):""}</span></div>`};
   const box=m=>`<div class="bk-m">${row(m.g?m.g.a:m.p[0],m,"a")}${row(m.g?m.g.h:m.p[1],m,"h")}${m.g?`<button type="button" class="bk-f" data-box="${esc(m.g.id)}">${finTxt(m.g)} · Box score</button>`:""}</div>`;
   return `<span class="tag">Playoffs</span>
-  <div class="bk" style="--cols:${cols.length}">${cols.map((c,i)=>`<div class="bk-c"><h4>${rounds[i]}${rounds[i]==="Final"?"":"s"}</h4>${c.map(box).join("")}</div>`).join("")}</div>
+  <div class="bk" style="--cols:${cols.length}">${cols.map((c,i)=>`<div class="bk-c"><h4>${rounds[i]}${rounds[i]==="Final"?"":"s"}</h4><div class="bk-r">${c.map(box).join("")}</div></div>`).join("")}</div>
   ${champ?`<p class="bk-champ">🏆 ${esc(GM[champ].n)} (${esc(TEAM[TEAMOF[CUR][champ]][0])}) wins the Cup.</p>`:""}`;
 }
 function gowHTML(g,tag){
