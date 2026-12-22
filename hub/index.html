@@ -1364,6 +1364,12 @@ async function leagueFromDraft(code){
     openLeagueForm(null,{code,name:str(d.name,40).trim(),gms});
   }catch(x){$("dbState").textContent="Couldn't read that draft. Go back and try again."}
 }
+/* drafted rosters, one doc per GM: hub/{code}/rosters/{gmId} = {team,draft,t,players:[{id,n,p,o}]}, o = overall at the draft (null if unrated) */
+async function saveRosters(draft,code,gms){
+  const [ps,all]=await Promise.all([db.collection("drafts/"+draft+"/picks").get(),fetch("../players.json").then(r=>r.json())]),by=new Map(all.map(p=>[String(p.id),p])),R={};
+  ps.docs.forEach(x=>{const k=x.data(),p=by.get(String(k.pid));if(p)(R[k.team]=R[k.team]||[]).push({id:String(p.id),n:p.n,p:p.p,o:p.o||null})});
+  await Promise.all(gms.filter(g=>R[g.team]).map(g=>db.doc(`${LROOT}/${code}/rosters/${g.id}`).set({team:g.team,draft,t:Date.now(),players:R[g.team].sort((a,b)=>(b.o||0)-(a.o||0))})));
+}
 /* league format in the form */
 let FG={div:2,conf:2,oth:1},dk=0;
 const fType=()=>$("lType").value;
@@ -1421,7 +1427,8 @@ $("fLeague").addEventListener("submit",async e=>{
   const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin,fmt};
   $("lSave").disabled=true;
   if(db){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
-  if(db&&fromDraft&&!editing)try{await db.doc("drafts/"+fromDraft).update({hub:code})}catch(x){}
+  if(db&&fromDraft&&!editing){try{await saveRosters(fromDraft,code,rows)}catch(x){}
+    try{await db.doc("drafts/"+fromDraft).update({hub:code})}catch(x){}}
   fromDraft=null;
   $("lSave").disabled=false;kv.set("pdComm:"+code,pin);
   const L=cleanL(doc,code);LEAGUES=LEAGUES.filter(l=>l.code!==code).concat(L);
