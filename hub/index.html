@@ -661,7 +661,7 @@ function renderStandings(){
       <div class="sechead"><div><h2>Power rankings</h2></div></div>
       ${!allGames().some(x=>x.s===CUR)?`<p class="empty">Power rankings start after the first result.</p>`:`<div class="writeup"><h3>The take</h3>
         <p>${esc(GM[top.id].n)} ${pidx[top.id]===0?"holds the top spot again":`climbs to the top spot from No. ${pidx[top.id]+1}`}. ${riser.d>0&&riser.t.id!==top.id?`${esc(GM[riser.t.id].n)} is the big riser, up ${riser.d} to No. ${riser.i+1}.`:""} ${faller.d<0?`${esc(GM[faller.t.id].n)} slides ${-faller.d} spot${faller.d<-1?"s":""} to No. ${faller.i+1}.`:""}</p>
-        ${g?`<p>Featured game: ${esc(gameLine(g))}. ${gowBlurb(g)}</p>`:""}
+        ${g&&!playoffs().length?`<p>Featured game: ${esc(gameLine(g))}. ${gowBlurb(g)}</p>`:""}
       </div>
       <div class="pr">${pr.map((t,i)=>{const d=pidx[t.id]-i,v=t;
         return `<div class="prr"><div class="rk">${i+1}<span class="mv ${d>0?"up":d<0?"dn":"eq"}">${d>0?"▲ "+d:d<0?"▼ "+(-d):"–"}</span></div><div>${tm(t.id,CUR,recStr(t))}<p>${v.strk[0]==="W"&&v.strk!=="W1"?`Won ${v.strk.slice(1)} straight.<br>`:v.strk[0]==="L"&&v.strk!=="L1"?`Lost ${v.strk.slice(1)} in a row.<br>`:""}${sw(t.id)}</p></div></div>`}).join("")}</div>`}
@@ -875,7 +875,7 @@ function leadCard(key,A){
   const name=r=>isT?GM[r.id].n:fullName(r.n,r.ab);
   const feat=!sel?`<p class="empty">No stats yet.</p>`:`<div class="feat"${isT?"":` data-plr="${esc(sel.n+"|"+sel.gm)}" title="Open player profile"`}>${isT?`<span class="hs logo"><img src="${logo(ab(sel))}" alt=""></span>`:headHTML(sel.n,sel.ab)}
     <h4>${isT?esc(name(sel)).replace(" ","<br>"):plBtn(sel.n,sel.gm,esc(name(sel)).replace(" ","<br>"))}</h4>
-    <div class="fmeta"><img src="${logo(ab(sel))}" alt="">${isT?esc(TEAM[ab(sel)][0]):`${esc(GM[sel.gm].n)} · ${esc(posOf(sel))}`}</div>
+    <div class="fmeta"><img src="${logo(ab(sel))}" alt="">${isT?esc(TEAM[ab(sel)][0]):`${esc(GM[sel.gm].n)} · ${esc(key==="gk"?"G":posOf(sel))}`}</div>
     <div class="flbl">${esc(lbl)}</div><div class="fbig">${fm(sel[k])}</div></div>`;
   return `<section class="lcard" data-card="${key}">
     <header><button type="button" class="lh" data-tab="${L.tab}" data-tsort="${k}"${L.pos?` data-tpos="${L.pos}"`:""}>${L.h} <span aria-hidden="true">›</span></button>${L.note?`<span class="mute small">${L.note}</span>`:""}</header>
