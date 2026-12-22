@@ -674,6 +674,7 @@ function h2h(id){
 }
 function renderGMs(){
   const id=gmSel,ab=TEAMOF[CUR][id],st=standings(CUR),pos=st.findIndex(t=>t.id===id)+1,me=st[pos-1],V=vs(CUR)[id];
+  const pov={w:0,l:0};playoffs().filter(g=>g.h===id||g.a===id).forEach(g=>winner(g)===id?pov.w++:pov.l++);/* playoff games: a loss is a loss, OT or not */
   const allv={w:0,l:0,o:0};allGames().filter(g=>g.h===id||g.a===id).forEach(g=>{if(winner(g)===id)allv.w++;else if(g.ot)allv.o++;else allv.l++});
   const H=h2h(id),hp=r=>(r.w+.5*r.o)/r.gp;
   const rival=H[0],nem=[...H].filter(r=>r.gp>=3).sort((a,b)=>hp(a)-hp(b))[0],vic=[...H].filter(r=>r.gp>=3).sort((a,b)=>hp(b)-hp(a))[0];
@@ -688,7 +689,7 @@ function renderGMs(){
   <div class="gmpick" role="group" aria-label="Pick a GM">${GMS.map(g=>`<button type="button" data-gm="${g.id}" aria-pressed="${g.id===id}"><img src="${logo(TEAMOF[CUR][g.id])}" alt="">${esc(g.n)}</button>`).join("")}</div>
   <div class="gmhead" style="--tc:${TEAM[ab][1]}"><img src="${logo(ab)}" alt="${esc(TEAM[ab][0])}"><div>
     <h2 style="font-size:clamp(34px,6vw,48px)">${esc(GM[id].n)}</h2><div>${esc(TEAM[ab][0])} this season · ${ord(pos)} in the standings</div>
-    <div class="stats"><div><b>${recStr(me)}</b><span>Season ${CUR}</span></div><div><b>${recStr(allv)}</b><span>All-time</span></div><div><b>${tro.filter(t=>t.a==="Champion").length}</b><span>Cups</span></div></div>
+    <div class="stats"><div><b>${recStr(me)}</b><span>Season ${CUR}</span></div><div><b>${recStr(allv)}</b><span>All-time</span></div>${pov.w+pov.l?`<div><b>${pov.w}-${pov.l}</b><span>Playoffs</span></div>`:""}<div><b>${tro.filter(t=>t.a==="Champion").length}</b><span>Cups</span></div></div>
   </div></div>
   <div class="rivals">${rcard("Biggest rival",rival,"Most games against each other, all seasons")}${rcard("Nemesis",nem,"Worst record against, min. 3 games")}${rcard("Favourite opponent",vic,"Best record against, min. 3 games")}</div>
   <div class="panel" style="margin-bottom:18px"><h3 style="margin-bottom:8px">Still to play this season</h3>${todo.length?`<div class="chips">${todo.map(g=>`<span class="pill">${tm(g.id)}</span>`).join("")}</div>`:`<p class="empty" style="padding:0">Has played every GM at least once.</p>`}</div>
@@ -754,10 +755,10 @@ function renderAwards(){
 /* ---------- stats tab ---------- */
 const PINFO={"A. Matthews|TOR":["Auston Matthews","C",0],"W. Nylander|TOR":["William Nylander","R",1],"J. Roslovic|TOR":["Jack Roslovic","C",2],"E. Cowan|TOR":["Easton Cowan","R",3],"G. McKenna|TOR":["Gavin McKenna","L",4],"J. Tavares|TOR":["John Tavares","C",5],"D. Raddysh|TOR":["Darren Raddysh","D",6],"M. Rielly|TOR":["Morgan Rielly","D",7],"T. Stecher|TOR":["Troy Stecher","D",8],"A. Stolarz|TOR":["Anthony Stolarz","G",9],"N. Suzuki|MTL":["Nick Suzuki","C",10],"C. Caufield|MTL":["Cole Caufield","R",11],"J. Slafkovský|MTL":["Juraj Slafkovský","L",12],"A. Newhook|MTL":["Alex Newhook","C",13],"J. Anderson|MTL":["Josh Anderson","R",14],"O. Kapanen|MTL":["Oliver Kapanen","C",15],"L. Hutson|MTL":["Lane Hutson","D",16],"N. Dobson|MTL":["Noah Dobson","D",17],"A. Carrier|MTL":["Alexandre Carrier","D",18],"J. Fowler|MTL":["Jacob Fowler","G",19],"D. Pastrnak|BOS":["David Pastrnak","R",20],"M. Geekie|BOS":["Morgan Geekie","C",21],"J. Peterka|BOS":["JJ Peterka","R",22],"P. Zacha|BOS":["Pavel Zacha","C",23],"E. Lindholm|BOS":["Elias Lindholm","C",24],"C. Mittelstadt|BOS":["Casey Mittelstadt","C",25],"C. McAvoy|BOS":["Charlie McAvoy","D",26],"M. Lohrei|BOS":["Mason Lohrei","D",27],"N. Zadorov|BOS":["Nikita Zadorov","D",28],"J. Swayman|BOS":["Jeremy Swayman","G",29],"C. McDavid|EDM":["Connor McDavid","C",30],"L. Draisaitl|EDM":["Leon Draisaitl","C",31],"V. Podkolzin|EDM":["Vasily Podkolzin","R",32],"K. Kapanen|EDM":["Kasperi Kapanen","R",33],"R. Nugent-Hopkins|EDM":["Ryan Nugent-Hopkins","C",34],"M. Joseph|EDM":["Mathieu Joseph","R",35],"E. Bouchard|EDM":["Evan Bouchard","D",36],"M. Ekholm|EDM":["Mattias Ekholm","D",37],"R. Shea|EDM":["Ryan Shea","D",38],"D. Levi|EDM":["Devon Levi","G",39],"B. Boeser|VAN":["Brock Boeser","R",40],"E. Pettersson|VAN":["Elias Pettersson","C",41],"J. Lekkerimäki|VAN":["Jonathan Lekkerimäki","R",42],"M. Rossi|VAN":["Marco Rossi","C",43],"J. DeBrusk|VAN":["Jake DeBrusk","L",44],"L. Ohgren|VAN":["Liam Ohgren","L",45],"F. Hronek|VAN":["Filip Hronek","D",46],"J. Oleksiak|VAN":["Jamie Oleksiak","D",47],"Z. Buium|VAN":["Zeev Buium","D",48],"L. Meriläinen|VAN":["Leevi Meriläinen","G",49],"J. Farabee|CGY":["Joel Farabee","L",50],"M. Coronato|CGY":["Matt Coronato","R",51],"M. Gridin|CGY":["Matvei Gridin","R",52],"Y. Sharangovich|CGY":["Yegor Sharangovich","C",53],"R. Strome|CGY":["Ryan Strome","C",54],"M. Frost|CGY":["Morgan Frost","C",55],"S. Nemec|CGY":["Simon Nemec","D",56],"Z. Parekh|CGY":["Zayne Parekh","D",57],"J. Middleton|CGY":["Jake Middleton","D",58],"D. Wolf|CGY":["Dustin Wolf","G",59],"A. Lehkonen|COL":["Artturi Lehkonen","L",60],"M. Necas|COL":["Martin Necas","C",61],"N. MacKinnon|COL":["Nathan MacKinnon","C",62],"B. Nelson|COL":["Brock Nelson","C",63],"N. Kadri|COL":["Nazem Kadri","C",64],"T. Hughes|COL":["T.J. Hughes","R",65],"C. Makar|COL":["Cale Makar","D",66],"D. Toews|COL":["Devon Toews","D",67],"S. Malinski|COL":["Sam Malinski","D",68],"M. Blackwood|COL":["Mackenzie Blackwood","G",69],"J. Robertson|DAL":["Jason Robertson","L",70],"M. Rantanen|DAL":["Mikko Rantanen","R",71],"W. Johnston|DAL":["Wyatt Johnston","C",72],"R. Hintz|DAL":["Roope Hintz","C",73],"J. Benn|DAL":["Jamie Benn","L",74],"T. Seguin|DAL":["Tyler Seguin","C",75],"M. Heiskanen|DAL":["Miro Heiskanen","D",76],"T. Harley|DAL":["Thomas Harley","D",77],"N. Lundkvist|DAL":["Nils Lundkvist","D",78],"J. Oettinger|DAL":["Jake Oettinger","G",79],"J. Eichel|VGK":["Jack Eichel","C",80],"M. Marner|VGK":["Mitch Marner","R",81],"M. Stone|VGK":["Mark Stone","R",82],"T. Hertl|VGK":["Tomas Hertl","C",83],"T. Connelly|VGK":["Trevor Connelly","L",84],"I. Barbashev|VGK":["Ivan Barbashev","L",85],"B. McNabb|VGK":["Brayden McNabb","D",86],"R. Andersson|VGK":["Rasmus Andersson","D",87],"S. Theodore|VGK":["Shea Theodore","D",88],"C. Hart|VGK":["Carter Hart","G",89],"A. Lafrenière|NYR":["Alexis Lafrenière","L",90],"J. Miller|NYR":["J.T. Miller","C",91],"M. Zibanejad|NYR":["Mika Zibanejad","C",92],"W. Cuylle|NYR":["Will Cuylle","L",93],"T. Kartye|NYR":["Tye Kartye","L",94],"G. Perreault|NYR":["Gabe Perreault","R",95],"A. Fox|NYR":["Adam Fox","D",96],"V. Gavrikov|NYR":["Vladislav Gavrikov","D",97],"M. Pettersson|NYR":["Marcus Pettersson","D",98],"D. Garand|NYR":["Dylan Garand","G",99],"N. Kucherov|TBL":["Nikita Kucherov","R",100],"J. Guentzel|TBL":["Jake Guentzel","C",101],"B. Point|TBL":["Brayden Point","C",102],"B. Hagel|TBL":["Brandon Hagel","L",103],"A. Cirelli|TBL":["Anthony Cirelli","C",104],"I. Mikheyev|TBL":["Ilya Mikheyev","R",105],"J. Carlson|TBL":["John Carlson","D",106],"C. D'Astous|TBL":["Charle-Edouard D'Astous","D",107],"E. Cernak|TBL":["Erik Cernak","D",108],"A. Vasilevskiy|TBL":["Andrei Vasilevskiy","G",109],"E. Malkin|PIT":["Evgeni Malkin","C",110],"S. Crosby|PIT":["Sidney Crosby","C",111],"T. Novak|PIT":["Tommy Novak","C",112],"B. Kindel|PIT":["Ben Kindel","C",113],"R. Rakell|PIT":["Rickard Rakell","R",114],"C. Dewar|PIT":["Connor Dewar","C",115],"E. Karlsson|PIT":["Erik Karlsson","D",116],"K. Letang|PIT":["Kris Letang","D",117],"K. Korczak|PIT":["Kaedan Korczak","D",118],"A. Silovs|PIT":["Arturs Silovs","G",119]};
 
-const ST={mode:"home",lead:{sk:{c:"p",i:0},gk:{c:"gaa",i:0},d:{c:"p",i:0},tm:{c:"pp",i:0}},season:1,pos:"",gm:"",q:"",sort:{sk:["p",-1],gk:["svp",-1],tm:["pts",-1]}};
-function statsFor(s){
+const ST={mode:"home",lead:{sk:{c:"p",i:0},gk:{c:"gaa",i:0},d:{c:"p",i:0},tm:{c:"pp",i:0}},season:1,po:false,pos:"",gm:"",q:"",sort:{sk:["p",-1],gk:["svp",-1],tm:["pts",-1]}};
+function statsFor(s,po=false){
   const sk={},gk={},tm={};GMS.forEach(g=>tm[g.id]={id:g.id,gp:0,w:0,l:0,o:0,gf:0,ga:0,sf:0,sa:0,ppg:0,ppo:0,pkga:0,pko:0,fo:0,hits:0,pim:0});
-  for(const g of allGames().filter(x=>x.s===s)){
+  for(const g of (po?playoffs():allGames()).filter(x=>x.s===s)){
     const B=boxOf(g);
     for(const t of ["a","h"]){const me=g[t],o=t==="a"?"h":"a",T=tm[me],mf=t==="a"?rga(g):rgh(g),mg=t==="a"?rgh(g):rga(g),won=winner(g)===me;
       T.gp++;T.gf+=mf;T.ga+=mg;won?T.w++:g.ot?T.o++:T.l++;
@@ -796,7 +797,7 @@ const fullName=(n,ab)=>PINFO[n+"|"+ab]?.[0]||mugOf(n,ab)?.[1]||n;
 const posOf=(r)=>PINFO[r.n+"|"+r.ab]?.[1]||r.pos||"";
 const LEAD={
   sk:{h:"Skaters",tab:"sk",cats:[["p","Points"],["g","Goals"],["a","Assists"]],rows:A=>A.sk},
-  gk:{h:"Goalies",tab:"gk",cats:[["gaa","GAA",f2,1],["svp","SV%",p3],["so","Shutouts"]],rows:A=>A.gk.filter(r=>r.gp>=2),note:"min. 2 games"},
+  gk:{h:"Goalies",tab:"gk",cats:[["gaa","GAA",f2,1],["svp","SV%",p3],["so","Shutouts"]],rows:A=>A.gk.filter(r=>r.gp>=(ST.po?1:2)),note:ST.po?"":"min. 2 games"},
   d:{h:"Defencemen",tab:"sk",pos:"D",cats:[["p","Points"],["g","Goals"],["a","Assists"]],rows:A=>A.sk.filter(r=>r.pos==="D")},
   tm:{h:"Teams",tab:"tm",cats:[["pp","Points %",p3],["gfg","Goals per game",f2],["pppct","Power play %",pc]],rows:A=>A.tm}
 };
@@ -820,11 +821,12 @@ function leadCard(key,A){
   </section>`;
 }
 function renderStats(){
-  const A=statsFor(ST.season);
+  const A=statsFor(ST.season,ST.po);if(ST.po)A.tm=A.tm.filter(r=>r.gp);
   const tabs=[["home","Home"],["sk","Skaters"],["gk","Goalies"],["tm","Teams"]];
   const bar=`<div class="ltabs big" role="tablist">${tabs.map(([k,n])=>`<button type="button" role="tab" aria-selected="${ST.mode===k}" data-sm="${k}">${n}</button>`).join("")}</div>
   <div class="statbar">
     <select id="stSeason" aria-label="Season">${SEASONS.map(S=>`<option value="${S.n}" ${S.n===ST.season?"selected":""}>Season ${S.n}${S.cur?" (now)":""}</option>`).join("")}</select>
+    <select id="stPo" aria-label="Regular season or playoffs"><option value="">Regular season</option><option value="po" ${ST.po?"selected":""}>Playoffs</option></select>
     ${ST.mode!=="tm"?`<select id="stGm" aria-label="GM"><option value="">All GMs</option>${GMS.map(g=>`<option value="${g.id}" ${ST.gm===g.id?"selected":""}>${esc(g.n)}</option>`).join("")}</select>`:""}
     ${ST.mode==="sk"?`<select id="stPos" aria-label="Position"><option value="">All positions</option><option value="F" ${ST.pos==="F"?"selected":""}>Forwards</option><option value="D" ${ST.pos==="D"?"selected":""}>Defence</option></select>`:""}
     ${ST.mode==="sk"||ST.mode==="gk"?`<input id="stQ" type="search" placeholder="Search players" value="${esc(ST.q)}" aria-label="Search players">`:""}
@@ -860,7 +862,7 @@ function route(){
 }
 function renderAll(){if(LG)renderHero();route()}
 addEventListener("hashchange",()=>{document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));route()});
-document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){ST.season=+e.target.value;renderStats()}else if(id==="stGm"){ST.gm=e.target.value;renderStats()}else if(id==="stPos"){ST.pos=e.target.value;renderStats()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){ST.season=+e.target.value;renderStats()}else if(id==="stPo"){ST.po=!!e.target.value;renderStats()}else if(id==="stGm"){ST.gm=e.target.value;renderStats()}else if(id==="stPos"){ST.pos=e.target.value;renderStats()}});
 document.addEventListener("input",e=>{if(e.target.id==="stQ"){ST.q=e.target.value;const pos=e.target.selectionStart;renderStats();const q=$("stQ");q.focus();q.setSelectionRange(pos,pos)}});
 
 /* ---------- clicks + dialogs ---------- */
