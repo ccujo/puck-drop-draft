@@ -112,6 +112,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .capbar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:6px}
 .capbar i{display:block;height:100%;background:var(--ok)}
 .capbar i.over{background:var(--red)}
+/* your cap in the clock bar: only where the team panel drops below the player list */
+.mycap{grid-column:1/-1;font-size:13px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px;min-width:0}
+.mycap>div:first-child{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}.mycap b{font-size:14px}.mycap .capbar{height:6px;margin-top:5px;background:rgba(255,255,255,.14)}
+@media(min-width:901px){.mycap{display:none}}
 .teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:16px 0}
 .tslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tslot .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
@@ -212,6 +216,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .clockbar .oc{grid-column:2;grid-row:1/3}
   .clockbar .ctl:not(:empty){grid-column:1/-1;grid-row:3}
   .clockbar .ctl:empty{display:none}
+  .clockbar{row-gap:8px}
   .pkcard{left:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
   .pkcard:not(.hide)~.toast{bottom:224px}
   #rHead h1{font-size:30px!important}
@@ -306,6 +311,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="oc" id="onclock"></div>
       <div class="ctl row" id="clockCtl"></div>
       <button class="ghost sm hide" id="luBtn" type="button" aria-haspopup="dialog">My lineup</button>
+      <div class="mycap hide" id="myCap"></div>
     </div>
   </div></div>
   <div class="wrap">
@@ -1276,7 +1282,14 @@ function lineupOf(ab){const out=linesOf(ab),used=new Set(Object.values(out).map(
     if(k)out[k]=x;else extra.push(x)}
   return {out,extra}}
 let luHtml="";
-function renderLineup(){const me=myTeam(),dl=$("luDlg");$("luBtn").classList.toggle("hide",!me);
+function renderMyCap(){const me=myTeam(),el=$("myCap"),d=S.d;el.classList.toggle("hide",!me);if(!me)return;
+  const n=slotsLeft(me),nd=needs(me),sp=spent(me),left=d.cap-sp,L=[];
+  if(isBud())L.push(`<b>${bidFmt((d.budget||1000)-budSpent(me))}</b> budget`);
+  if(d.capOn){L.push(`<b>${money(left)}</b> ${isBud()?"cap":"cap left"}`);if(n>0&&!isBud())L.push(`max <b>${money(Math.max(0,left-holdFor(me)))}</b>`)}
+  const need=[nd.F&&nd.F+" F",nd.D&&nd.D+" D",nd.G&&nd.G+" G"].filter(Boolean).join(", ");
+  const h=`<div><span>${L.join(" · ")}</span><span class="mute">${n<=0?"Roster full":need?`Need ${need}`:`${n} spot${n===1?"":"s"} left`}</span></div>${d.capOn?`<div class="capbar"><i class="${sp>d.cap?"over":""}" style="width:${Math.min(100,sp/d.cap*100)}%"></i></div>`:""}`;
+  if(el.innerHTML!==h)el.innerHTML=h}
+function renderLineup(){renderMyCap();const me=myTeam(),dl=$("luDlg");$("luBtn").classList.toggle("hide",!me);
   if(!dl.open)return;if(!me)return dl.close();
   const d=S.d,r=rosterOf(me),nd=needs(me),sp=spent(me),{out,extra}=lineupOf(me);
   const turn=d.status==="live"&&!S.teams[me]?.away&&(d.mode==="snake"?d.pick<totalPicks()&&teamAt(d.pick)===me:!d.cur&&nominator()===me);
