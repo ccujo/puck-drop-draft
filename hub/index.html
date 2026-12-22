@@ -570,7 +570,7 @@ function renderStandings(){
     <div>
       <div class="sechead"><div><h2>Power rankings</h2></div></div>
       ${!allGames().some(x=>x.s===CUR)?`<p class="empty">Power rankings start after the first result.</p>`:`<div class="writeup"><h3>The take</h3>
-        <p>${esc(GM[top.id].n)} ${pidx[top.id]===0?"holds the top spot again":`climbs to the top spot from No. ${pidx[top.id]+1}`}. ${riser.d>0?`${esc(GM[riser.t.id].n)} is the big riser, up ${riser.d} to No. ${riser.i+1}.`:""} ${faller.d<0?`${esc(GM[faller.t.id].n)} slides ${-faller.d} spot${faller.d<-1?"s":""} to No. ${faller.i+1}.`:""}</p>
+        <p>${esc(GM[top.id].n)} ${pidx[top.id]===0?"holds the top spot again":`climbs to the top spot from No. ${pidx[top.id]+1}`}. ${riser.d>0&&riser.t.id!==top.id?`${esc(GM[riser.t.id].n)} is the big riser, up ${riser.d} to No. ${riser.i+1}.`:""} ${faller.d<0?`${esc(GM[faller.t.id].n)} slides ${-faller.d} spot${faller.d<-1?"s":""} to No. ${faller.i+1}.`:""}</p>
         ${g?`<p>Featured game: ${esc(gameLine(g))}. ${gowBlurb(g)}</p>`:""}
       </div>
       <div class="pr">${pr.map((t,i)=>{const d=pidx[t.id]-i,v=t;
