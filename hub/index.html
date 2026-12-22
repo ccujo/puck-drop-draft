@@ -191,6 +191,7 @@ th.num .sortb{text-align:right}
 
 .bx{width:min(780px,100%);gap:16px}
 #ovPl{z-index:30}
+[data-plr]{cursor:pointer}.plrow:hover td{background:rgba(255,255,255,.04)}
 .plk{all:unset;cursor:pointer;color:inherit;font-weight:inherit}.plk:hover,.plk:focus-visible{text-decoration:underline;outline:none}
 .plh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
 .plh h3{font-family:"Saira Condensed";font-size:34px;line-height:1;margin:0}
@@ -872,7 +873,7 @@ function leadCard(key,A){
   const sel=rows[Math.min(S.i,rows.length-1)];
   const isT=key==="tm",ab=r=>TEAMOF[ST.season][isT?r.id:r.gm];
   const name=r=>isT?GM[r.id].n:fullName(r.n,r.ab);
-  const feat=!sel?`<p class="empty">No stats yet.</p>`:`<div class="feat">${isT?`<span class="hs logo"><img src="${logo(ab(sel))}" alt=""></span>`:headHTML(sel.n,sel.ab)}
+  const feat=!sel?`<p class="empty">No stats yet.</p>`:`<div class="feat"${isT?"":` data-plr="${esc(sel.n+"|"+sel.gm)}" title="Open player profile"`}>${isT?`<span class="hs logo"><img src="${logo(ab(sel))}" alt=""></span>`:headHTML(sel.n,sel.ab)}
     <h4>${isT?esc(name(sel)).replace(" ","<br>"):plBtn(sel.n,sel.gm,esc(name(sel)).replace(" ","<br>"))}</h4>
     <div class="fmeta"><img src="${logo(ab(sel))}" alt="">${isT?esc(TEAM[ab(sel)][0]):`${esc(GM[sel.gm].n)} · ${esc(posOf(sel))}`}</div>
     <div class="flbl">${esc(lbl)}</div><div class="fbig">${fm(sel[k])}</div></div>`;
@@ -905,7 +906,7 @@ function renderStats(){
   const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</span></span></td>`:k==="gm"||k==="id"?`<td><span class="tm"><img src="${logo(ab(r[k]))}" alt=""><span>${esc(GM[r[k]].n)}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
   $("v-stats").innerHTML=`<h2 class="sth">Statistics</h2>${bar}
   <div class="panel scroll stt"><table><thead><tr><th class="num">#</th>${cols.map(([k,n,f])=>`<th class="${f===0?"":"num"}"><button type="button" class="sortb${k===sk?" on":""}" data-sort="${k}" aria-label="Sort by ${n}">${n}${k===sk?(dir<0?" ▼":" ▲"):""}</button></th>`).join("")}</tr></thead>
-  <tbody>${rows.length?rows.map((r,i)=>`<tr><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length+1}" class="empty">No stats yet.</td></tr>`}</tbody></table></div>`;
+  <tbody>${rows.length?rows.map((r,i)=>`<tr${ST.mode!=="tm"?` class="plrow" data-plr="${esc(r.n+"|"+r.gm)}"`:""}><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length+1}" class="empty">No stats yet.</td></tr>`}</tbody></table></div>`;
 }
 
 /* ---------- routing ---------- */
@@ -929,12 +930,13 @@ document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){
 document.addEventListener("input",e=>{if(e.target.id==="stQ"){ST.q=e.target.value;const pos=e.target.selectionStart;renderStats();const q=$("stQ");q.focus();q.setSelectionRange(pos,pos)}});
 
 /* ---------- clicks + dialogs ---------- */
+function openPl(key){const i=key.lastIndexOf("|"),gm=key.slice(i+1);if(!GM[gm])return;renderPlayer(key.slice(0,i),gm);$("ovPl").classList.add("on");$("plBody").scrollTop=0;$("plBody").querySelector("[data-plclose]")?.focus()}
 document.addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;
+  const b=e.target.closest("button");if(!b){const r=e.target.closest("[data-plr]");if(r)openPl(r.dataset.plr);return}
   if(b.dataset.rg!==undefined){recapGm=b.dataset.rg;recapN=18;renderRecaps()}
   else if(b.dataset.sm){ST.mode=b.dataset.sm;renderStats()}
   else if(b.dataset.lc){const [k,c]=b.dataset.lc.split("|");ST.lead[k]={c,i:0};renderStats()}
-  else if(b.dataset.li){const [k,i]=b.dataset.li.split("|");ST.lead[k].i=+i;renderStats();document.querySelector(`[data-li="${k}|${i}"]`)?.focus()}
+  else if(b.dataset.li){const [k,i]=b.dataset.li.split("|");if(k!=="tm"&&b.classList.contains("sel")){const f=b.closest(".lcard")?.querySelector(".feat[data-plr]");if(f){openPl(f.dataset.plr);return}}ST.lead[k].i=+i;renderStats();document.querySelector(`[data-li="${k}|${i}"]`)?.focus()}
   else if(b.dataset.tab){ST.mode=b.dataset.tab;ST.pos=b.dataset.tpos||"";const k=b.dataset.tsort;ST.sort[ST.mode]=[k,["gaa"].includes(k)?1:-1];renderStats();scrollTo(0,0)}
   else if(b.dataset.sort){const k=b.dataset.sort,c=ST.sort[ST.mode];ST.sort[ST.mode]=c[0]===k?[k,-c[1]]:[k,["n","gm","id","pos","gaa","l","ga","o","sa","gag","sag"].includes(k)?1:-1];renderStats()}
   else if(b.hasAttribute("data-more")){recapN+=18;renderRecaps()}
@@ -942,7 +944,7 @@ document.addEventListener("click",e=>{
   else if(b.dataset.gm){gmSel=b.dataset.gm;history.replaceState(null,"","#gm-"+gmSel);renderGMs()}
   else if(b.dataset.open)openOv(b.dataset.open);
   else if(b.hasAttribute("data-close"))closeOv();
-  else if(b.dataset.pl){const i=b.dataset.pl.lastIndexOf("|"),gm=b.dataset.pl.slice(i+1);if(GM[gm]){renderPlayer(b.dataset.pl.slice(0,i),gm);$("ovPl").classList.add("on");$("plBody").scrollTop=0;$("plBody").querySelector("[data-plclose]")?.focus()}}
+  else if(b.dataset.pl)openPl(b.dataset.pl);
   else if(b.dataset.plclose!=null){$("ovPl").classList.remove("on")}
   else if(b.dataset.box){openOv("ovBox");renderBox(b.dataset.box);$("boxBody").scrollTop=0}
   else if(b.dataset.del){const g=findGame(b.dataset.del);if(g&&isComm()&&confirm(`Remove ${GM[g.a].n} ${g.as} at ${GM[g.h].n} ${g.hs} (${fmt(g.d)})${g.po?", "+g.po:""}?\n\nIt disappears from standings, recaps and stats for everyone in the league. This can't be undone.`))delDoc("games",g.id)}
