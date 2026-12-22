@@ -80,7 +80,7 @@ label.chk input{width:20px;height:20px;min-height:0}
 .badge.sm{width:30px;height:30px;font-size:12px;border-radius:8px}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin:18px 0 40px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.filters label.chk{white-space:nowrap}.filters input{flex:1 1 220px;width:auto}.filters select{width:auto;max-width:100%}
+.filters label.chk{white-space:nowrap}.filters input{flex:1 1 150px;width:auto}.filters select{width:auto;max-width:100%}.filters #sort,.filters #team,.filters #xcSel{flex:1 1 130px;min-width:0}
 .advg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .rule{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px}
 #rules{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
@@ -333,6 +333,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <input id="q" type="search" placeholder="Search players" aria-label="Search players">
         <select id="sort" aria-label="Sort by"><option value="o">Overall</option></select><button class="ghost sm" id="dir" type="button" aria-label="Sort direction" title="Sort direction" style="min-height:44px">↓ High to low</button>
         <select id="team" aria-label="NHL team"><option value="">All NHL teams</option></select>
+        <select id="xcSel" aria-label="X-Factor colour" title="X-Factor colour"><option value="">All X-Factors</option><option value="r">Red X-Factor</option><option value="rb">Blue+ X-Factor</option><option value="rbg">Gold+ X-Factor</option><option value="0">No X-Factor</option></select>
       </div>
       <div class="filters">
         <div class="chips" id="posChips"></div>
@@ -1003,7 +1004,7 @@ $("tLobby").onclick=e=>{
 /* pool */
 $("posChips").innerHTML=["All","F","C","LW","RW","D","G"].map(p=>`<button data-p="${p}" aria-pressed="${p==="All"}">${p==="F"?"Forwards":p==="All"?"All":p}</button>`).join("");
 $("posChips").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;S.pos=b.dataset.p;S.limit=60;document.querySelectorAll("#posChips button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderDraft()};
-["q","sort","team","avail","fits"].forEach(id=>$(id).addEventListener("input",()=>{S.limit=60;renderDraft()}));
+["q","sort","team","xcSel","avail","fits"].forEach(id=>$(id).addEventListener("input",()=>{S.limit=60;renderDraft()}));
 $("more").onclick=()=>{S.limit+=60;renderDraft()};
 
 const ALLSTATS=()=>{const m=new Map();Object.values(GROUPS).flat().concat(Object.values(GGROUPS).flat()).forEach(([k,l])=>{if(!m.has(k))m.set(k,l)});return m};
@@ -1015,9 +1016,12 @@ const numv=id=>{const v=$(id).value;return v===""?null:+v};
 function draftFor(){const d=S.d,me=myTeam();let ab=me;
   if(isComm()&&d.mode==="snake"&&d.status==="live"&&d.pick<totalPicks()){const t=teamAt(d.pick);if(t!==me&&!S.teams[t]?.gm&&!isAuto(t))ab=t}
   return ab&&d.status!=="done"&&slotsLeft(ab)>0?ab:null}
+/* X-Factor colour filter: c = "" (all), "0" (no X-Factors) or the colours that count (Blue+ is red or blue). With a type picked in
+   Advanced filters, that X-Factor has to be the colour. A colour we don't know is at least gold. */
+const xcHit=(p,c,type)=>!c||(c==="0"?!p.x?.length:!!p.x?.some((x,i)=>(!type||type==="*"||x===type)&&c.includes(xcOf(p,i)||"g")));
 function poolList(){
   const q=$("q").value.trim().toLowerCase(),sort=$("sort").value,tm=$("team").value,av=$("avail").checked,taken=takenSet();
-  const role="",oMin=numv("oMin"),oMax=numv("oMax"),aMin=numv("aMin"),aMax=numv("aMax"),capMax=numv("capMax"),hMin=numv("hMin"),hand=$("hand").value,xf=$("xfSel").value,born=$("born").value,fits=$("fits").checked;
+  const role="",oMin=numv("oMin"),oMax=numv("oMax"),aMin=numv("aMin"),aMax=numv("aMax"),capMax=numv("capMax"),hMin=numv("hMin"),hand=$("hand").value,xf=$("xfSel").value,xc=$("xcSel").value,born=$("born").value,fits=$("fits").checked;
   const rules=[...document.querySelectorAll("#rules .rule")].map(r=>[r.querySelector("select").value,r.querySelector("input").value]).filter(([k,v])=>k&&v!=="").map(([k,v])=>[k,+v]);
   /* Draftable only: hide players the team can't take under the cap, limits and position rules. It follows your team,
      or the team you're picking for. Skipped when there's no open spot to check against. */
@@ -1026,7 +1030,7 @@ function poolList(){
   $("advCount").textContent=n?`(${n} on)`:"";
   let l=S.players.filter(p=>(S.pos==="All"||(S.pos==="F"?FWD.includes(p.p):p.p===S.pos))&&(!tm||p.t===tm)&&(!av||!taken.has(String(p.id)))&&(!q||p.n.toLowerCase().includes(q))
     &&(oMin==null||(p.o||0)>=oMin)&&(oMax==null||(p.o||0)<=oMax)&&(aMin==null||(p.a??0)>=aMin)&&(aMax==null||(p.a??99)<=aMax)&&(capMax==null||(p.c??MIN_SAL)<=capMax*1e6)&&(hMin==null||(p.ht??0)>=hMin)
-    &&(!hand||p.s===hand)&&(!xf||(xf==="*"?p.x?.length:p.x?.includes(xf)))&&(!born||p.bc===born)&&(!role||p.r===role)&&(!ft||taken.has(String(p.id))||canAdd(ft,p))
+    &&(!hand||p.s===hand)&&(!xf||(xf==="*"?p.x?.length:p.x?.includes(xf)))&&xcHit(p,xc,xf)&&(!born||p.bc===born)&&(!role||p.r===role)&&(!ft||taken.has(String(p.id))||canAdd(ft,p))
     &&rules.every(([k,v])=>(p.st?.[k]??-1)>=v));
   const asc=S.dir[sort]??(sort==="a"||sort==="n");
   if(sort==="n")l.sort((a,b)=>a.n.split(" ").slice(-1)[0].localeCompare(b.n.split(" ").slice(-1)[0])*(asc?1:-1));
