@@ -493,7 +493,7 @@ const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&2
 const fg=c=>lum(c)>0.6?"#111":"#fff";
 const badge=(ab,sm)=>TM[ab]?`<span class="badge${sm?" sm":""}" title="${esc(TM[ab].name)}"><img src="logos/${ab}.svg" alt="${esc(ab)}"></span>`:`<span class="badge${sm?" sm":""}">${esc(ab||"FA")}</span>`;
 const SP={c:128,cols:30,rows:27};
-const head=(p,z)=>{if(p?.hs==null)return `<span class="head" style="width:${z}px;height:${z}px;font-size:${Math.round(z/2.6)}px">${esc((p?.n||"?").split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;const i=+p.hs,x=i%SP.cols,y=Math.floor(i/SP.cols);return `<span class="head" style="width:${z}px;height:${z}px;background-image:url(heads.webp);background-size:${SP.cols*z}px ${SP.rows*z}px;background-position:-${x*z}px -${y*z}px"></span>`};
+const head=(p,z)=>{if(p?.hs==null)return `<span class="head" style="width:${z}px;height:${z}px;font-size:${Math.round(z/2.6)}px">${esc((p?.n||"?").split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;const i=+p.hs,x=i%SP.cols,y=Math.floor(i/SP.cols);return `<span class="head" style="width:${z}px;height:${z}px;background-image:url(heads.webp);background-size:${SP.cols*100}% ${SP.rows*100}%;background-position:${x/(SP.cols-1)*100}% ${y/(SP.rows-1)*100}%"></span>`};
 const ovrCls=o=>o>=90?"e":o>=85?"g":"";
 const FWD=["C","LW","RW"];
 const ROLES={SNP:"Sniper",PLY:"Playmaker",TWF:"Two-way forward",PWF:"Power forward",GRN:"Grinder",ENF:"Enforcer",OFD:"Offensive defenseman",DFD:"Defensive defenseman",TWD:"Two-way defenseman"};
