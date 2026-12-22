@@ -544,8 +544,8 @@ function renderHero(){
   const avg=Math.round(st.reduce((a,t)=>a+t.gp,0)/st.length);
   $("seasonLbl").textContent=`NHL 27 · Season ${CUR}`;
   const none=!allGames().some(x=>x.s===CUR);
-  $("heroTitle").textContent=none?LG.name:`${GM[top.id].n} leads the league`;
-  $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:`${GM[top.id].n} (${TEAM[TEAMOF[CUR][top.id]][0]}) is ${recStr(top)} with a ${p3(top.pp)} points percentage.${hot&&parseInt(hot.strk.slice(1))>=2?` ${GM[hot.id].n} has won ${hot.strk.slice(1)} straight.`:""}`;
+  $("heroTitle").textContent=LG.name;/* standings already show who leads, so the hero only names the league */
+  $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:"";$("heroText").hidden=!none;
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
   $("gowCard").innerHTML=playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
 }
