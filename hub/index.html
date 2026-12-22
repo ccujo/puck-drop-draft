@@ -1389,17 +1389,6 @@ function h2h(id){
   });
   return Object.values(R).sort((a,b)=>b.gp-a.gp||Math.abs(a.gf-a.ga)-Math.abs(b.gf-b.ga));
 }
-/* GM page: Roster tab. Drafted players (with overall) when the league came from a draft, plus anyone who has played for this GM this season */
-function gmRoster(id){
-  const S=statsFor(CUR),ab=TEAMOF[CUR][id],sk=S.sk.filter(r=>r.gm===id),gk=S.gk.filter(r=>r.gm===id),hasO=sk.concat(gk).some(r=>r.ovr),dsh=`<span class="mute">–</span>`;
-  const ord2=(a,b)=>(b.ovr||0)-(a.ovr||0)||b.p-a.p||b.g-a.g||b.gp-a.gp;
-  const nm=r=>`<td class="pn"><span class="tm">${headHTML(r.n,ab,"hs sm")}<span>${plBtn(r.n,id,esc(fullName(r.n,ab)))}</span></span></td>`;
-  const grp=(h,rows)=>rows.length?`<h4 class="gmh">${h} <small class="mute">${rows.length}</small></h4><div class="panel scroll stt" style="margin-bottom:12px"><table><thead><tr><th>Player</th><th>Pos</th>${hasO?`<th class="num">OVR</th>`:""}<th class="num">GP</th><th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th></tr></thead><tbody>${rows.sort(ord2).map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}">${nm(r)}<td>${esc(posOf(r))}</td>${hasO?`<td class="num"><b>${r.ovr||dsh}</b></td>`:""}<td class="num">${r.gp}</td><td class="num">${r.g}</td><td class="num">${r.a}</td><td class="num"><b>${r.p}</b></td><td class="num">${r.pm==null?dsh:r.pm>0?"+"+r.pm:r.pm}</td></tr>`).join("")}</tbody></table></div>`:"";
-  const F=sk.filter(r=>r.pos!=="D"),D=sk.filter(r=>r.pos==="D");
-  const Gt=gk.length?`<h4 class="gmh">Goalies <small class="mute">${gk.length}</small></h4><div class="panel scroll stt" style="margin-bottom:12px"><table><thead><tr><th>Player</th>${hasO?`<th class="num">OVR</th>`:""}<th class="num">GP</th><th class="num">W</th><th class="num">SV%</th><th class="num">GAA</th><th class="num">SO</th></tr></thead><tbody>${[...gk].sort((a,b)=>(b.ovr||0)-(a.ovr||0)||b.gp-a.gp).map(r=>`<tr class="plrow" data-plr="${esc(r.n+"|"+id)}">${nm(r)}${hasO?`<td class="num"><b>${r.ovr||dsh}</b></td>`:""}<td class="num">${r.gp}</td><td class="num">${r.w??0}</td><td class="num">${r.svp==null?dsh:p3(r.svp)}</td><td class="num">${r.gaa==null?dsh:f2(r.gaa)}</td><td class="num">${r.so??0}</td></tr>`).join("")}</tbody></table></div>`:"";
-  const out=grp("Forwards",F)+grp("Defence",D)+Gt;
-  return out||`<p class="empty">No players yet. They show up here after the draft or the first box score.</p>`;
-}
 /* GM page: Schedule tab. This season's results, then games still to play with odds */
 function gmSched(id){
   const res=resultsList(id).slice().reverse(),RM=recMap();
@@ -1456,8 +1445,8 @@ function renderGMs(){
     <h2 style="font-size:clamp(34px,6vw,48px)">${esc(GM[id].n)}</h2><div>${esc(TEAM[ab][0])} this season${dvName?` · ${esc(dvName)}`:""} · ${ord(pos)} in the standings</div>
     <div class="stats"><div><b>${recStr(me)}</b><span>Season ${CUR}</span></div><div><b>${recStr(allv)}</b><span>All-time</span></div>${pov.w+pov.l?`<div><b>${pov.w}-${pov.l}</b><span>Playoffs</span></div>`:""}<div><b>${tro.filter(t=>t.a==="Champion").length}</b><span>Cups</span></div></div>
   </div></div>
-  <div class="ltabs big gmtabs" role="tablist">${[["ov","Overview"],["roster","Roster"],["sched","Schedule"],["stats","Stats"]].map(([k,n])=>`<button type="button" role="tab" aria-selected="${gmTab===k}" data-gmt="${k}">${n}</button>`).join("")}</div>
-  ${gmTab==="roster"?gmRoster(id):gmTab==="sched"?gmSched(id):gmTab==="stats"?plTbl:gmOv}</div>`;
+  <div class="ltabs big gmtabs" role="tablist">${[["ov","Overview"],["sched","Schedule"],["stats","Stats"]].map(([k,n])=>`<button type="button" role="tab" aria-selected="${gmTab===k}" data-gmt="${k}">${n}</button>`).join("")}</div>
+  ${gmTab==="sched"?gmSched(id):gmTab==="stats"?plTbl:gmOv}</div>`;
 }
 
 /* ---------- awards + records ---------- */
@@ -1500,7 +1489,7 @@ const AWD=[
  ["jenn","William M. Jennings Trophy","v1695930156/prd/ahnjedby31kr98db8xe2","Fewest goals against per game.","pl"]
 ];
 function isRookie(n,ab){const m=mugOf(n,ab);if(!m)return true;const b=BIO&&BIO[m[0].split("/")[2]];if(!b||b[8]==null)return false;return b[8]===0||b[8]>=20262027}
-function seasonOver(){if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
+function seasonOver(){if(CUR!==LIVE)return true;/* a past season is over */if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
 function awardRace(k){
   const SS=statsFor(CUR),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
   const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),GP=Object.fromEntries(st.map(t=>[t.id,t.gp])),mng=r=>Math.max(1,Math.ceil(.4*(FMT?totalGames(r.gm):GP[r.gm]||0)));/* goalie awards: 40% of the team's games (Curtis) */
@@ -1538,7 +1527,7 @@ function awardCard(d){
       <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(ab)} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
   const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
   return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
-    <div class="awb"><header><h3>${LG&&!LG.demo&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
+    <div class="awb"><header><h3>${LG&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
     ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 40% of his team's games.":"No goalie has played 40% of his team's games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
 }
 function renderAwards(){
@@ -1551,7 +1540,7 @@ function renderAwards(){
   loadBios();
   $("v-awards").innerHTML=`
   <h1 class="pgt">Awards</h1>
-  <h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.filter(d=>d[0]!=="cup"||awardLocked(d)).map(awardCard).join("")}</div>
+  <h2 class="pgs">Season ${CUR}</h2><div class="awds">${AWD.filter(d=>(d[0]!=="cup"||awardLocked(d))&&!(d[5]&&CUR!==LIVE&&!playoffs().length))/* a past season with no playoff games has no playoff awards */.map(awardCard).join("")}</div>
   <div class="awgrid" style="margin-top:20px">
     ${LG.demo?`<div class="awcard"><header><h3>Season ${CUR}</h3><span class="mute small">Leaders so far</span></header><ul>${cur.map(([a,id,n])=>`<li><span>${cup(TROPHY[a],1)}${esc(a)}<br><span class="mute">${esc(n)}</span></span>${tm(id)}</li>`).join("")}</ul></div>`:""}
     ${past.map(S=>`<div class="awcard"><header><h3>Season ${S.n}</h3><span class="mute small">Final</span></header><ul>${AW.filter(a=>a.s===S.n).map(a=>`<li><span>${cup(TROPHY[a.a],1)}${esc(a.a)}<br><span class="mute">${esc(a.note)}</span></span>${tm(a.gm,S.n)}</li>`).join("")}</ul></div>`).join("")}
@@ -1676,7 +1665,8 @@ function renderStats(){
    League doc: cur = live season number, sh[i] = season i+1 once it is over: {teams:{gmId:team}, fmt, po, dv:{gmId:division}}.
    Games and moves carry s. Viewing a past season sets CUR (and its format and playoff setup); results and moves are only entered in the live season. */
 function setView(n){
-  if(!LG||LG.demo||!SEASONS.some(x=>x.n===n))return;
+  if(!LG||!SEASONS.some(x=>x.n===n))return;
+  if(LG.demo){CUR=n;ST.season=CUR;SIDX=null;$("btnResult").hidden=$("btnMove").hidden=CUR!==LIVE;$("seasonLbl").textContent=`NHL 27 · Season ${CUR}`;return}
   CUR=n;const H=n===LIVE?null:(LG.sh||[])[n-1];
   FMT=H?H.fmt||null:LG.fmt||null;DIV=H?{...(H.dv||{})}:Object.fromEntries(LG.gms.map(g=>[g.id,g.dv??-1]));POC=H?H.po||null:LG.po||null;
   ST.season=CUR;SIDX=null;
@@ -1685,12 +1675,12 @@ function setView(n){
 }
 function seasonPicker(){
   const el=$("seasonSel"),el2=$("seasonSel2");if(!el)return;
-  const show=!!LG&&!LG.demo&&LIVE>1;el.hidden=!show;$("sbar").hidden=!show;if(LG)$("seasonLbl").hidden=show;
+  const show=!!LG&&LIVE>1;el.hidden=!show;$("sbar").hidden=!show;if(LG)$("seasonLbl").hidden=show;
   if(show)el.innerHTML=el2.innerHTML=SEASONS.slice().reverse().map(x=>`<option value="${x.n}"${x.n===CUR?" selected":""}>Season ${x.n}${x.n===LIVE?" (now)":""}</option>`).join("");
 }
 document.addEventListener("change",e=>{if(e.target.id==="seasonSel"||e.target.id==="seasonSel2"){setView(+e.target.value);renderAll()}});
 /* run fn as if season n were on screen, then put everything back */
-function inSeason(n,fn){const k=[CUR,FMT,DIV,POC];CUR=n;const H=n===LIVE?null:(LG.sh||[])[n-1];FMT=H?H.fmt||null:LG.fmt||null;DIV=H?{...(H.dv||{})}:Object.fromEntries(LG.gms.map(g=>[g.id,g.dv??-1]));POC=H?H.po||null:LG.po||null;try{return fn()}finally{[CUR,FMT,DIV,POC]=k}}
+function inSeason(n,fn){const k=[CUR,FMT,DIV,POC];CUR=n;if(LG.demo)try{return fn()}finally{[CUR,FMT,DIV,POC]=k}const H=n===LIVE?null:(LG.sh||[])[n-1];FMT=H?H.fmt||null:LG.fmt||null;DIV=H?{...(H.dv||{})}:Object.fromEntries(LG.gms.map(g=>[g.id,g.dv??-1]));POC=H?H.po||null:LG.po||null;try{return fn()}finally{[CUR,FMT,DIV,POC]=k}}
 /* New season (commish only): saves this season under the season picker and starts the next one */
 function openNewSeason(){
   if(!LG||LG.demo||!isComm())return;
@@ -1732,7 +1722,7 @@ $("fSeason").addEventListener("submit",async e=>{
 /* award history: every season's winner of one award */
 function awardHistory(k){
   const d=AWD.find(x=>x[0]===k);if(!d)return;
-  const rows=SEASONS.map(S=>inSeason(S.n,()=>{const lock=awardLocked(d),w=lock?awardRace(k)[0]:null;return{s:S.n,lock,w,ab:w&&!w.id?w.r.ab:w?TEAMOF[S.n][w.id]:""}})).reverse();
+  const rows=SEASONS.map(S=>inSeason(S.n,()=>{const ch=LG.demo&&k==="cup"?AW.find(a=>a.s===S.n&&a.a==="Champion"):null;if(ch)return{s:S.n,lock:true,w:{id:ch.gm,v:"Won the Cup"},ab:TEAMOF[S.n][ch.gm]};const lock=awardLocked(d),w=lock?awardRace(k)[0]:null;return{s:S.n,lock,w,ab:w&&!w.id?w.r.ab:w?TEAMOF[S.n][w.id]:""}})).reverse();
   $("boxBody").innerHTML=`<div class="awhh"><img src="${NHLIMG+d[2]}.png" alt=""><h3>${esc(d[1])}</h3></div>
   <div class="awhl">${rows.map(x=>`<div class="awhr"><span class="mute">Season ${x.s}</span>${x.w?(x.w.id?`<span class="tm">${tm(x.w.id,x.s)}</span>`:`<span class="tm">${headHTML(x.w.r.n,x.ab,"hs sm")}<span><b>${plBtn(x.w.r.n,x.w.r.gm,esc(fullName(x.w.r.n,x.ab)))}</b><br><small class="mute">${esc(GM[x.w.r.gm]?.n||"")} · ${esc(x.ab)}</small></span></span>`)+`<small class="mute">${esc(x.w.v)}</small>`:`<span class="mute">${x.lock?"No winner":"In progress"}</span><span></span>`}</div>`).join("")}</div>
   <button type="button" class="ghost" data-close>Close</button>`;
@@ -1781,7 +1771,7 @@ function route(){
 }
 function renderAll(){if(LG)renderHero();seasonPicker();renderStrip();renderTeambar();route()}
 addEventListener("hashchange",()=>{document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));route();renderTeambar()});
-document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){if(LG&&!LG.demo){setView(+e.target.value);renderAll()}else{ST.season=+e.target.value;renderStats()}}else if(id==="stPo"){ST.po=e.target.value;renderStats()}else if(id==="stGm"){ST.gm=e.target.value;renderStats()}else if(id==="stPos"){ST.pos=e.target.value;renderStats()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){setView(+e.target.value);renderAll()}else if(id==="stPo"){ST.po=e.target.value;renderStats()}else if(id==="stGm"){ST.gm=e.target.value;renderStats()}else if(id==="stPos"){ST.pos=e.target.value;renderStats()}});
 document.addEventListener("input",e=>{if(e.target.id==="stQ"){ST.q=e.target.value;const pos=e.target.selectionStart;renderStats();const q=$("stQ");q.focus();q.setSelectionRange(pos,pos)}});
 
 /* ---------- clicks + dialogs ---------- */
