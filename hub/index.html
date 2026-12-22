@@ -1349,7 +1349,7 @@ function isRookie(n,ab){const m=mugOf(n,ab);if(!m)return true;const b=BIO&&BIO[m
 function seasonOver(){if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
 function awardRace(k){
   const SS=statsFor(CUR),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
-  const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),mxg=Math.max(0,...gk.map(r=>r.gp)),mng=Math.max(1,Math.ceil(mxg*.4));
+  const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),mng=4;/* goalie awards: minimum 4 games (Curtis) */
   const P=(list,score,val)=>list.map(r=>({r,sc:score(r),v:val(r)})).filter(x=>Number.isFinite(x.sc)).sort((a,b)=>b.sc-a.sc||b.r.g-a.r.g||(a.r.gp-b.r.gp));
   const F=x=>x==null?0:x,pm=r=>r.pm==null?"":` · ${r.pm>0?"+":""}${r.pm} +/-`;
   switch(k){
@@ -1362,7 +1362,7 @@ function awardRace(k){
     case "calder":return P(sk.filter(r=>isRookie(r.n,r.ab)),r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
     case "vez":return gk.filter(r=>r.gp>=mng&&r.sa).map(r=>({r,sc:r.svp*1000-r.gaa/100,v:`${p3(r.svp)} SV% · ${f2(r.gaa)} GAA`})).sort((a,b)=>b.sc-a.sc);
     case "jenn":/* the goalie who played the most for the team allowing the fewest goals per game */
-      return st.filter(t=>t.gp).map(t=>{const g=gk.filter(r=>r.gm===t.id).sort((a,b)=>b.gp-a.gp)[0];return g?{r:g,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} team GA per game`}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+      return st.filter(t=>t.gp).map(t=>{const g=gk.filter(r=>r.gm===t.id&&r.gp>=mng).sort((a,b)=>b.gp-a.gp)[0];return g?{r:g,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} team GA per game`}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
     case "pres":return st.filter(t=>t.gp).map(t=>({id:t.id,sc:t.pp*1000+t.pts,v:`${recStr(t)} · ${p3(t.pp)} P%`})).sort((a,b)=>b.sc-a.sc);
     case "conn":{const PS=statsFor(CUR,"po");return PS.sk.filter(r=>r.gp).map(r=>({r,sc:r.p+r.g/1000,v:`${r.p} PTS · ${r.g} G`})).concat(PS.gk.filter(r=>r.gp).map(r=>({r,sc:2*r.w+2*r.so,v:`${r.w} W · ${r.so} SO · ${p3(r.svp)} SV%`}))).sort((a,b)=>b.sc-a.sc)}
     case "cup":{const f=seriesOf("Final").find(m=>m.won);if(f)return [{id:f.won,sc:1,v:"Won the Final"},{id:f.p.find(x=>x!==f.won),sc:0,v:"Lost in the Final"}];
