@@ -472,6 +472,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 @media(max-width:860px){.sk-g{grid-template-columns:minmax(0,1fr)}}
 @keyframes skw{from{background-position:100% 0}to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.skel i{animation:none}}
+.recb{padding:14px 16px;gap:0;border-radius:8px;background:var(--card);border:1px solid var(--line);font-weight:400;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:0}.recb:hover{border-color:#9aa0a6}.recb p{text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -1624,7 +1625,7 @@ function renderAwards(){
     ${past.map(S=>`<div class="awcard"><header><h3>Season ${S.n}</h3><span class="mute small">Final</span></header><ul>${AW.filter(a=>a.s===S.n).map(a=>`<li><span>${cup(TROPHY[a.a],1)}${esc(a.a)}<br><span class="mute">${esc(a.note)}</span></span>${tm(a.gm,S.n)}</li>`).join("")}</ul></div>`).join("")}
   </div>
   <div class="sechead" style="margin-top:30px"><div><h2>League records</h2><p>All seasons. Updates as results are entered.</p></div></div>
-  <div class="recs">${records().map(r=>`<div class="rec"><h4>${esc(r.h)}</h4><div class="big">${esc(r.v)}</div><p>${esc(r.t)}${r.g?` · ${fmt(r.g.d,true)}`:""}</p></div>`).join("")}</div>
+  <div class="recs">${records().map(r=>{const in_=`<h4>${esc(r.h)}</h4><div class="big">${esc(r.v)}</div><p>${esc(r.t)}${r.g?` · ${fmt(r.g.d,true)}`:""}</p>`;return r.g?`<button type="button" class="rec recb" data-box="${esc(r.g.id)}" aria-label="${esc(r.h)}: open the box score">${in_}</button>`:`<div class="rec">${in_}</div>`}).join("")}</div>
   ${(()=>{const P=playerRecords();return P.length?`<div class="sechead" style="margin-top:30px"><div><h2>Player records</h2></div></div><div class="recs">${P.map(r=>`<div class="rec"><h4>${esc(r.h)}</h4><div class="big">${esc(String(r.v))}</div><div class="prls">${r.body}</div></div>`).join("")}</div>`:""})()}
   ${mx>0?`<h3 style="margin:26px 0 10px">Cup count</h3>
   <div class="panel">${GMS.filter(g=>champs[g.id]).sort((a,b)=>champs[b.id]-champs[a.id]).map(g=>`<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:6px 0">${esc(g.n)}<div style="height:14px;background:var(--soft);border-radius:99px"><div style="height:100%;width:${champs[g.id]/mx*100}%;background:var(--gold);border-radius:99px"></div></div><b>${champs[g.id]}</b></div>`).join("")}</div>`:""}`;
