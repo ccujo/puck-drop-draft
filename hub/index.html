@@ -1258,8 +1258,8 @@ addEventListener("resize",()=>{if(!$("v-standings").hidden)fitLeaders()});
 function renderStandings(){
   const TS=statsFor(CUR).tm,M=[["pp","points %",p3],["gfg","goals per game",f2],["gag","goals against per game",f2,1],["pppct","power play",x=>pc(x)+"%"],["pkpct","penalty kill",x=>pc(x)+"%"],["sfg","shots per game",f1],["sag","shots against per game",f1,1],["fop","faceoffs",x=>pc(x)+"%"]];
   if(!TS.filter(r=>r.gp).every(r=>r.bx))M.length=3;/* shots, PP, faceoffs only when every team has box scores */
-  const RK={};M.forEach(([k,,,lo])=>{const s=[...TS].sort((a,b)=>lo?a[k]-b[k]:b[k]-a[k]);s.forEach(r=>{(RK[r.id]??={})[k]=1+s.findIndex(x=>x[k]===r[k])})});
-  const sw=id=>{const r=TS.find(x=>x.id===id);if(!r||!r.gp)return "";const by=[...M].sort((a,b)=>RK[id][a[0]]-RK[id][b[0]]),s=by[0],w=by.at(-1);
+  const RK={};M.forEach(([k,,,lo])=>{const s=TS.filter(r=>r.gp&&r[k]!=null)/* only teams that have the stat */.sort((a,b)=>lo?a[k]-b[k]:b[k]-a[k]);s.forEach(r=>{(RK[r.id]??={})[k]=1+s.findIndex(x=>x[k]===r[k])})});
+  const sw=id=>{const r=TS.find(x=>x.id===id);if(!r||!r.gp)return "";const by=M.filter(m=>r[m[0]]!=null).sort((a,b)=>RK[id][a[0]]-RK[id][b[0]]),s=by[0],w=by.at(-1);
     const line=(lbl,[k,n,f])=>`${lbl}: ${ord(RK[id][k])} in ${n} (${f(r[k])}).`;return s===w?"":`${line("Strength",s)} ${line("Weakness",w)}`};
   const st=standings(CUR),pr=power(),prev=power(RECENT),pidx=Object.fromEntries(prev.map((t,i)=>[t.id,i]));
   const top=pr[0],mv=pr.map((t,i)=>({t,i,d:pidx[t.id]-i})),riser=[...mv].sort((a,b)=>b.d-a.d)[0],faller=[...mv].sort((a,b)=>a.d-b.d)[0];
@@ -1607,7 +1607,7 @@ function statsFor(s,po=""){/* po: "" regular season, "po" playoffs, "all" both *
       ["pm","pim","hit","fot","fow"].forEach(k=>{if(!r.nx[k])o[k]=null});
       o.toig=r.nx.toi?r.toi/r.nx.toi:null;o.fop=r.nx.fot&&r.fot?r.fow/r.fot:null;o.hitg=r.nx.hit?r.hit/r.nx.hit:null;return o}),
     gk:Object.values(gk).map(r=>({...r,ga:r.sa-r.sv,svp:r.gp?d(r.sv,r.sa):null,gaa:r.gp?d(r.sa-r.sv,r.gp):null,sag:r.gp?d(r.sa,r.gp):null})),
-    tm:Object.values(tm).map(r=>({...r,pts:2*r.w+r.o,pp:d(2*r.w+r.o,2*r.gp),gfg:d(r.gf,r.gp),gag:d(r.ga,r.gp),pppct:d(r.ppg,r.ppo),pkpct:r.pko?1-r.pkga/r.pko:0,sfg:d(r.sf,r.bx),sag:d(r.sa,r.bx),fop:d(r.fo,r.bx)/100}))
+    tm:Object.values(tm).map(r=>({...r,pts:2*r.w+r.o,pp:d(2*r.w+r.o,2*r.gp),gfg:d(r.gf,r.gp),gag:d(r.ga,r.gp),pppct:r.ppo?r.ppg/r.ppo:null,pkpct:r.pko?1-r.pkga/r.pko:null,/* null = no power plays (or penalties) yet, shown as – */sfg:d(r.sf,r.bx),sag:d(r.sa,r.bx),fop:d(r.fo,r.bx)/100}))
   };
 }
 const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),pc=x=>(x*100).toFixed(1),mmss=x=>`${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,"0")}`;
