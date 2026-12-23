@@ -1034,7 +1034,9 @@ function renderPlayerPage(){
   const m=mugOf(n,ab),pid=m?m[0].split("/")[2]:"",bio=BIO&&pid?BIO[pid]:null,full=fullName(n,ab),parts=full.split(" "),first=parts.length>1?parts[0]:"",last=parts.length>1?parts.slice(1).join(" "):full;
   const pos=isG?"G":(bio?.[1]||LALL.find(x=>x.sk)?.sk.pos||posOf({n,ab})||"");
   const age=bio?.[4]?(()=>{const b=new Date(bio[4]),t=new Date();let a=t.getFullYear()-b.getFullYear();if(t<new Date(t.getFullYear(),b.getMonth(),b.getDate()))a--;return a})():null;
-  const meta=[bio?.[0]!=null?"#"+bio[0]:"",pos,age!=null?"Age: "+age:"",bio?.[2]?`${Math.floor(bio[2]/12)}′${bio[2]%12}″`:"",bio?.[3]?bio[3]+" lb":"",bio?.[5]?(isG?"Catches: ":"Shoots: ")+bio[5]:""].filter(Boolean).join(" · ");
+  /* game overall from the drafted roster (this GM's first, in case the player was traded); live season only */
+  const ovr=CUR===LIVE?[gm,...Object.keys(ROST)].map(id=>ROST[id]?.find(q=>q.n===n)?.o).find(Boolean):0;
+  const meta=[bio?.[0]!=null?"#"+bio[0]:"",pos,ovr?"Overall: "+ovr:"",age!=null?"Age: "+age:"",bio?.[2]?`${Math.floor(bio[2]/12)}′${bio[2]%12}″`:"",bio?.[3]?bio[3]+" lb":"",bio?.[5]?(isG?"Catches: ":"Shoots: ")+bio[5]:""].filter(Boolean).join(" · ");
   const born=bio?.[4]?`Born ${fmt(bio[4],true)}${bio[6]?`, ${esc(bio[6])}`:""}${bio[7]?`, ${esc(bio[7])}`:""}`:"";
   const dash=`<span class="mute">–</span>`,v=(x,f=y=>y)=>x==null?dash:f(x);
   const reg=LALL.filter(x=>!x.g.po),seaL=x=>x.g.s===CUR;
