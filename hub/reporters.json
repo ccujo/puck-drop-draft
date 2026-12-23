@@ -1,0 +1,211 @@
+{
+ "reporters": [
+  {
+   "id": "freezeman",
+   "name": "Elliotte Freezeman",
+   "handle": "@FreezemanThoughts",
+   "bio": "Thoughts, mostly cold",
+   "avatar": "reporters/freezeman.svg",
+   "posts": {
+    "win": [
+     "Thought: {w} {s} over {l}. That's the whole thought. I had 31 more but they melted.",
+     "{w} is {wr} after beating {l} {s}. People around the league are noticing. Mostly me, but I count."
+    ],
+    "hot": [
+     "Thought: that's {n} in a row for {w}. At some point it stops being a streak and starts being a problem for everybody else."
+    ],
+    "rout": [
+     "{w} {ws}, {l} {ls}. I've covered hockey a long time and I had to check that wasn't a football score."
+    ],
+    "ot": [
+     "{w} and {l} needed extra time. {w} got the win, {l} got a point, and I got no sleep."
+    ],
+    "rumour": [
+     "Hearing {l} is looking for help on defence. And in net. And, honestly, a hug.",
+     "I don't think {l} wants to move {q}. I also don't think {l} is hanging up when people ask.",
+     "Thought: {l} has the pieces. Thought: {l} may have the pieces in the wrong order."
+    ],
+    "trade": [
+     "Trade to announce: {m} gets {gets}. {m2} gets {gives}."
+    ],
+    "sign": [
+     "Hearing {m} has made a move: {gets}."
+    ]
+   }
+  },
+  {
+   "id": "dregs",
+   "name": "Darren Dregs",
+   "handle": "@DregsOfTheDay",
+   "bio": "Rumours from the bottom of the cup",
+   "avatar": "reporters/dregs.svg",
+   "posts": {
+    "cold": [
+     "That's {n} straight losses for {l}. The phone is ringing. {l} is letting it go to voicemail."
+    ],
+    "rumour": [
+     "{l} is not shopping {q}. {l} is, however, answering every call about {q}.",
+     "Teams have checked in on {q}. The ask from {l} is high. The kind of high where people laugh, then hang up.",
+     "Told {l} was \"disappointed\" after the {s} loss to {w}. That was the polite word.",
+     "Hearing {l} spent an hour on line combinations after the {s} loss. {q} was the only name not crossed out."
+    ],
+    "close": [
+     "One goal was the difference: {w} {s} over {l}. Sources say {l} has already watched the replay nine times."
+    ],
+    "trade": [
+     "Told the {m} and {m2} deal had been brewing for days, like this coffee."
+    ]
+   }
+  },
+  {
+   "id": "leburn",
+   "name": "Pierre LeBurn",
+   "handle": "@LeBurnNotice",
+   "bio": "Hot stove, hotter takes",
+   "avatar": "reporters/leburn.svg",
+   "posts": {
+    "hot": [
+     "{w} has won {n} straight. Told there are no plans to touch that roster. Why would you?"
+    ],
+    "rout": [
+     "{ws} goals. {w} put up {ws} goals on {l}. Somebody check the ice for scorch marks."
+    ],
+    "shut": [
+     "Not one goal for {l} tonight. {gk} stopped all {sv}. That's a burn."
+    ],
+    "star": [
+     "{p} had {pl} for {w}. One GM texted me a single word: \"unfair.\""
+    ],
+    "win": [
+     "{w} beats {l} {s}. {w} now sits at {wr} and is feeling warm."
+    ],
+    "rumour": [
+     "Asked around on {l}. The plan is patience. The mood is on fire.",
+     "{l} at {lr}. I'm told nobody is on the hot seat. I'm also told the seat is quite warm."
+    ],
+    "po": [
+     "Playoff hockey. {w} takes it {s} over {l}. The stove is officially on."
+    ]
+   }
+  },
+  {
+   "id": "johnstick",
+   "name": "Chris Johnstick",
+   "handle": "@JohnstickCJ",
+   "bio": "Reporting from the blade side",
+   "avatar": "reporters/johnstick.svg",
+   "posts": {
+    "win": [
+     "Final: {w} {s} over {l}. {l} drops to {lr}. Both GMs declined to comment, loudly."
+    ],
+    "close": [
+     "{w} edges {l} {s}. I'm told there were words in the group chat."
+    ],
+    "ot": [
+     "Extra hockey, and {w} finishes it. {l} would like everyone to remember the loser point is still a point."
+    ],
+    "cold": [
+     "{l} has lost {n} in a row. Sources close to the situation describe the controller as \"thrown.\""
+    ],
+    "idle": [
+     "{m} still hasn't played a game this season. Sources say {m} is aware."
+    ],
+    "trade": [
+     "Confirmed: {gets} is on the way to {m}."
+    ],
+    "po": [
+     "Playoffs: {w} {s} over {l}. Nobody is allowed to say \"it's just a game\" any more."
+    ],
+    "rumour": [
+     "Sources: {l} is looking at the waiver wire. Sources: the waiver wire is looking away.",
+     "{l} would like a rematch with {w}. {w} would like to enjoy this one first."
+    ]
+   }
+  },
+  {
+   "id": "kaplank",
+   "name": "Emily Kaplank",
+   "handle": "@KaplankOnIce",
+   "bio": "Rinkside. Very stiff.",
+   "avatar": "reporters/kaplank.svg",
+   "posts": {
+    "goalie": [
+     "I asked {w} about the {sv} saves from {gk}. {w} just pointed at the scoreboard.",
+     "{gk} with {sv} saves in the {s} win. I've seen brick walls with more holes."
+    ],
+    "star": [
+     "Caught up with {w} after {p} put up {pl}. The quote: \"Yep.\"",
+     "{p}: {pl}. {l} had a plan for {p}. It was not a good plan."
+    ],
+    "win": [
+     "Spoke to {l} after the {s} loss. Lots of talk about \"the process.\" No details on the process."
+    ],
+    "rumour": [
+     "{l} says the room is fine. I was outside the room. It did not sound fine.",
+     "I asked {l} what changes after the {s} loss. {l} said \"the settings.\""
+    ],
+    "sign": [
+     "New face for {m}: {gets}. First impressions are good. Second impressions pending."
+    ]
+   }
+  },
+  {
+   "id": "weekends",
+   "name": "Kevin Weekends",
+   "handle": "@WeekendsKitchen",
+   "bio": "Breaking news and breakfast",
+   "avatar": "reporters/weekends.svg",
+   "posts": {
+    "win": [
+     "BREAKING from my kitchen: {w} is {wr} after the {s} win over {l}. More when the eggs are done."
+    ],
+    "hot": [
+     "BREAKING: {w} has won {n} in a row. I dropped a pancake. It was worth it."
+    ],
+    "shut": [
+     "BREAKING: {gk} with the shutout, {sv} saves. Nothing got through. Not even my toast."
+    ],
+    "goalie": [
+     "BREAKING: {gk} made {sv} saves for {w}. Goalie union, stand up. Then sit down, brunch is ready."
+    ],
+    "rout": [
+     "BREAKING: {w} {s} over {l}. That's not a game, that's a buffet."
+    ],
+    "trade": [
+     "BREAKING, spatula in hand: {m} lands {gets}. {m2} gets {gives}."
+    ],
+    "sign": [
+     "BREAKING: {m} makes it official. {gets}. Coffee's on."
+    ],
+    "rumour": [
+     "BREAKING, still in my robe: {l} is not panicking at {lr}. {l} asked me to say it twice. {l} is not panicking."
+    ]
+   }
+  },
+  {
+   "id": "cerealvalli",
+   "name": "Frank Cerealvalli",
+   "handle": "@CerealBoard",
+   "bio": "Trade board, part of a complete breakfast",
+   "avatar": "reporters/cerealvalli.svg",
+   "posts": {
+    "rumour": [
+     "New No. 1 on my trade board: {q}. Does {l} know? {l} is finding out right now.",
+     "Trade board update: {l} moves from \"listening\" to \"listening very closely.\""
+    ],
+    "cold": [
+     "{l}, {n} losses in a row. My trade board is getting soggy waiting for a move."
+    ],
+    "quiet": [
+     "Trade board update: 0 trades this season. {games} games in. Somebody do something."
+    ],
+    "star": [
+     "{p} with {pl}. Taking {p} off the trade board. Actually, {p} was never on it. Imagine."
+    ],
+    "trade": [
+     "Finally, a trade! {m} gets {gets}, {m2} gets {gives}. My board has crumbs on it but it was right."
+    ]
+   }
+  }
+ ]
+}

@@ -326,6 +326,16 @@ input,select,textarea{background:#fff;border-color:#c9cdd2;border-radius:6px}
 .gow .spot-t{margin:12px 0 0;font-size:20px;font-weight:800}
 .gow .spot-m{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:14px;font-weight:600}.gow .spot-m img{width:36px;height:24px;object-fit:contain}
 .gow .num .w,.bk-t.w span{color:var(--ink)}
+/* insiders feed */
+.feed{max-width:640px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.post{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}.post:last-child{border-bottom:0}
+.pav{position:relative;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#111;color:#fff;font-size:17px;font-weight:700}
+.pav img{position:absolute;inset:0;width:48px;height:48px;object-fit:cover}
+.post .ph{display:flex;flex-wrap:wrap;gap:0 6px;font-size:15px;line-height:1.35}.post .ph span{color:var(--mute)}
+.post p{margin:3px 0 0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.post .pg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;margin-top:10px;padding:10px 12px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:500;text-align:left}
+.post .pg:hover{background:var(--soft)}.post .pg img{width:30px;height:22px;object-fit:contain}.post .pg .w{font-weight:800}.post .pg small{grid-column:1/-1;color:var(--mute);font-size:12px;font-weight:500}
+.feedmore{display:block;margin:14px auto 0}
 .bk-m{background:#fff;border-radius:8px}
 .panel,.prr,.od,.gm,.mvc,.rival,.awcard,.rec,.dlg,.lcard{border-radius:8px;box-shadow:none}
 .panel{padding:14px}
@@ -473,6 +483,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
   <a href="#standings">Standings</a>
   <a href="#stats">Stats</a>
   <a href="#moves">Trades</a>
+  <a href="#insiders">Insiders</a>
   <a href="#gms">GMs</a>
   <a href="#awards">Awards</a>
   <a href="../" id="draftLink">Draft ↗</a>
@@ -497,6 +508,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
   <section id="v-player" hidden></section>
   <section id="v-stats" hidden></section>
   <section id="v-moves" hidden></section>
+  <section id="v-insiders" hidden></section>
   <section id="v-gms" hidden></section>
   <section id="v-awards" hidden></section>
   <section id="v-game" hidden></section>
@@ -1398,6 +1410,60 @@ function renderMoves(){
   </div></article>`).join(""):`<p class="empty">No moves of this type yet.</p>`}</div>`;
 }
 
+/* ---------- insiders: spoof reporters posting about real results and moves ----------
+   Names, handles, pictures and lines are in reporters.json. A line is used only when every {word} in it has a value:
+   w/l winner and loser, s score, ws/ls their goals, wr/lr records after the game, n streak, p/pl winner's top player and stat line,
+   q loser's top player, gk/sv winning goalie and saves; m/m2/gets/gives for moves. */
+let REPS=null,repLoading=false,feedN=20;
+function loadReps(){if(REPS||repLoading)return;repLoading=true;fetch("reporters.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{REPS=Array.isArray(d.reporters)?d.reporters:[];if(!$("v-insiders").hidden)renderInsiders()})}
+const lastNm=n=>String(n).replace(/^\S+\s+/,"");
+function insiderPosts(){
+  const out=[],used={};let prev="",k=0;
+  const say=(kinds,v,seed,x)=>{/* first kind that has a line; least-used line wins, a GM rarely gets the same line twice, and nobody posts twice in a row */
+    for(const kind of kinds){
+      const c=[];REPS.forEach(r=>(r.posts?.[kind]||[]).forEach(t=>{if([...t.matchAll(/\{(\w+)\}/g)].every(m=>v[m[1]]!=null&&v[m[1]]!==""))c.push({r,t})}));
+      if(!c.length)continue;
+      const me=v.l||v.m,w=o=>(used[o.t]||0)*10+(used[o.t+me]||0)*25+(o.r.id===prev?5:0)+hash(seed+o.t)%1000/1000;
+      const o=c.sort((a,b)=>w(a)-w(b))[0];used[o.t]=(used[o.t]||0)+1;used[o.t+me]=(used[o.t+me]||0)+1;prev=o.r.id;
+      out.push({r:o.r,x:o.t.replace(/\{(\w+)\}/g,(_,q)=>v[q]),k:k++,...x});return;
+    }
+  };
+  const T={};GMS.forEach(g=>T[g.id]={w:0,l:0,o:0,ws:0,ls:0});
+  const ev=allGames().filter(g=>g.s===CUR).concat(playoffs()).map(g=>({d:g.d,t:g.t||0,g})).concat(allMoves().filter(Boolean).map(m=>({d:m.d,t:m.t||0,m}))).filter(Boolean).sort(byDay);
+  for(const {g,m} of ev){
+    if(m){say([m.k==="trade"?"trade":"sign"],{m:GM[m.gm].n,m2:m.gm2?GM[m.gm2].n:"",gets:m.gets,gives:m.gives},m.id,{d:m.d});continue}
+    const W=winner(g),L=loser(g),a=T[W],b=T[L],wt=W===g.a?"a":"h",lt=wt==="a"?"h":"a",B=boxOf(g);
+    if(!g.po){a.w++;a.ws++;a.ls=0;g.ot?b.o++:b.l++;b.ls++;b.ws=0}
+    const top=t=>B&&[...B.sk[t]].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s)[0],P1=top(wt),Q1=top(lt),gk=B&&B.gl[wt].length===1?B.gl[wt][0]:null;
+    const c=(n,o)=>n?`${n} ${o}${n===1?"":"s"}`:"",v={w:GM[W].n,l:GM[L].n,ws:ws(g),ls:ls(g),s:`${ws(g)}-${ls(g)}`,wr:recStr(a),lr:recStr(b),p:P1&&lastNm(P1.n),pl:P1&&[c(P1.g,"goal"),c(P1.a,"assist")].filter(Boolean).join(" and "),q:Q1&&lastNm(Q1.n),gk:gk&&lastNm(gk.n),sv:gk&&gk.sv};
+    const df=v.ws-v.ls,ks=[];
+    if(g.po)ks.push("po");
+    if(!g.po&&a.ws>=3)ks.push("hot");
+    if(v.ls===0)ks.push("shut");if(df>=5)ks.push("rout");if(g.ot)ks.push("ot");
+    if(P1&&P1.g+P1.a>=3)ks.push("star");if(gk&&gk.sv>=33)ks.push("goalie");if(df===1&&!g.ot)ks.push("close");
+    v.n=a.ws;say([...ks,"win"],v,g.id+"1",{d:g.d,g});
+    v.n=b.ls;if(!g.po)say(b.ls>=3&&hash(g.id)%2?["cold","rumour"]:["rumour"],v,g.id+"2",{d:g.d});
+  }
+  const gs=ev.filter(e=>e.g).length;
+  if(CUR===LIVE&&gs>=8&&!playoffs().length){/* notes on the season right now sit just under the latest game */
+    const d=ev.at(-1).d,at=out.length;
+    const idle=GMS.filter(g=>!T[g.id].w&&!T[g.id].l&&!T[g.id].o)[0];if(idle)say(["idle"],{m:idle.n},"idle",{d});
+    if(!allMoves().some(m=>m.k==="trade"))say(["quiet"],{games:gs},"quiet",{d});
+    const now=out.splice(at);out.splice(Math.max(0,at-2),0,...now);
+  }
+  return out.reverse();
+}
+function renderInsiders(){
+  const head=`<div class="sechead"><div><h2>Insiders</h2><p>Rumours, takes and breaking news from around the league.</p></div></div>`;
+  if(!REPS){$("v-insiders").innerHTML=head+`<p class="empty">Loading the feed…</p>`;loadReps();return}
+  const ps=insiderPosts(),ini=n=>String(n).split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();
+  const card=g=>{const row=(id,s,w)=>`<img src="${logo(TEAMOF[g.s][id])}" alt=""><span class="${w?"w":""}">${esc(GM[id].n)}</span><span class="${w?"w":""}">${s}</span>`;
+    return `<button type="button" class="pg" data-box="${esc(g.id)}">${row(g.a,g.as,g.as>g.hs)}${row(g.h,g.hs,g.hs>g.as)}<small>${finTxt(g)} · Box score</small></button>`};
+  $("v-insiders").innerHTML=head+(ps.length?`<div class="feed">${ps.slice(0,feedN).map(p=>`<article class="post"><div class="pav" aria-hidden="true">${esc(ini(p.r.name))}${p.r.avatar?`<img src="${esc(p.r.avatar)}" alt="" width="48" height="48" onerror="this.remove()">`:""}</div>
+    <div><div class="ph"><b>${esc(p.r.name)}</b><span>${esc(p.r.handle)} · ${fmt(p.d)}</span></div><p>${esc(p.x)}</p>${p.g?card(p.g):""}</div></article>`).join("")}</div>${ps.length>feedN?`<button type="button" class="sm ghost feedmore" id="feedMore">Show more</button>`:""}`:`<p class="empty">Nobody has anything to report yet. Posts start after the first game.</p>`);
+}
+document.addEventListener("click",e=>{if(e.target.id==="feedMore"){feedN+=20;renderInsiders()}});
+
 /* ---------- GM pages ---------- */
 let gmSel="",gmPo="",gmAllOpen=false,gmTab="ov";/* all-time table starts collapsed */
 const GMT={gsk:["p",-1],ggk:["gp",-1],ask:["p",-1],agk:["gp",-1]},SORT_ASC=["n","gm","id","pos","gaa","l","ga","o","sa","gag","sag"];
@@ -1784,7 +1850,7 @@ document.addEventListener("input",e=>{if(e.target.id==="srQ")renderSearch()});
 function openSearch(){SIDX=null;$("srQ").value="";$("srOut").innerHTML="";openOv("ovSearch");setTimeout(()=>$("srQ").focus(),30)}
 
 /* ---------- routing ---------- */
-const VIEWS=["standings","scores","stats","moves","gms","awards","player","game"];
+const VIEWS=["standings","scores","stats","moves","insiders","gms","awards","player","game"];
 function route(){
   const pick=!LG;
   $("v-leagues").hidden=!pick;["btnMove","btnResult","lgBtn","seasonLbl","btnSearch"].forEach(i=>$(i).hidden=pick);if(!pick&&CUR!==LIVE)$("btnMove").hidden=$("btnResult").hidden=true;
@@ -1799,7 +1865,7 @@ function route(){
   VIEWS.forEach(v=>$("v-"+v).hidden=v!==h);
   document.querySelector(".hero").hidden=h!=="standings";
   document.querySelectorAll("#tabs a").forEach(a=>a.getAttribute("href")==="#"+(h==="game"?"scores":h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  ({standings:renderStandings,scores:renderRecaps,player:renderPlayerPage,stats:renderStats,moves:renderMoves,gms:renderGMs,awards:renderAwards,game:renderGame})[h]();
+  ({standings:renderStandings,scores:renderRecaps,player:renderPlayerPage,stats:renderStats,moves:renderMoves,insiders:renderInsiders,gms:renderGMs,awards:renderAwards,game:renderGame})[h]();
 }
 function renderAll(){if(LG)renderHero();seasonPicker();renderStrip();renderTeambar();route()}
 addEventListener("hashchange",()=>{document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));route();renderTeambar()});
