@@ -456,7 +456,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="autoDlg"><form id="autoForm">
   <div class="dlgx"><h2 tabindex="-1" id="autoH">Auto draft the rest?</h2><button class="ghost sm" type="button" id="aX" aria-label="Close">✕</button></div>
   <p>This fills every open roster spot on every team right now. It can't be undone in one step.</p>
-  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Highest overall players at each team's needed positions, staying under the salary cap.</span></span></label>
+  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Builds balanced teams: strong forwards, defense and goalies, with the salary cap shared between them.</span></span></label>
   <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="depth" style="margin-top:3px"><span><b>Depth: random 77–82 OVR</b><br><span class="mute small">Random players rated 77 to 82, spread evenly so every team gets similar depth.</span></span></label>
   <p class="small mute" style="margin:4px 0 0">In an auction, every team bids on each player, so prices come from a simulated auction.</p>
   <p class="small mute" id="autoMsg"></p>
@@ -1003,12 +1003,49 @@ async function makePick(pid,auto,force){force=!!force&&isComm();
   }catch{toast("Pick didn't save. Try again.")}finally{S.busy=false}
 }
 
+/* Auto picks build a balanced team: how many of each position a full roster should have, and the share of the cap each position gets. */
+const POS_MIX={F:14,D:7,G:2},CAP_MIX={F:.6,D:.32,G:.08};
+function posTargets(){
+  const R=S.d.rounds,on=S.d.posOn,t={F:on?S.d.minF||0:0,D:on?S.d.minD||0:0,G:on?S.d.minG||0:0};
+  if(!on&&R>1)t.G=1;
+  for(let k=R-t.F-t.D-t.G;k>0;k--){
+    const g=["F","D","G"].filter(x=>x!=="G"||t.G<maxG()).sort((a,b)=>t[a]/POS_MIX[a]-t[b]/POS_MIX[b])[0];t[g]++}
+  return t;
+}
+const posCount=ab=>{const n={F:0,D:0,G:0};rosterOf(ab).forEach(x=>n[posGroup(x.pl?.p)]++);return n};
+const DEPTH_KEEP=.4,OVR_PER_M=.3; // share of the average kept for each depth spot, and how many overall points $1M of cap is worth
+/* The most an auto team should spend on one player at position g: what's left after setting aside the other positions' share
+   and something better than the minimum for the rest of its own spots there. bud = count auction dollars instead of cap. */
+function autoLimit(ab,g,bud){
+  if(!bud&&!S.d.capOn)return Infinity;
+  const total=bud?S.d.budget||1000:S.d.cap,min=bud?1:MIN_SAL,byPrice=bud||S.d.mode==="auction"&&!S.d.bud;
+  const t=posTargets(),n=posCount(ab),sp={F:0,D:0,G:0};
+  rosterOf(ab).forEach(x=>{sp[posGroup(x.pl?.p)]+=byPrice?(bud&&x.keeper?0:x.price||0):capOf(x.pl)});
+  let left=total-sp.F-sp.D-sp.G;
+  for(const k of ["F","D","G"]){
+    const open=t[k]-n[k]-(k===g?1:0),share=total*CAP_MIX[k];if(open<=0)continue;
+    left-=k===g?open*Math.max(min,share/t[k]*DEPTH_KEEP):Math.max(open*min,share-sp[k]);
+  }
+  return left;
+}
+/* Would an auto team still want this player at this auction price? Only while it has a spot for the position and the money isn't meant for another one. */
+function autoWants(ab,p,amt){
+  const g=posGroup(p.p);if(posCount(ab)[g]>=posTargets()[g])return false;
+  return isBud()?amt<=autoLimit(ab,g,true)&&capOf(p)<=autoLimit(ab,g):amt<=autoLimit(ab,g);
+}
+/* Best pick first: positions the team is behind on, then overall with a little off for salary (a lot off past the position's limit). */
+function autoOrder(ab,l,priceFn){
+  const t=posTargets(),n=posCount(ab),k=rosterOf(ab).length+1,due={},lim={};
+  for(const g of ["F","D","G"]){due[g]=n[g]<Math.ceil(k*t[g]/S.d.rounds);lim[g]=autoLimit(ab,g)}
+  const score=p=>{if(!S.d.capOn)return p.o||0;const c=priceFn&&!isBud()?cpuVal(p):capOf(p),over=Math.max(0,c-Math.max(MIN_SAL,lim[posGroup(p.p)]));return (p.o||0)-(c*OVR_PER_M+over*10)/1e6};
+  return l.map(p=>({p,d:due[posGroup(p.p)]?1:0,s:score(p)})).sort((a,b)=>b.d-a.d||b.s-a.s).map(x=>x.p);
+}
 function bestFor(ab,priceFn){
   const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl&&ruleLevel(ab)<4;
   const ok=(p,any)=>!taken.has(String(p.id))&&(any===true||!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,priceFn?priceFn(p):undefined)&&(!S.d.cur||String(S.d.cur.pid)!==String(p.id));
   for(const id of (S.queues[ab]||[])){const p=S.by.get(id);if(p&&ok(p))return p}
   const l=S.players.filter(p=>ok(p));
-  return (l.length?l:S.players.filter(p=>ok(p,true))).sort((a,b)=>(b.o||0)-(a.o||0)||(b.c||0)-(a.c||0))[0]||null;
+  return autoOrder(ab,l.length?l:S.players.filter(p=>ok(p,true)),priceFn)[0]||null;
 }
 
 async function nominate(pid,amt){
@@ -1111,7 +1148,7 @@ function cpuBid(){
   if(tnow()-hi.at<1000)return;
   const key=d.cur.id+hi.amt;if(S.lastAuto===key)return;
   const nxt=isBud()?hi.amt+Math.max(1,Math.round(hi.amt*0.15)):hi.amt+Math.max(250000,Math.round(hi.amt*0.15/50000)*50000);
-  const cands=order().filter(ab=>isAuto(ab)&&ab!==hi.team&&slotsLeft(ab)>0&&nxt<=maxBid(ab)&&tierOk(ab,p)&&posOk(ab,p)&&(!isBud()||fitsCap(ab,p))&&nxt<=cpuV(p)&&(needs(ab)[posGroup(p.p)]>0||slotsLeft(ab)>needs(ab).F+needs(ab).D+needs(ab).G));
+  const cands=order().filter(ab=>isAuto(ab)&&ab!==hi.team&&slotsLeft(ab)>0&&nxt<=maxBid(ab)&&tierOk(ab,p)&&posOk(ab,p)&&(!isBud()||fitsCap(ab,p))&&nxt<=cpuV(p)&&autoWants(ab,p,nxt));
   if(!cands.length)return;S.lastAuto=key;
   bid(cands[Math.floor(Math.random()*cands.length)],nxt);
 }
@@ -1450,7 +1487,7 @@ function planAuto(mode){
   const auc=d.mode==="auction";
   const choose=ab=>mode==="depth"?pickDepth(ab):bestFor(ab,auc?()=>MIN_SAL:undefined);
   const r50=v=>Math.round(v/50000)*50000;
-  const sell=(nom,p)=>{const fitsNeed=ab=>{const nd=needs(ab);return nd[posGroup(p.p)]>0||slotsLeft(ab)>nd.F+nd.D+nd.G};const B=isBud(),rd=v=>B?Math.round(v):r50(v);const bids=o.filter(ab=>ab!==nom&&slotsLeft(ab)>0&&fitsNeed(ab)&&canAdd(ab,p,MINB())).map(ab=>({ab,v:Math.max(MINB(),Math.min(rd(cpuV(p)*(0.8+Math.random()*0.4)),maxBid(ab)))}));
+  const sell=(nom,p)=>{const g=posGroup(p.p),B=isBud(),rd=v=>B?Math.round(v):r50(v);const bids=o.filter(ab=>ab!==nom&&slotsLeft(ab)>0&&autoWants(ab,p,MINB())&&canAdd(ab,p,MINB())).map(ab=>({ab,v:Math.max(MINB(),Math.min(rd(cpuV(p)*(0.8+Math.random()*0.4)),maxBid(ab),Math.floor(autoLimit(ab,g,B))))}));
     if(!bids.some(b=>b.ab===nom))bids.push({ab:nom,v:MINB()});
     bids.sort((a,b)=>b.v-a.v||(a.ab===nom?-1:b.ab===nom?1:0));
     const w=bids[0],second=bids[1]?.v??MINB(),price=Math.max(MINB(),Math.min(w.v,rd(second+(B?1:100000))));
