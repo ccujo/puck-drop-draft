@@ -322,6 +322,9 @@ input,select,textarea{background:#fff;border-color:#c9cdd2;border-radius:6px}
 .kpi{border-left-color:var(--ink)}.kpi b{font-size:26px;font-weight:800}
 .gow{background:#fff;border:1px solid var(--line);border-radius:8px}
 .gow .tag{background:#111;border-radius:4px}
+.gow .spot{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:12px;border-radius:6px;background:#111}
+.gow .spot-t{margin:12px 0 0;font-size:20px;font-weight:800}
+.gow .spot-m{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:14px;font-weight:600}.gow .spot-m img{width:36px;height:24px;object-fit:contain}
 .gow .num .w,.bk-t.w span{color:var(--ink)}
 .bk-m{background:#fff;border-radius:8px}
 .panel,.prr,.od,.gm,.mvc,.rival,.awcard,.rec,.dlg,.lcard{border-radius:8px;box-shadow:none}
@@ -1168,6 +1171,16 @@ const TROPHY={"Champion":"#f2b705","Finalist":"#b9c3cf","Best record":"#9fd3ff",
 const cup=(c,sm)=>`<svg viewBox="0 0 48 48" aria-hidden="true"${sm?` width="22" height="22" style="vertical-align:-5px;margin-right:6px"`:""}><path fill="${c}" d="M14 6h20v6h6v5c0 5-4 9-9 9h-.5A9 9 0 0 1 26 31v5h6v6H16v-6h6v-5a9 9 0 0 1-4.5-5H17c-5 0-9-4-9-9v-5h6zm-2 10v1c0 2.4 1.7 4.4 4 4.9-.6-1.5-1-3.2-1-4.9zm24 0v1c0 1.7-.4 3.4-1 4.9 2.3-.5 4-2.5 4-4.9v-1z"/></svg>`;
 
 /* ---------- hero ---------- */
+/* a clip that takes the featured game's place in one league until a set time; a and h are GM ids */
+const SPOT={code:"mnxzab",s:1,until:"2026-12-25T16:00:00-05:00",tag:"Goal of the year",title:"Mitch Marner",a:"miller",h:"keegan",src:"clips/goy-marner.mp4",poster:"clips/goy-marner.jpg",text:"Marner finds the empty net 1:32 into the first with Utah's goalie caught way out of the crease. Unassisted."};
+const spotOn=()=>LG&&LG.code===SPOT.code&&CUR===SPOT.s&&GM[SPOT.a]&&GM[SPOT.h]&&Date.now()<Date.parse(SPOT.until);
+function spotHTML(){
+  return `<span class="tag">${esc(SPOT.tag)}</span>
+  <video class="spot" src="${SPOT.src}" poster="${SPOT.poster}" controls muted playsinline preload="none" width="960" height="540" aria-label="${esc(`${SPOT.tag}: ${SPOT.title}`)}"></video>
+  <h3 class="spot-t">${esc(SPOT.title)}</h3>
+  <div class="spot-m"><img src="${logo(TEAMOF[SPOT.s][SPOT.a])}" alt="">${esc(GM[SPOT.a].n)} at ${esc(GM[SPOT.h].n)}<img src="${logo(TEAMOF[SPOT.s][SPOT.h])}" alt=""></div>
+  <p>${esc(SPOT.text)}</p>`;
+}
 function renderHero(){
   const st=standings(CUR),top=st[0],V=vs(CUR),g=featured();
   const hot=Object.values(V).filter(v=>v.strk[0]==="W").sort((a,b)=>parseInt(b.strk.slice(1))-parseInt(a.strk.slice(1)))[0];
@@ -1177,7 +1190,9 @@ function renderHero(){
   $("heroTitle").textContent=LG.name;/* standings already show who leads, so the hero only names the league */
   $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:"";$("heroText").hidden=!none;
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
-  $("gowCard").innerHTML=playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
+  const spot=!playoffs().length&&spotOn();
+  if(spot&&$("gowCard").querySelector(".spot"))return;/* keep the clip playing when new data comes in */
+  $("gowCard").innerHTML=spot?spotHTML():playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
 }
 /* playoff bracket: shown in the hero once any playoff game is logged */
 function bracketHTML(){
