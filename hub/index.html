@@ -1413,15 +1413,19 @@ function renderMoves(){
 /* ---------- insiders: spoof reporters posting about real results and moves ----------
    Names, handles, pictures and lines are in reporters.json. A line is used only when every {word} in it has a value:
    w/l winner and loser, s score, ws/ls their goals, wr/lr records after the game, n streak, p/pl winner's top player and stat line,
-   q loser's top player, gk/sv winning goalie and saves; m/m2/gets/gives for moves. */
+   q loser's top player, gk/sv winning goalie and saves; m/m2/gets/gives for moves.
+   up and down lines also have wt/lt team names, p2 winner's second player, pos p's position, pts p's points (2 or more), big winner's goals (5 or more),
+   king winner on 3+ straight, f/fp a loser's regular who had no points, bad a team with a losing record. Lines about December or Christmas only run in December. */
 let REPS=null,repLoading=false,feedN=20;
 function loadReps(){if(REPS||repLoading)return;repLoading=true;fetch("reporters.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{REPS=Array.isArray(d.reporters)?d.reporters:[];if(!$("v-insiders").hidden)renderInsiders()})}
 const lastNm=n=>String(n).replace(/^\S+\s+/,"");
+/* "Orlando Solar Bears" -> "Orlando" for North American minor and junior teams; NHL names are already the city */
+const cityOf=ab=>{const n=TEAM[ab][0];return /^(AHL|ECHL|OHL|WHL|QMJHL)_/.test(ab)?n.replace(/ (Wolf Pack|Silver Knights|Swamp Rabbits|Solar Bears|Ghost Pirates|Knight Monsters|Wheat Kings|Oil Kings|Sea Dogs|\S+)$/,""):n};
 function insiderPosts(){
   const out=[],used={};let prev="",k=0;
   const say=(kinds,v,seed,x)=>{/* first kind that has a line; least-used line wins, a GM rarely gets the same line twice, and nobody posts twice in a row */
     for(const kind of kinds){
-      const c=[];REPS.forEach(r=>(r.posts?.[kind]||[]).forEach(t=>{if([...t.matchAll(/\{(\w+)\}/g)].every(m=>v[m[1]]!=null&&v[m[1]]!==""))c.push({r,t})}));
+      const c=[];REPS.forEach(r=>(r.posts?.[kind]||[]).forEach(t=>{if((x.d.slice(5,7)==="12"||!/December|Christmas/.test(t))&&[...t.matchAll(/\{(\w+)\}/g)].every(m=>v[m[1]]!=null&&v[m[1]]!==""))c.push({r,t})}));
       if(!c.length)continue;
       const me=v.l||v.m,w=o=>(used[o.t]||0)*10+(used[o.t+me]||0)*25+(o.r.id===prev?5:0)+hash(seed+o.t)%1000/1000;
       const o=c.sort((a,b)=>w(a)-w(b))[0];used[o.t]=(used[o.t]||0)+1;used[o.t+me]=(used[o.t+me]||0)+1;prev=o.r.id;
@@ -1434,7 +1438,7 @@ function insiderPosts(){
     if(m){say([m.k==="trade"?"trade":"sign"],{m:GM[m.gm].n,m2:m.gm2?GM[m.gm2].n:"",gets:m.gets,gives:m.gives},m.id,{d:m.d});continue}
     const W=winner(g),L=loser(g),a=T[W],b=T[L],wt=W===g.a?"a":"h",lt=wt==="a"?"h":"a",B=boxOf(g);
     if(!g.po){a.w++;a.ws++;a.ls=0;g.ot?b.o++:b.l++;b.ls++;b.ws=0}
-    const top=t=>B&&[...B.sk[t]].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s)[0],P1=top(wt),Q1=top(lt),gk=B&&B.gl[wt].length===1?B.gl[wt][0]:null;
+    const rank=t=>B?[...B.sk[t]].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s):[],[P1,P2]=rank(wt),Q1=rank(lt)[0],gk=B&&B.gl[wt].length===1?B.gl[wt][0]:null;
     const c=(n,o)=>n?`${n} ${o}${n===1?"":"s"}`:"",v={w:GM[W].n,l:GM[L].n,ws:ws(g),ls:ls(g),s:`${ws(g)}-${ls(g)}`,wr:recStr(a),lr:recStr(b),p:P1&&lastNm(P1.n),pl:P1&&[c(P1.g,"goal"),c(P1.a,"assist")].filter(Boolean).join(" and "),q:Q1&&lastNm(Q1.n),gk:gk&&lastNm(gk.n),sv:gk&&gk.sv};
     const df=v.ws-v.ls,ks=[];
     if(g.po)ks.push("po");
@@ -1443,6 +1447,9 @@ function insiderPosts(){
     if(P1&&P1.g+P1.a>=3)ks.push("star");if(gk&&gk.sv>=33)ks.push("goalie");if(df===1&&!g.ot)ks.push("close");
     v.n=a.ws;say([...ks,"win"],v,g.id+"1",{d:g.d,g});
     v.n=b.ls;if(!g.po)say(b.ls>=3&&hash(g.id)%2?["cold","rumour"]:["rumour"],v,g.id+"2",{d:g.d});
+    const ab=id=>TEAMOF[g.s][id],F1=B&&B.sk[lt].filter(x=>!(x.g+x.a)).sort((x,y)=>(x.pm||0)-(y.pm||0)||(y.toi||0)-(x.toi||0)||y.s-x.s)[0],pp=P1?P1.g+P1.a:0;
+    Object.assign(v,{wt:cityOf(ab(W)),lt:cityOf(ab(L)),p2:P2&&lastNm(P2.n),pts:pp>1?pp:null,pos:P1&&{C:"centre",L:"left winger",R:"right winger",D:"defenceman",F:"forward"}[posOf({n:P1.n,ab:ab(W),pos:P1.pos})],big:v.ws>=5?v.ws:null,king:!g.po&&a.ws>=3?v.w:null,f:F1&&lastNm(F1.n),fp:F1?0:null,bad:b.l+b.o>b.w?cityOf(ab(L)):null});
+    say([hash(g.id+"3")%2?"up":"down"],v,g.id+"3",{d:g.d,g});
   }
   const gs=ev.filter(e=>e.g).length;
   if(CUR===LIVE&&gs>=8&&!playoffs().length){/* notes on the season right now sit just under the latest game */

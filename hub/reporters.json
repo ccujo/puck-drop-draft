@@ -206,6 +206,68 @@
      "Finally, a trade! {m} gets {gets}, {m2} gets {gives}. My board has crumbs on it but it was right."
     ]
    }
+  },
+  {
+   "id": "gouda",
+   "name": "Rob Gouda",
+   "handle": "@GoudaAndAssociates",
+   "bio": "Gouda & Associates",
+   "avatar": "reporters/gouda.svg",
+   "posts": {
+    "up": [
+     "Thank you {p}. Thank you and your chin.",
+     "{p} is the most rockstar man in northeast Scottsdale.",
+     "I would die for {p}. Truly.",
+     "{wt} has December exactly where they want it.",
+     "Oh Jesus Christ {p}",
+     "{p} just booped and dooped his way to {pts} points. How.",
+     "I rarely get serious on here but {p} is him.",
+     "BREAKING: {wt} has been formally accused of knowing ball.",
+     "{p} be the right club. {p} WAS the right club.",
+     "Flying over the Rockies right now thinking about how much {p} that is.",
+     "You owe it to yourself to look at {wt}'s lineup.",
+     "{w} is getting absolutely legless tonite and he's earned it.",
+     "{p}, you have no idea what this means to my chin.",
+     "{p}. The hardest working {pos} in show business.",
+     "This {wt} band fucks.",
+     "Go for {p}. Stay for {p2}. Home by 3.",
+     "(Guy who started {p} voice) I simply had a feeling.",
+     "{p}. Truly an unbelievable performance from a man I will now be naming my son after.",
+     "{p} has entered a dimension I am not cleared to discuss.",
+     "Is anyone watching {p} with their family?",
+     "That's baseball. I don't care that it's hockey. {p} is baseball.",
+     "{wt} just put up {big}. Police have been notified.",
+     "I have it. {king} has the league by the throat.",
+     "These {p} numbers are so sick.",
+     "Tank you very much {p}!!"
+    ],
+    "down": [
+     "Hey {f}. I got a question for ya buddy.",
+     "{f} you won't do shit.",
+     "Can't believe {l} got swiped man.",
+     "A {fp} point game by {f}. By who.",
+     "{f} is a real life thief in the night. Except all he steals is dignity.",
+     "An in depth look at the numbers. {f}: {fp}. This will only make {l} weaker.",
+     "BREAKING: {lt} trades {f} to Hufflepuff for a broom and future considerations.",
+     "Guy in the gym absolutely spazzing on his phone. It's {l}. He started {f}.",
+     "The pause after {l} saw {fp} next to {f} lasts a lifetime.",
+     "{l} confirmed calling a Lyft at 1:10 am. Season over.",
+     "This is nothing short of an absolute knife fight and {lt} brought a spoon.",
+     "Awesome {f}",
+     "{f} stole Christmas. Arrest this man.",
+     "I'm thinkin about {l}'s lineup. I wish I wasn't.",
+     "What a year it's been for {bad}. Mostly bad.",
+     "Pissing your pants is for pussies. Try starting {f}.",
+     "Last nite was not chill for {l}.",
+     "{lt} has December exactly where December wants them.",
+     "I cannot believe {f} still isn't held accountable for this.",
+     "Oh this is exclusive. {l} is crying in the Food Basics parking lot.",
+     "There is no other roster like {lt} on planet earth. Thank God.",
+     "{l} will be releasing a statement before New Year's Eve of 2029.",
+     "{f} ran directly into a wall of nothing and fell down.",
+     "This is more than just a game now. {l} owes {f} an apology from his chin."
+    ]
+   }
   }
  ]
 }
