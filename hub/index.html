@@ -1523,10 +1523,8 @@ function playerRecords(){
   const R=[top(L,"P","Most points in a game"),top(L,"G","Most goals in a game"),top(L,"A","Most assists in a game"),top(GL,"SV","Most saves in a game")];
   const S=Object.values(best).sort((a,b)=>b.len-a.len),sm=S[0];
   if(sm&&sm.len>1){const w=S.filter(x=>x.len===sm.len);R.push({h:"Longest point streak",v:`${sm.len} games`,body:w.slice(0,3).map(x=>`<div class="prl">${plBtn(x.n,x.gm,esc(fullName(x.n,x.ab)))} <small class="mute">${esc(GM[x.gm]?.n||"")}</small><small class="mute">${x.from.d===x.to.d?fmt(x.to.d,true):`${fmt(x.from.d,true)} to ${fmt(x.to.d,true)}`}</small></div>`).join("")})}
-  for(const [k,h] of [["p","Most points in a season"],["g","Most goals in a season"]]){let b=null,ws=[];for(const X of SEASONS){for(const r of statsFor(X.n).sk){if(!r.gp)continue;if(!b||r[k]>b)(b=r[k],ws=[[r,X.n]]);else if(r[k]===b)ws.push([r,X.n])}}
+  for(const [k,h,gk] of [["p","Most points in a season"],["g","Most goals in a season"],["so","Most shutouts in a season",1]]){let b=null,ws=[];for(const X of SEASONS){for(const r of statsFor(X.n)[gk?"gk":"sk"]){if(!r.gp||!r[k])continue;if(!b||r[k]>b)(b=r[k],ws=[[r,X.n]]);else if(r[k]===b)ws.push([r,X.n])}}
     if(b)R.push({h,v:b,body:ws.slice(0,3).map(([r,s])=>`<div class="prl">${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))} <small class="mute">${esc(GM[r.gm]?.n||"")}</small><small class="mute">Season ${s}</small></div>`).join("")})}
-  const lst=(arr,h)=>{if(!arr.length)return null;const r=[...arr].reverse();return{h,v:arr.length,body:r.slice(0,3).map(x=>line(x)).join("")+(r.length>3?`<small class="mute">and ${r.length-3} more</small>`:"")}};
-  R.push(lst(L.filter(x=>x.G>=3),"Hat tricks"),lst(GL.filter(x=>x.SO),"Shutouts"));
   return R.filter(Boolean);
 }
 /* ---------- awards + records ---------- */
