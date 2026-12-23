@@ -456,7 +456,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="autoDlg"><form id="autoForm">
   <div class="dlgx"><h2 tabindex="-1" id="autoH">Auto draft the rest?</h2><button class="ghost sm" type="button" id="aX" aria-label="Close">✕</button></div>
   <p>This fills every open roster spot on every team right now. It can't be undone in one step.</p>
-  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Builds balanced teams: strong forwards, defense and goalies, with the salary cap shared between them.</span></span></label>
+  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Builds balanced teams: strong forwards, defense and goalies, with the salary cap shared between them. Looks for bargains, players with a high overall for their cap hit.</span></span></label>
   <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="depth" style="margin-top:3px"><span><b>Depth: random 77–82 OVR</b><br><span class="mute small">Random players rated 77 to 82, spread evenly so every team gets similar depth.</span></span></label>
   <p class="small mute" style="margin:4px 0 0">In an auction, every team bids on each player, so prices come from a simulated auction.</p>
   <p class="small mute" id="autoMsg"></p>
@@ -1013,7 +1013,7 @@ function posTargets(){
   return t;
 }
 const posCount=ab=>{const n={F:0,D:0,G:0};rosterOf(ab).forEach(x=>n[posGroup(x.pl?.p)]++);return n};
-const DEPTH_KEEP=.4,OVR_PER_M=.3; // share of the average kept for each depth spot, and how many overall points $1M of cap is worth
+const DEPTH_KEEP=.4,BARGAIN=1.2; // share of the average kept for each depth spot, and how many overall points each $1M under the going rate is worth
 /* The most an auto team should spend on one player at position g: what's left after setting aside the other positions' share
    and something better than the minimum for the rest of its own spots there. bud = count auction dollars instead of cap. */
 function autoLimit(ab,g,bud){
@@ -1033,11 +1033,23 @@ function autoWants(ab,p,amt){
   const g=posGroup(p.p);if(posCount(ab)[g]>=posTargets()[g])return false;
   return isBud()?amt<=autoLimit(ab,g,true)&&capOf(p)<=autoLimit(ab,g):amt<=autoLimit(ab,g);
 }
-/* Best pick first: positions the team is behind on, then overall with a little off for salary (a lot off past the position's limit). */
+/* How much bargains matter right now, 0 to 1: what filling the team's open spots with the best players left (inside its overall-range limits)
+   would cost, against its cap room. 0 = it can afford them all, so saving money gains nothing. */
+function capTight(ab,l){
+  const room=S.d.cap-spent(ab),t=posTargets(),n=posCount(ab),tr=tiersOf().map(x=>({...x,n:tierCount(ab,x)}));let cost=0,open=slotsLeft(ab);
+  for(const p of l.slice().sort((a,b)=>(b.o||0)-(a.o||0))){
+    const g=posGroup(p.p),o=p.o||0,mine=tr.filter(x=>o>=x.lo&&o<=x.hi);if(open<=0)break;
+    if(n[g]>=t[g]||mine.some(x=>x.n>=x.max))continue;
+    n[g]++;open--;mine.forEach(x=>x.n++);cost+=capOf(p)}
+  return room<=0?1:Math.max(0,Math.min(1,cost/room-1));
+}
+/* Best pick first: positions the team is behind on, then overall plus a bonus for bargains: a cap hit below the going rate for that overall (cpuVal).
+   Overpaid players lose points the same way, and going past the position's limit costs a lot. */
 function autoOrder(ab,l,priceFn){
   const t=posTargets(),n=posCount(ab),k=rosterOf(ab).length+1,due={},lim={};
   for(const g of ["F","D","G"]){due[g]=n[g]<Math.ceil(k*t[g]/S.d.rounds);lim[g]=autoLimit(ab,g)}
-  const score=p=>{if(!S.d.capOn)return p.o||0;const c=priceFn&&!isBud()?cpuVal(p):capOf(p),over=Math.max(0,c-Math.max(MIN_SAL,lim[posGroup(p.p)]));return (p.o||0)-(c*OVR_PER_M+over*10)/1e6};
+  const w=S.d.capOn?BARGAIN*capTight(ab,l):0;
+  const score=p=>{if(!S.d.capOn)return p.o||0;const c=priceFn&&!isBud()?cpuVal(p):capOf(p),over=Math.max(0,c-Math.max(MIN_SAL,lim[posGroup(p.p)]));return (p.o||0)+((cpuVal(p)-c)*w-over*10)/1e6};
   return l.map(p=>({p,d:due[posGroup(p.p)]?1:0,s:score(p)})).sort((a,b)=>b.d-a.d||b.s-a.s).map(x=>x.p);
 }
 function bestFor(ab,priceFn){
@@ -1142,7 +1154,9 @@ setInterval(()=>{
   }
 },400);
 const cpuVal=p=>MIN_SAL+Math.max(0,(p.o||70)-75)**2*30000;
-const cpuV=p=>isBud()?Math.max(1,Math.round((cpuVal(p)-MIN_SAL)/(S.d.cap||104e6)*(S.d.budget||1000)*1.15)+1):cpuVal(p);
+const cpuV=p=>isBud()?Math.max(1,Math.round((cpuVal(p)-MIN_SAL)/(S.d.cap||104e6)*(S.d.budget||1000)*1.15*bargainBid(p))+1):cpuVal(p);
+/* budget auctions also count real cap hits, so a bargain is worth up to 30% more there and an overpaid player up to 30% less */
+const bargainBid=p=>S.d.capOn?Math.min(1.3,Math.max(.7,1+(cpuVal(p)-capOf(p))/cpuVal(p)/2)):1;
 function cpuBid(){
   const d=S.d,hi=curBids()[0],p=S.by.get(String(d.cur.pid));if(!p||!hi)return;
   if(tnow()-hi.at<1000)return;
