@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#080b10">
 <meta name="claude:search" content="A league hub for an online NHL 27 connected franchise played by a group of friends. It shows standings, power rankings with write-ups, results feed, a trade and transaction log, GM pages with head-to-head rivalries and trophy cases, awards and league records across seasons, a featured game, box scores with three stars, and a sortable stats page for skaters, goalies and teams. Dark rink-side look with NHL team logos, like a sports site for a private league.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#080b10;--ink:#eef2f7;--mute:#8f9bab;--line:#1f2833;--card:#10161e;--soft:#18212c;--blue:#2f6bff;--red:#e0182d;--gold:#f2b705;--ok:#3fcf86;--ice:#9fd3ff}
 *{box-sizing:border-box;min-width:0}
@@ -565,6 +565,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 <div class="ov" id="ovPl" role="dialog" aria-modal="true" aria-label="Player profile"><div class="dlg bx" id="plBody"></div></div>
 
 <script src="../config.js"></script>
+<script>window.PD_NO_NAME=true/* the hub never shows visitors' names, so fb.js mustn't ask for one before loading the league */</script>
 <script src="../fb.js"></script>
 <script>
 {
@@ -754,6 +755,7 @@ VDO|Val-d'Or Foreurs|00573F|FFC72C
 VIC|Victoriaville Tigres|111111|FFC72C`]];
 const XSH={};
 if(window.PD_FIREBASE)for(const [lg,,rows] of XT)for(const r of rows.split("\n")){const [sh,n,c]=r.split("|");TEAM[lg+"_"+sh]=[n,"#"+c,lg];XSH[lg+"_"+sh]=sh}
+const shAb=t=>XSH[t]||t;/* the team code people see: HAM, not AHL_HAM */
 const SAMPLE_AB=["TOR","MTL","BOS","EDM","VAN","CGY","COL","DAL","VGK","NYR","TBL","PIT"];
 const SAMPLE_SEASONS=[{n:1,from:"2026-01-05",to:"2026-04-26"},{n:2,from:"2026-05-04",to:"2026-09-27"},{n:3,from:"2026-10-05",to:"2027-04-25",cur:true}];
 const SAMPLE_TODAY="2026-12-20";
@@ -1040,7 +1042,7 @@ function renderPlayerPage(){
   const seasonA=isG?aggG(reg.filter(seaL)):aggSk(reg.filter(seaL)),careerA=isG?aggG(reg):aggSk(reg);
   const ranks=!isG&&me&&ST?{g:ord2(SS.sk,"g",me.g),a:ord2(SS.sk,"a",me.a),p:ord2(SS.sk,"p",me.p)}:null;
   const opp=x=>{const o=x.t==="h"?x.g.a:x.g.h,myab=TEAMOF[x.g.s][x.gm],oab=TEAMOF[x.g.s][o],won=winner(x.g)===x.gm,my=x.t==="h"?x.g.hs:x.g.as,op=x.t==="h"?x.g.as:x.g.hs;
-    return `<button type="button" class="lk" data-box="${esc(x.g.id)}">${esc(myab)} ${x.t==="h"?"vs":"@"} ${esc(oab)}</button><small class="mute">${won?"W":"L"} ${my}–${op}${x.g.ot?` (${x.g.ot})`:""}</small>`};
+    return `<button type="button" class="lk" data-box="${esc(x.g.id)}">${esc(shAb(myab))} ${x.t==="h"?"vs":"@"} ${esc(shAb(oab))}</button><small class="mute">${won?"W":"L"} ${my}–${op}${x.g.ot?` (${x.g.ot})`:""}</small>`};
   const skH=`<th class="num">G</th><th class="num">A</th><th class="num">P</th><th class="num">+/-</th><th class="num">PIM</th><th class="num">PPG</th><th class="num">SHG</th><th class="num">S</th><th class="num">Hits</th><th class="num">FO%</th><th class="num">TOI</th>`;
   const skC=k=>`<td class="num">${k.g}</td><td class="num">${k.a}</td><td class="num"><b>${k.g+k.a}</b></td><td class="num">${v(k.pm,sgn)}</td><td class="num">${v(k.pim)}</td><td class="num">${v(k.ppg)}</td><td class="num">${v(k.shg)}</td><td class="num">${k.s}</td><td class="num">${v(k.hit)}</td><td class="num">${k.fot?pc(k.fow/k.fot):dash}</td><td class="num">${v(k.toi,mmss)}</td>`;
   const glH=`<th class="num">Dec</th><th class="num">SA</th><th class="num">SV</th><th class="num">GA</th><th class="num">SV%</th><th class="num">TOI</th>`;
@@ -1131,7 +1133,7 @@ function renderGame(){
     const Gk=B.gl[t].filter((k,i)=>i===0||k.sa||k.toi),gt=Gk.some(k=>k.toi!=null);
     return `<div class="panel gcp o5"><h4 class="gtm"><img src="${logo(ab[t])}" alt="">${esc(nm[t])}</h4><div class="scroll"><table class="bxt"><thead><tr><th>Skaters</th>${C.map(c=>`<th class="num">${c[0]}</th>`).join("")}</tr></thead><tbody>${[...L].sort((x,y)=>(y.g+y.a)-(x.g+x.a)||y.g-x.g||y.s-x.s).map(s=>`<tr><td>${plBtn(s.n,g[t])} <small class="mute">${esc(s.pos)}</small></td>${C.map(c=>`<td class="num">${c[1](s)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="scroll" style="margin-top:8px"><table class="bxt"><thead><tr><th>Goalies</th><th class="num">SA</th><th class="num">SV</th><th class="num">GA</th><th class="num">SV%</th>${gt?`<th class="num">TOI</th>`:""}</tr></thead><tbody>${Gk.map(k=>`<tr><td>${plBtn(k.n,g[t])}</td><td class="num">${k.sa}</td><td class="num">${k.sv}</td><td class="num">${k.sa-k.sv}</td><td class="num">${k.sa?p3(k.sv/k.sa):dsh}</td>${gt?`<td class="num">${k.toi==null?dsh:mmss(k.toi)}</td>`:""}</tr>`).join("")}</tbody></table></div></div>`};
-  const stars=B.stars.length?`<div class="panel gcp o2"><h4>Three stars</h4><div class="gc3">${B.stars.map((s,i)=>`<button type="button" class="g3" data-pl="${esc(s.n+"|"+g[s.t])}"><span class="si">${"★".repeat(i+1)}</span>${headHTML(s.n,ab[s.t],"hs")}<b>${esc(fullName(s.n,ab[s.t]))}</b><small class="mute">${esc(ab[s.t])} · ${esc(s.l)}</small></button>`).join("")}</div></div>`:"";
+  const stars=B.stars.length?`<div class="panel gcp o2"><h4>Three stars</h4><div class="gc3">${B.stars.map((s,i)=>`<button type="button" class="g3" data-pl="${esc(s.n+"|"+g[s.t])}"><span class="si">${"★".repeat(i+1)}</span>${headHTML(s.n,ab[s.t],"hs")}<b>${esc(fullName(s.n,ab[s.t]))}</b><small class="mute">${esc(shAb(ab[s.t]))} · ${esc(s.l)}</small></button>`).join("")}</div></div>`:"";
   el.innerHTML=`${head}
   ${B.sample?`<p class="note" style="text-align:center;margin:10px 0 0">Sample box score. Real ones come from your screenshots.</p>`:""}
   <div class="gcg"><div>
@@ -1297,8 +1299,8 @@ function recMap(){const m={};standings(CUR).forEach(t=>m[t.id]=recStr(t));return
 function resultsList(gm){return allGames().concat(playoffs()).filter(x=>x.s===CUR&&(!gm||x.h===gm||x.a===gm)).sort(byDay).reverse()}
 /* each GM's top goal scorer this season, for the Team Leaders row on upcoming games */
 function leaderOf(id,SS){const r=SS.sk.filter(x=>x.gm===id).sort((a,b)=>b.g-a.g||b.p-a.p)[0];return r&&r.g?r:null}
-function miniPl(r,big,lbl,id){return `<button type="button" class="mpl" data-pl="${esc(r.n+"|"+id)}">${headHTML(r.n,abOf(id),"hs hsm")}<span class="mn"><b>${esc(fullName(r.n,abOf(id)))}</b><small>${esc(abOf(id))}${r.pos?` • ${esc(posOf(r))}`:""}</small></span><span class="mb"><b>${big}</b><small>${lbl}</small></span></button>`}
-function ncRow(id,right,cls,rec){return `<div class="ncr ${cls}"><img src="${logo(abOf(id))}" alt=""><span class="nm"><b>${esc(abOf(id))}</b> <span class="gmn">${esc(GM[id].n)}</span><small>${rec}</small></span><span class="rt">${right}</span></div>`}
+function miniPl(r,big,lbl,id){return `<button type="button" class="mpl" data-pl="${esc(r.n+"|"+id)}">${headHTML(r.n,abOf(id),"hs hsm")}<span class="mn"><b>${esc(fullName(r.n,abOf(id)))}</b><small>${esc(shAb(abOf(id)))}${r.pos?` • ${esc(posOf(r))}`:""}</small></span><span class="mb"><b>${big}</b><small>${lbl}</small></span></button>`}
+function ncRow(id,right,cls,rec){return `<div class="ncr ${cls}"><img src="${logo(abOf(id))}" alt=""><span class="nm"><b>${esc(shAb(abOf(id)))}</b> <span class="gmn">${esc(GM[id].n)}</span><small>${rec}</small></span><span class="rt">${right}</span></div>`}
 function finalCard(x,RM){
   const B=boxOf(x),aw=x.as>x.hs;
   const stars=B&&B.stars&&B.stars.length?`<h5>Three Stars</h5><div class="ncs">${B.stars.map((st,i)=>{const id=x[st.t];return miniPl({n:st.n,pos:""},["1st","2nd","3rd"][i],"Star",id)}).join("")}</div>`:"";
@@ -1319,7 +1321,7 @@ function renderRecaps(){
   const list=scTab==="up"?up.map(m=>nextCard(m,RM,SS,O)):res.slice(0,recapN).map(x=>finalCard(x,RM));
   $("v-scores").innerHTML=`
   <h1 class="pgt">Scores</h1>
-  <div class="scbar"><label class="sr">GM<select id="scGm"><option value="">All GMs</option>${GMS.map(g=>`<option value="${g.id}"${recapGm===g.id?" selected":""}>${esc(abOf(g.id))} · ${esc(g.n)}</option>`).join("")}</select></label></div>
+  <div class="scbar"><label class="sr">GM<select id="scGm"><option value="">All GMs</option>${GMS.map(g=>`<option value="${g.id}"${recapGm===g.id?" selected":""}>${esc(shAb(abOf(g.id)))} · ${esc(g.n)}</option>`).join("")}</select></label></div>
   <div class="dtiles" role="tablist">
     <button type="button" role="tab" class="dtile" aria-selected="${scTab==="res"}" data-sct="res"><span>Results</span><small>${res.length} game${res.length===1?"":"s"}</small></button>
     <button type="button" role="tab" class="dtile" aria-selected="${scTab==="up"}" data-sct="up"><span>Still to play</span><small>${up.length} game${up.length===1?"":"s"}</small></button>
@@ -1332,13 +1334,13 @@ function renderRecaps(){
 function previewHTML(a,b,n){
   const O=oddsBase(),o=odds(a,b,O),RM=recMap(),fav=o.fav,dog=fav===a?b:a;
   return `<h3 style="margin:0">Game preview</h3>
-  <div class="pvh">${[a,b].map((id,i)=>`<div><img src="${logo(abOf(id))}" alt=""><b>${esc(abOf(id))}</b><span>${esc(GM[id].n)} · ${RM[id]}</span><strong>${Math.round((i?o.pb:o.pa)*100)}%</strong></div>`).join("")}</div>
+  <div class="pvh">${[a,b].map((id,i)=>`<div><img src="${logo(abOf(id))}" alt=""><b>${esc(shAb(abOf(id)))}</b><span>${esc(GM[id].n)} · ${RM[id]}</span><strong>${Math.round((i?o.pb:o.pa)*100)}%</strong></div>`).join("")}</div>
   <div class="od-bar" role="img" aria-label="Win probability ${esc(GM[a].n)} ${Math.round(o.pa*100)}%, ${esc(GM[b].n)} ${Math.round(o.pb*100)}%"><i style="width:${o.pa*100}%"></i><i style="width:${o.pb*100}%"></i></div>
   <table><tbody>
-   <tr><td>Moneyline</td><td class="num">${esc(abOf(a))} ${ml(o.pa)} · ${esc(abOf(b))} ${ml(o.pb)}</td></tr>
-   <tr><td>Puck line</td><td class="num">${esc(abOf(fav))} -1.5 (${ml(o.pl)}) · ${esc(abOf(dog))} +1.5 (${ml(1-o.pl)})</td></tr>
+   <tr><td>Moneyline</td><td class="num">${esc(shAb(abOf(a)))} ${ml(o.pa)} · ${esc(shAb(abOf(b)))} ${ml(o.pb)}</td></tr>
+   <tr><td>Puck line</td><td class="num">${esc(shAb(abOf(fav)))} -1.5 (${ml(o.pl)}) · ${esc(shAb(abOf(dog)))} +1.5 (${ml(1-o.pl)})</td></tr>
    <tr><td>Over/under ${o.line}</td><td class="num">Over ${ml(o.over)} · Under ${ml(1-o.over)}</td></tr>
-   <tr><td>Projected score</td><td class="num">${esc(abOf(a))} ${o.la.toFixed(1)} · ${esc(abOf(b))} ${o.lb.toFixed(1)}</td></tr>
+   <tr><td>Projected score</td><td class="num">${esc(shAb(abOf(a)))} ${o.la.toFixed(1)} · ${esc(shAb(abOf(b)))} ${o.lb.toFixed(1)}</td></tr>
    ${+n>1?`<tr><td>Games left</td><td class="num">${n}</td></tr>`:""}
   </tbody></table>
   <button type="button" class="ghost" data-close>Close</button>`;
@@ -1347,7 +1349,7 @@ function previewHTML(a,b,n){
 function renderStrip(){
   const el=$("strip");if(!LG){el.hidden=true;return}
   const RM=recMap(),res=resultsList().slice(0,10),up=!LG.demo?stillPairs():[],O=oddsBase();
-  const row=(id,right,cls)=>`<span class="r ${cls}"><img src="${logo(abOf(id))}" alt=""><b>${esc(abOf(id))}</b><small>${esc(GM[id].n)}</small><span>${right}</span></span>`;
+  const row=(id,right,cls)=>`<span class="r ${cls}"><img src="${logo(abOf(id))}" alt=""><b>${esc(shAb(abOf(id)))}</b><small>${esc(GM[id].n)}</small><span>${right}</span></span>`;
   const fin=res.map(x=>`<button type="button" class="sg" data-box="${esc(x.id)}"><span class="pl${x.po?" po":""}">${x.po?esc(poLbl(x)):finTxt(x)}</span>${row(x.a,x.as,x.as>x.hs?"":"l")}${row(x.h,x.hs,x.hs>x.as?"":"l")}</button>`);
   const nx=up.slice(0,12).map(m=>`<button type="button" class="sg" data-prev="${m.a}|${m.b}|${m.n}"><span class="pl">Next</span>${row(m.a,`<span class="rc">${RM[m.a]}</span>`,"")}${row(m.b,`<span class="rc">${RM[m.b]}</span>`,"")}</button>`);
   el.innerHTML=fin.length||nx.length?`<div class="sl">Scores</div><div class="sc">${fin.concat(nx).join("")}</div>`:"";
@@ -1539,7 +1541,7 @@ function awardCard(d){
   const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,lock?1:3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
   const row=(x,i)=>{const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
     return `<li class="${lock&&i===0?"win":""}"><span class="ar">${lock&&i===0?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
-      <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(ab)} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
+      <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(shAb(ab))} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
   const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
   return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
     <div class="awb"><header><h3>${LG&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
@@ -1739,7 +1741,7 @@ function awardHistory(k){
   const d=AWD.find(x=>x[0]===k);if(!d)return;
   const rows=SEASONS.map(S=>inSeason(S.n,()=>{const ch=LG.demo&&k==="cup"?AW.find(a=>a.s===S.n&&a.a==="Champion"):null;if(ch)return{s:S.n,lock:true,w:{id:ch.gm,v:"Won the Cup"},ab:TEAMOF[S.n][ch.gm]};const lock=awardLocked(d),w=lock?awardRace(k)[0]:null;return{s:S.n,lock,w,ab:w&&!w.id?w.r.ab:w?TEAMOF[S.n][w.id]:""}})).reverse();
   $("boxBody").innerHTML=`<div class="awhh"><img src="${NHLIMG+d[2]}.png" alt=""><h3>${esc(d[1])}</h3></div>
-  <div class="awhl">${rows.map(x=>`<div class="awhr"><span class="mute">Season ${x.s}</span>${x.w?(x.w.id?`<span class="tm">${tm(x.w.id,x.s)}</span>`:`<span class="tm">${headHTML(x.w.r.n,x.ab,"hs sm")}<span><b>${plBtn(x.w.r.n,x.w.r.gm,esc(fullName(x.w.r.n,x.ab)))}</b><br><small class="mute">${esc(GM[x.w.r.gm]?.n||"")} · ${esc(x.ab)}</small></span></span>`)+`<small class="mute">${esc(x.w.v)}</small>`:`<span class="mute">${x.lock?"No winner":"In progress"}</span><span></span>`}</div>`).join("")}</div>
+  <div class="awhl">${rows.map(x=>`<div class="awhr"><span class="mute">Season ${x.s}</span>${x.w?(x.w.id?`<span class="tm">${tm(x.w.id,x.s)}</span>`:`<span class="tm">${headHTML(x.w.r.n,x.ab,"hs sm")}<span><b>${plBtn(x.w.r.n,x.w.r.gm,esc(fullName(x.w.r.n,x.ab)))}</b><br><small class="mute">${esc(GM[x.w.r.gm]?.n||"")} · ${esc(shAb(x.ab))}</small></span></span>`)+`<small class="mute">${esc(x.w.v)}</small>`:`<span class="mute">${x.lock?"No winner":"In progress"}</span><span></span>`}</div>`).join("")}</div>
   <button type="button" class="ghost" data-close>Close</button>`;
   openOv("ovBox");$("boxBody").scrollTop=0;
 }
@@ -1760,7 +1762,7 @@ function renderSearch(){
   const gms=GMS.filter(g=>g.n.toLowerCase().includes(q)||(TEAM[TEAMOF[CUR][g.id]]?.[0]||"").toLowerCase().includes(q)).slice(0,4);
   const pl=(SIDX??=searchIndex()).filter(x=>words.every(w=>(x.full+" "+x.n).toLowerCase().includes(w))).sort((a,b)=>{const st=x=>(" "+x.full+" "+x.n).toLowerCase().includes(" "+words[0])?0:1;return st(a)-st(b)||b.gp-a.gp}).slice(0,10);
   out.innerHTML=gms.map(g=>`<a class="sri" href="#gm-${g.id}"><img class="srl" src="${logo(TEAMOF[CUR][g.id])}" alt=""><span><b>${esc(g.n)}</b><small class="mute">GM · ${esc(TEAM[TEAMOF[CUR][g.id]][0])}</small></span></a>`).join("")
-   +pl.map(x=>`<button type="button" class="sri" data-pl="${esc(x.k)}">${headHTML(x.n,x.ab,"hs sm")}<span><b>${esc(x.full)}</b><small class="mute">${esc(x.pos)}${x.pos?" · ":""}${esc(GM[x.gm]?.n||"")} · ${esc(x.ab)}</small></span></button>`).join("")
+   +pl.map(x=>`<button type="button" class="sri" data-pl="${esc(x.k)}">${headHTML(x.n,x.ab,"hs sm")}<span><b>${esc(x.full)}</b><small class="mute">${esc(x.pos)}${x.pos?" · ":""}${esc(GM[x.gm]?.n||"")} · ${esc(shAb(x.ab))}</small></span></button>`).join("")
    ||`<p class="empty" style="padding:12px 0">No players found.</p>`;
 }
 document.addEventListener("input",e=>{if(e.target.id==="srQ")renderSearch()});
@@ -1840,7 +1842,7 @@ document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.
 addEventListener("keydown",e=>{if(e.key==="Escape"){if($("ovPl").classList.contains("on"))$("ovPl").classList.remove("on");else closeOv()}});
 
 function fillGmOpts(){
-  const o=GMS.map(g=>`<option value="${g.id}">${esc(g.n)} (${XSH[TEAMOF[CUR][g.id]]||TEAMOF[CUR][g.id]})</option>`).join("");
+  const o=GMS.map(g=>`<option value="${g.id}">${esc(g.n)} (${shAb(TEAMOF[CUR][g.id])})</option>`).join("");
   ["rHome","rAway","mGm","mGm2"].forEach(i=>$(i).innerHTML=o);
   $("rAway").selectedIndex=1;$("mGm2").selectedIndex=1;
 }
