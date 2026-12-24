@@ -109,8 +109,9 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .k-trade{background:var(--red);color:#fff}.k-sign{background:var(--ok);color:#06210f}.k-waiv{background:var(--gold);color:#111}
 .mvc .when{font-size:13px;color:var(--mute)}
 .swap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
-.swap div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.swap>div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
 .swap div .tm{margin-bottom:6px}
+.mvp{display:flex;align-items:center;gap:10px;margin-top:8px}.mvp .mug{background:#e6e8eb}
 .gmpick{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .gmpick button{flex:none;display:grid;justify-items:center;gap:2px;background:var(--card);border:1px solid var(--line);color:var(--ink);padding:8px 10px;min-width:84px;font-size:13px}
 .gmpick button img{width:44px;height:30px;object-fit:contain}
@@ -1413,6 +1414,15 @@ function gameCard(x,g){
 /* ---------- moves ---------- */
 let moveFilter="all";
 function allMoves(){return MOVES.map((m,i)=>({...m,id:"m"+i})).concat(XMOVES.filter(m=>!LG||LG.demo||m.s===CUR)).sort((a,b)=>(b.d>a.d?1:b.d<a.d?-1:0)||(b.t||0)-(a.t||0))}
+/* a move's text split into one line per player, with the headshot of anyone we know by full name */
+let MUGFULL=null;
+function moveLines(txt,trade){
+  if(!MUGFULL){MUGFULL=new Map();for(const n in MUGS)for(const x of MUGS[n])if(!MUGFULL.has(x[1]))MUGFULL.set(x[1],[n,x[0].split("/")[1]])}
+  const known=t=>{const w=t.replace(/[(),]/g," ").trim().split(/\s+/);for(let len=Math.min(4,w.length);len>1;len--)for(let i=0;i+len<=w.length;i++){const f=MUGFULL.get(w.slice(i,i+len).join(" "));if(f)return f}return null};
+  const L=[];
+  for(const t of String(txt||"").split(/,\s*/).map(x=>x.trim()).filter(Boolean)){const f=known(t);if(f||trade||!L.length)L.push({t,f});else L[L.length-1].t+=", "+t}
+  return L.map(({t,f})=>`<div class="mvp">${f?headHTML(f[0],f[1],"hs hsm"):""}<span>${esc(t[0].toUpperCase()+t.slice(1))}</span></div>`).join("")||"–";
+}
 function renderMoves(){
   const ms=allMoves().filter(m=>moveFilter==="all"||m.k===moveFilter);
   const cnt=k=>allMoves().filter(m=>k==="all"||m.k===k).length;
@@ -1421,7 +1431,7 @@ function renderMoves(){
   <div class="chips" role="group" aria-label="Filter moves">${[["all","All"],...Object.entries(KIND)].map(([k,n])=>`<button type="button" data-mf="${k}" aria-pressed="${moveFilter===k}">${n} (${cnt(k)})</button>`).join("")}</div>
   <div class="moves">${ms.length?ms.map(m=>`<article class="mvc"><span class="kind k-${m.k}">${KIND[m.k]}</span><div>
     <div class="when">${fmt(m.d)}</div>
-    ${m.k==="trade"&&m.gm2?`<div class="swap"><div>${tm(m.gm)}<b>Gets</b> ${esc(m.gets)}</div><div>${tm(m.gm2)}<b>Gets</b> ${esc(m.gives||"–")}</div></div>`:`<div style="margin-top:6px">${tm(m.gm)}<div style="margin-top:6px">${esc(m.gets)}</div></div>`}
+    ${m.k==="trade"&&m.gm2?`<div class="swap"><div>${tm(m.gm)}<b>Gets</b>${moveLines(m.gets,true)}</div><div>${tm(m.gm2)}<b>Gets</b>${moveLines(m.gives,true)}</div></div>`:`<div style="margin-top:6px">${tm(m.gm)}${moveLines(m.gets)}</div>`}
     ${m.entered&&isComm()?`<button type="button" class="sm ghost" style="margin-top:8px" data-delm="${esc(m.id)}">Remove</button>`:""}
   </div></article>`).join(""):`<p class="empty">No moves of this type yet.</p>`}</div>`;
 }
