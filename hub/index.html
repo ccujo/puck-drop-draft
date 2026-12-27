@@ -278,7 +278,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
 .lrow .x{background:transparent;border:1px solid var(--line);color:var(--mute);padding:0;min-height:44px}
 .lrow.keep{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
 .show-s{display:none}
-@media(max-width:600px){.show-s{display:inline}.hide-s{display:none}.brand{white-space:nowrap}.top button{white-space:nowrap}.stt td.pn{position:sticky;left:0;background:var(--card);z-index:1}.stt th:nth-child(2){position:sticky;left:0;top:0;background:var(--card);z-index:3}}
+@media(max-width:600px){.show-s{display:inline}.hide-s{display:none}.brand{white-space:nowrap}.top button{white-space:nowrap}.stt td.pn{position:sticky;left:0;background:var(--card);z-index:1}.stt th:nth-child(2){position:sticky;left:0;top:0;background:#f3f4f5;z-index:3}.stt.panel{padding-left:0;padding-right:0}.stt td.pn{padding-left:8px}}
 @media(max-width:860px){.hero .wrap,.cols,.cols.wide{grid-template-columns:minmax(0,1fr)}.rivals{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.kpi b{font-size:26px}.swap{grid-template-columns:minmax(0,1fr)}.mvc{grid-template-columns:minmax(0,1fr)}.mvc .kind{justify-self:start}.gmhead{grid-template-columns:minmax(0,1fr)}.gmhead img{width:90px}.hide-s{display:none}}
 @media(max-width:600px){.top:has(#lgBtn:not([hidden])) .bname{display:none}.lgbtn{font-size:18px;padding:4px 10px}.brand{font-size:21px;gap:8px}.top .wrap{flex-wrap:nowrap;gap:8px;padding-block:10px}.top button.sm{padding:6px 10px;font-size:13px}.tabs a{font-size:18px;padding:12px 10px}td,th{padding-inline:5px}.gm .ft button{min-height:36px;padding:4px 10px}}
@@ -1503,7 +1503,7 @@ function statTable(rows,mode,tag){
   if(!rows.length)return "";
   const cols=COLS[mode].filter(c=>c[0]!=="gm"),[sk,dir]=GMT[tag];
   rows=[...rows].sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null||y==null)return (x==null)-(y==null)||b.gp-a.gp;return (typeof x==="string"?x.localeCompare(y):x-y)*dir||(b.gp-a.gp)||(b.ovr||0)-(a.ovr||0)});
-  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
+  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,`<span class="hide-s">${esc(fullName(r.n,r.ab))}</span><span class="show-s">${esc(r.n)}</span>`)}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
   return `<div class="panel scroll stt" style="margin-bottom:12px"><table><thead><tr><th class="num">#</th>${cols.map(([k,n,f])=>`<th class="${f===0?"":"num"}"><button type="button" class="sortb${k===sk?" on":""}" data-gsort="${tag}|${k}" aria-label="Sort by ${n}">${n}${k===sk?(dir<0?" ▼":" ▲"):""}</button></th>`).join("")}</tr></thead>
   <tbody>${rows.map((r,i)=>`<tr class="plrow" data-plr="${esc(r.n+"|"+r.gm)}"><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
@@ -1844,7 +1844,7 @@ function renderStats(){
   const key=r=>sk==="gm"?GM[r.gm].n:sk==="id"?GM[r.id].n:r[sk];
   rows=[...rows].sort((a,b)=>{const x=key(a),y=key(b);if(x==null||y==null)return (x==null)-(y==null)||b.gp-a.gp;return (typeof x==="string"?x.localeCompare(y):x-y)*dir||(b.gp-a.gp)||(b.ovr||0)-(a.ovr||0)});
   const ab=id=>TEAMOF[ST.season][id];
-  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</span></span></td>`:k==="gm"||k==="id"?`<td><span class="tm"><img src="${logo(ab(r[k]))}" alt=""><span>${esc((r.gms||[r[k]]).map(x=>GM[x].n).join(", "))}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
+  const cell=(r,[k,_,f])=>k==="n"?`<td class="pn"><span class="tm">${headHTML(r.n,r.ab,"hs sm")}<span>${plBtn(r.n,r.gm,`<span class="hide-s">${esc(fullName(r.n,r.ab))}</span><span class="show-s">${esc(r.n)}</span>`)}</span></span></td>`:k==="gm"||k==="id"?`<td><span class="tm"><img src="${logo(ab(r[k]))}" alt=""><span>${esc((r.gms||[r[k]]).map(x=>GM[x].n).join(", "))}</span></span></td>`:k==="pos"?`<td>${esc(posOf(r))}</td>`:`<td class="num${k===sk?" on":""}">${r[k]==null?`<span class="mute">–</span>`:f?f(r[k]):r[k]}</td>`;
   $("v-stats").innerHTML=`<h2 class="sth">Statistics</h2>${bar}
   <div class="panel scroll stt"><table><thead><tr><th class="num">#</th>${cols.map(([k,n,f])=>`<th class="${f===0?"":"num"}"><button type="button" class="sortb${k===sk?" on":""}" data-sort="${k}" aria-label="Sort by ${n}">${n}${k===sk?(dir<0?" ▼":" ▲"):""}</button></th>`).join("")}</tr></thead>
   <tbody>${rows.length?rows.map((r,i)=>`<tr${ST.mode!=="tm"?` class="plrow" data-plr="${esc(r.n+"|"+r.gm)}"`:""}><td class="num mute">${i+1}</td>${cols.map(c=>cell(r,c)).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length+1}" class="empty">No stats yet.</td></tr>`}</tbody></table></div>`;
