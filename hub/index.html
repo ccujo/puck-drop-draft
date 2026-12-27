@@ -1609,7 +1609,8 @@ function awardRace(k){
     case "calder":return P(sk.filter(r=>isRookie(r.n,r.ab)),r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
     case "vez":return gk.filter(r=>r.gp>=mng(r)&&r.sa).map(r=>({r,sc:r.svp*1000-r.gaa/100,v:`${p3(r.svp)} SV% · ${f2(r.gaa)} GAA`})).sort((a,b)=>b.sc-a.sc);
     case "jenn":/* the goalie who played the most for the team allowing the fewest goals per game */
-      return st.filter(t=>t.gp).map(t=>{const g=gk.filter(r=>r.gm===t.id&&r.gp>=mng(r)).sort((a,b)=>b.gp-a.gp)[0];return g?{r:g,sc:-t.ga/t.gp,v:`${f2(t.ga/t.gp)} team GA per game`}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+      /* like the NHL: every goalie who played enough games for that team shares it */
+      return st.filter(t=>t.gp).flatMap(t=>gk.filter(r=>r.gm===t.id&&r.gp>=mng(r)).map(g=>({r:g,sc:-t.ga/t.gp,v:`${g.gp} GP · team ${f2(t.ga/t.gp)} GA/GP`}))).sort((a,b)=>b.sc-a.sc||b.r.gp-a.r.gp);
     case "pres":return st.filter(t=>t.gp).map(t=>({id:t.id,sc:t.pp*1000+t.pts,v:`${recStr(t)} · ${p3(t.pp)} P%`})).sort((a,b)=>b.sc-a.sc);
     case "conn":{const PS=statsFor(CUR,"po");return PS.sk.filter(r=>r.gp).map(r=>({r,sc:r.p+r.g/1000,v:`${r.p} PTS · ${r.g} G`})).concat(PS.gk.filter(r=>r.gp).map(r=>({r,sc:2*r.w+2*r.so,v:`${r.w} W · ${r.so} SO · ${p3(r.svp)} SV%`}))).sort((a,b)=>b.sc-a.sc)}
     case "cup":{const f=seriesOf("Final").find(m=>m.won);if(f)return [{id:f.won,sc:1,v:"Won the Final"},{id:f.p.find(x=>x!==f.won),sc:0,v:"Lost in the Final"}];
@@ -1622,10 +1623,10 @@ function awardRace(k){
 const awardLocked=d=>d[5]?seriesOf("Final").some(m=>m.won):seasonOver();
 function awardWinners(){/* locked awards and who won them, for the GM trophy case */
   if(!LG||LG.demo)return [];
-  return AWD.filter(awardLocked).map(d=>{const w=awardRace(d[0])[0];return w?{d,w,gm:w.id||w.r.gm}:null}).filter(Boolean);
+  return AWD.filter(awardLocked).flatMap(d=>{const L=awardRace(d[0]),w=L[0];if(!w)return [];return (d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).map(x=>({d,w:x,gm:x.id||x.r.gm}))});/* Jennings goalies of the same team share it */
 }
 function awardCard(d){
-  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,lock?1:3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
+  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,lock?Math.max(1,list.filter(x=>x.sc===list[0]?.sc&&k==="jenn").length):3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
   const row=(x,i)=>{const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
     return `<li class="${lock&&i===0?"win":""}"><span class="ar">${lock&&i===0?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
       <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(shAb(ab))} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
