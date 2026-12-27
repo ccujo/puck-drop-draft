@@ -1577,7 +1577,7 @@ function renderGMs(){
   const hist=SEASONS.map(S=>{const t=standings(S.n),i=t.findIndex(x=>x.id===id);return{S,t:t[i],i,v:vs(S.n)[id]}});
   const lastTxt=g=>{const w=winner(g)===id;return `${fmt(g.d,g.s!==CUR)}: ${w?"W":g.ot&&!g.po?"OTL":"L"} ${w?ws(g):ls(g)}–${w?ls(g):ws(g)}${g.po?`, ${g.po}`:""}`};
   const rcard=(h,r,why)=>`<div class="rival"><h4>${h}</h4>${r?`${tm(r.op)}<div class="small">${r.w}-${r.l}-${r.o} in ${r.gp} games · ${r.gf}–${r.ga} goals</div><div class="small mute">${why}</div>`:`<div class="empty">Not enough games yet.</div>`}</div>`;
-  const gmOv=`  <div class="rivals">${rcard("Biggest rival",rival,"Most games against each other, all seasons")}${rcard("Nemesis",nem,"Worst record against, min. 3 games")}</div>
+  const gmOv=`
   <div class="cols">
     <div>
       <h3 style="margin-bottom:10px">Head-to-head, all seasons</h3>
@@ -1595,7 +1595,7 @@ function renderGMs(){
     </div>
   `;
   $("v-gms").innerHTML=`
-  <div class="sechead"><div><h2>GM pages</h2><p>Every GM's record, rivalries and trophy case, across all seasons.</p></div></div>
+  <div class="sechead"><div><h2>GM pages</h2><p>Every GM's record, head-to-head and trophy case, across all seasons.</p></div></div>
   <div class="gmpick" role="group" aria-label="Pick a GM">${GMS.map(g=>`<button type="button" data-gm="${g.id}" aria-pressed="${g.id===id}"><img src="${logo(TEAMOF[CUR][g.id])}" alt="">${esc(g.n)}</button>`).join("")}</div>
   <div class="gmhead" style="--tc:${TEAM[ab][1]};--lg:url('${logo(ab)}')"><img src="${logo(ab)}" alt="${esc(TEAM[ab][0])}"><div>
     <h2 style="font-size:clamp(34px,6vw,48px)">${esc(GM[id].n)}</h2><div>${esc(TEAM[ab][0])} this season${dvName?` · ${esc(dvName)}`:""} · ${ord(pos)} in the standings</div>
