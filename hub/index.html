@@ -509,7 +509,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .asgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px;padding:24px 28px}
 .asc{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:#fff;font:inherit;cursor:pointer;min-height:0;text-align:center}
 .asp{display:flex;flex-direction:column;width:100%;max-width:190px;border:2px solid #c9a24a;background:#1a1d22;overflow:hidden}
-.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 30%;background:#2a2e35}.asp img.mugf{object-position:top}.asb{display:flex;justify-content:center;padding:6px 0}.asb{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 70%,#fff) 0,var(--tc) 45%,color-mix(in srgb,var(--tc) 55%,#000) 100%);border-top:1px solid rgba(255,255,255,.25)}
+.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 30%;background:#2a2e35}.asp img.mugf{object-position:top}.asp img.wkp{object-position:50% 20%}.asb{display:flex;justify-content:center;padding:6px 0}.asb{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 70%,#fff) 0,var(--tc) 45%,color-mix(in srgb,var(--tc) 55%,#000) 100%);border-top:1px solid rgba(255,255,255,.25)}
 .asb img{width:72px;height:48px;aspect-ratio:auto;object-fit:contain;background:none;filter:drop-shadow(0 0 1px rgba(255,255,255,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .asf{margin-top:10px;font-size:13px;letter-spacing:.12em;text-transform:uppercase}.asn{font-family:Inter;font-weight:900;font-size:clamp(15px,2vw,22px);text-transform:uppercase;line-height:1.1}
 .aspos{color:#c9a24a;font-weight:800;font-size:14px;margin-top:2px}.asg{font-size:12px;color:#a9adb3;margin-top:2px}
@@ -1728,9 +1728,21 @@ const NOACT=new Set("8471677,8473503,8474102,8474141,8474189,8474568,8474574,847
 function allStarHTML(){
   const T=allStars();if(T[0].length<6)return "";
   const card=({r,pos})=>{const m=mugOf(r.n,r.ab),id=m?m[0].split("/")[2]:"",full=fullName(r.n,r.ab),sp=full.lastIndexOf(" "),tc=TEAM[r.ab]?.[1]||"#333";
-    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?NOACT.has(id)?`<img class="mugf" src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:`<img src="${ACTION(id)}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://assets.nhle.com/mugs/nhl/${m[0]}.png';this.classList.add('mugf')}else this.remove()">`:""}<span class="asb" style="--tc:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
+    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?NOACT.has(id)?`<img class="mugf" data-wiki="${esc(full)}" src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:`<img src="${ACTION(id)}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://assets.nhle.com/mugs/nhl/${m[0]}.png';this.classList.add('mugf')}else this.remove()">`:""}<span class="asb" style="--tc:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
       <span class="asf">${esc(sp>0?full.slice(0,sp):"")}</span><span class="asn">${esc(sp>0?full.slice(sp+1):full)}</span><span class="aspos">${esc(pos)}</span><span class="asg">${esc(GM[r.gm]?.n||"")}</span></button>`};
   return T.filter(t=>t.length===6).map((L,i)=>`<section class="ast"><div class="asl"><div class="asm"><div class="asmi"><span>Puck Drop</span><b>Awards</b><i></i><span class="asy">Season ${CUR}</span></div></div><h2>${i?"Second":"First"}<br> All&#8209;Star<br> Team</h2></div><div class="asgr">${L.map(card).join("")}</div></section>`).join("");
+}
+/* no NHL action shot: look the player up on Wikipedia (free-licence photos) from the visitor's browser, and keep the answer for a week */
+function wikiPhotos(root){
+  root.querySelectorAll("img[data-wiki]").forEach(async img=>{
+    const n=img.dataset.wiki,k="wk:"+n;delete img.dataset.wiki;let url=null;
+    try{const c=JSON.parse(localStorage.getItem(k)||"null");if(c&&Date.now()-c.t<6048e5)url=c.u;
+      else{const r=await fetch("https://en.wikipedia.org/w/api.php?"+new URLSearchParams({action:"query",format:"json",origin:"*",generator:"search",gsrsearch:`"${n}" ice hockey`,gsrlimit:"3",prop:"pageimages|description",piprop:"thumbnail",pithumbsize:"800"}));
+        const P=Object.values((await r.json()).query?.pages||{}).sort((a,b)=>a.index-b.index).find(p=>/hockey/i.test(p.description||"")&&p.thumbnail&&!/\.svg/i.test(p.thumbnail.source));
+        url=P?P.thumbnail.source:"";try{localStorage.setItem(k,JSON.stringify({t:Date.now(),u:url}))}catch(x){}}
+    }catch(x){return}
+    if(url){const im=new Image();im.onload=()=>{img.src=url;img.classList.remove("mugf");img.classList.add("wkp")};im.src=url}
+  });
 }
 /* a player's honours from finished seasons: trophies and All-Star Teams, matched by name */
 function honoursOf(n){
@@ -1761,6 +1773,7 @@ function renderAwards(){
   ${(()=>{const P=recordBook();return P.length?`<div class="sechead" style="margin-top:30px"><div><h2>Record book</h2></div></div><div class="rbg">${P.map(([h,rows])=>`<div class="panel rbp"><h3>${h}</h3>${rows.map(r=>`<div class="rbr"><span class="rbl">${esc(r.h)}</span><b class="rbv">${esc(String(r.v))}</b><div class="rbh">${r.who}</div></div>`).join("")}</div>`).join("")}</div>`:""})()}
   ${mx>0?`<h3 style="margin:26px 0 10px">Cup count</h3>
   <div class="panel">${GMS.filter(g=>champs[g.id]).sort((a,b)=>champs[b.id]-champs[a.id]).map(g=>`<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:6px 0">${esc(g.n)}<div style="height:14px;background:var(--soft);border-radius:99px"><div style="height:100%;width:${champs[g.id]/mx*100}%;background:var(--gold);border-radius:99px"></div></div><b>${champs[g.id]}</b></div>`).join("")}</div>`:""}`;
+  wikiPhotos($("v-awards"));
 }
 
 
