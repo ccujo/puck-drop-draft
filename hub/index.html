@@ -602,8 +602,10 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 <div class="ov" id="ovMore" role="dialog" aria-modal="true" aria-label="More sections"><div class="dlg mored"><a href="#playoffs">Playoffs</a><a href="#moves">Trades</a><a href="#awards">Awards</a><a href="https://nhl-27-connected-franchise.web.app/" id="draftLink2">Draft ↗</a><button type="button" class="ghost" data-close>Close</button></div></div>
 <div class="ov" id="ovSeason" role="dialog" aria-modal="true" aria-labelledby="nsT"><form class="dlg" id="fSeason" novalidate>
   <h3 id="nsT">Start a new season</h3><p class="small mute" id="nsNote" style="margin:0"></p>
+  <div class="chips" role="group" aria-label="Teams for the new season" id="nsMode"><button type="button" data-nsm="keep" aria-pressed="true">Carry over teams</button><button type="button" data-nsm="draft" aria-pressed="false">New draft</button></div>
+  <div id="nsDraftBox" hidden><p class="small" style="margin:0 0 8px">Run the draft on the <a href="https://nhl-27-connected-franchise.web.app/" target="_blank" rel="noopener" id="nsDraftSite">draft site ↗</a>, then enter its code to fill in each GM's team.</p>
   <div class="nsd"><label>Draft code <small class="mute">(optional)</small><input id="nsDraft" autocomplete="off" maxlength="40" placeholder="From the draft site"></label><button type="button" class="sm ghost" id="nsLoad">Use draft</button></div>
-  <p class="small" id="nsDraftMsg" style="margin:0"></p>
+  <p class="small" id="nsDraftMsg" style="margin:0"></p></div>
   <div id="nsRows" class="nsrs"></div>
   <p class="err" id="nsErr" role="alert"></p>
   <div class="acts" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghost" data-close>Cancel</button><button type="submit" id="nsSave">Start season</button></div>
@@ -1830,8 +1832,14 @@ function openNewSeason(){
   $("nsRows").innerHTML=LG.gms.map(g=>`<label class="nsr"><span>${esc(g.n)}</span><select data-nsgm="${g.id}">${teamOpts}</select></label>`).join("");
   LG.gms.forEach(g=>{$("nsRows").querySelector(`[data-nsgm="${g.id}"]`).value=g.team});
   $("nsDraft").value="";$("nsErr").textContent="";$("nsDraftMsg").textContent="";
-  openOv("ovSeason");
+  nsMode("keep");openOv("ovSeason");
 }
+/* keep: every GM keeps their team and drafted roster; draft: teams come from a new draft (or are picked by hand) */
+let NSM="keep";
+function nsMode(m){NSM=m;document.querySelectorAll("#nsMode [data-nsm]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.nsm===m));$("nsDraftBox").hidden=m!=="draft";
+  $("nsNote").textContent=m==="keep"?`Every GM keeps their team and roster for season ${LIVE+1}. Season ${LIVE} stays under the season picker.`:`Pick each GM's team for season ${LIVE+1}, or fill them from the draft code. Season ${LIVE} stays under the season picker.`;
+  $("nsRows").querySelectorAll("[data-nsgm]").forEach(x=>{x.disabled=m==="keep";if(m==="keep")x.value=LG.gms.find(g=>g.id===x.dataset.nsgm).team})}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-nsm]");if(b)nsMode(b.dataset.nsm)});
 /* fill the team picks from a finished draft: GMs are matched by name */
 async function nsFromDraft(){
   const code=$("nsDraft").value.trim();$("nsDraftMsg").textContent="";if(!code||!db)return;
@@ -1853,10 +1861,11 @@ $("fSeason").addEventListener("submit",async e=>{
   if(!confirm(`Start season ${LIVE+1}? Season ${LIVE} is final after this.`))return;
   const L=LG,past={teams:Object.fromEntries(L.gms.map(g=>[g.id,g.team])),fmt:L.fmt||null,po:L.po||null,dv:Object.fromEntries(L.gms.map(g=>[g.id,g.dv??-1]))};
   const doc={name:L.name,gms:L.gms.map(g=>({...g,team:teams[g.id]})),t:L.t,pin:L.pin,fmt:L.fmt||null,po:L.po||null,cur:LIVE+1,sh:[...(L.sh||[]),past]};
-  const draft=$("nsDraft").value.trim();
+  const draft=NSM==="draft"?$("nsDraft").value.trim():"",was=LIVE;/* LIVE moves on as soon as the league doc saves */
   $("nsSave").disabled=true;
   if(db){try{await db.doc(LROOT+"/"+L.code).set(doc)}catch(x){$("nsSave").disabled=false;return $("nsErr").textContent="Couldn't save: you may only have view access."}
-    if(draft){try{await saveRosters(draft,L.code,doc.gms,LIVE+1)}catch(x){}try{await db.doc("drafts/"+draft).update({hub:L.code})}catch(x){}}}
+    if(draft){try{await saveRosters(draft,L.code,doc.gms,was+1)}catch(x){}try{await db.doc("drafts/"+draft).update({hub:L.code})}catch(x){}}
+    else if(NSM==="keep"){try{const rs=await db.collection(LROOT+"/"+L.code+"/rosters").get();await Promise.all(rs.docs.map(d=>[d.id,typeof d.data==="function"?d.data():d.data]).filter(([,x])=>(Number(x?.s)||1)===was).map(([id,x])=>db.doc(LROOT+"/"+L.code+"/rosters/"+id).set({...x,s:was+1})))}catch(x){}}/* rosters carry over with the teams */}
   $("nsSave").disabled=false;
   const N=cleanL(doc,L.code);LEAGUES=LEAGUES.filter(l=>l.code!==L.code).concat(N);closeOv();applyMeta(N);renderAll();
 });
