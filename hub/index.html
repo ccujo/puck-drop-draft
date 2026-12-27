@@ -13,6 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080b10">
 <meta name="claude:search" content="A league hub for an online NHL 27 connected franchise played by a group of friends. It shows standings, power rankings with write-ups, results feed, a trade and transaction log, GM pages with head-to-head rivalries and trophy cases, awards and league records across seasons, a featured game, box scores with three stars, and a sortable stats page for skaters, goalies and teams. Dark rink-side look with NHL team logos, like a sports site for a private league.">
+<link rel="preload" href="../fb.js" as="script"><link rel="preload" href="../config.js" as="script">
+<link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"><link rel="preconnect" href="https://securetoken.googleapis.com">
+<script>/^#(tradesim|ratings|player-)/.test(location.hash)&&document.write('<link rel="preload" href="ratings.json" as="fetch" crossorigin>')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
@@ -650,7 +653,28 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 
 <script src="../config.js"></script>
 <script>window.PD_NO_NAME=true/* the hub never shows visitors' names, so fb.js mustn't ask for one before loading the league */</script>
-<script src="../fb.js"></script>
+<script>/* First visit to a league link: read the league straight from Firestore's REST API while fb.js is still loading,
+   so the page can draw sooner. fb.js then takes over for live updates and saving. Skipped when this phone already
+   has a saved copy of the league. */
+window.PD_BOOT=(async()=>{try{
+  const c=new URLSearchParams(location.search).get("league"),F0=window.PD_FIREBASE;
+  if(!c||c==="demo"||!F0||!window.fetch)return null;
+  try{if(localStorage.getItem("pdc1_"+c+"_L"))return null}catch(e){}
+  const V=v=>"nullValue" in v?null:"booleanValue" in v?v.booleanValue:"integerValue" in v?Number(v.integerValue):"doubleValue" in v?Number(v.doubleValue):"stringValue" in v?v.stringValue:
+    "timestampValue" in v?{seconds:Math.floor(Date.parse(v.timestampValue)/1000),nanoseconds:0}:"mapValue" in v?F(v.mapValue.fields||{}):"arrayValue" in v?(v.arrayValue.values||[]).map(V):
+    "referenceValue" in v?v.referenceValue:"geoPointValue" in v?v.geoPointValue:"bytesValue" in v?v.bytesValue:null;
+  const F=f=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,V(v)]));
+  const a=await(await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+F0.apiKey,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'})).json();
+  if(!a||!a.idToken)return null;
+  const H={headers:{Authorization:"Bearer "+a.idToken}},B="https://firestore.googleapis.com/v1/projects/"+F0.projectId+"/databases/(default)/documents/hub/"+encodeURIComponent(c);
+  const get=async u=>{const r=await fetch(u,H);return r.ok?r.json():null};
+  const list=async col=>{const out=[];let t="";do{const j=await get(B+"/"+col+"?pageSize=300"+(t?"&pageToken="+encodeURIComponent(t):""));if(!j)return null;(j.documents||[]).forEach(d=>out.push([d.name.split("/").pop(),F(d.fields||{})]));t=j.nextPageToken||""}while(t);return out};
+  const [L,games,moves,rosters,box]=await Promise.all([get(B),...["games","moves","rosters","box"].map(list)]);
+  if(!L||!games)return null;
+  return{code:c,L:[[c,F(L.fields||{})]],games,moves:moves||[],rosters:rosters||[],box:box||[]};
+}catch(e){return null}})();
+</script>
+<script src="../fb.js" async></script>
 <script>
 {
 if(location.hostname==="localhost")window.__hubEval=s=>eval(s);/* local testing only */
@@ -2516,7 +2540,8 @@ const cleanPo=p=>p&&PO_N.includes(p.n)&&Array.isArray(p.bo)&&p.bo.length===STAGE
    Every live snapshot is kept in localStorage; the next visit draws from it at once, then the live data replaces it. */
 const CK=(code,c)=>"pdc1_"+code+"_"+c,cacheT={};
 function cacheSave(code,c,s){clearTimeout(cacheT[code+c]);cacheT[code+c]=setTimeout(()=>{try{const v=JSON.stringify(s.docs.map(d=>[d.id,typeof d.data==="function"?d.data():d.data]));localStorage.setItem(CK(code,c),v)}catch(x){try{localStorage.removeItem(CK(code,c))}catch(y){}}},800)}
-function cacheGet(code,c){try{const v=localStorage.getItem(CK(code,c));return v?JSON.parse(v):null}catch(x){return null}}
+let BOOTD=null;/* first visit: the league read straight from the database by the page head (PD_BOOT), before fb.js is ready */
+function cacheGet(code,c){if(BOOTD&&BOOTD.code===code&&BOOTD[c])return BOOTD[c];try{const v=localStorage.getItem(CK(code,c));return v?JSON.parse(v):null}catch(x){return null}}
 function openCached(code){
   const L0=cacheGet(code,"L");if(!L0||!Array.isArray(L0)||!L0[0])return false;const L=cleanL(L0[0][1],code);if(!L)return false;
   if(!LEAGUES.some(l=>l.code===code))LEAGUES=LEAGUES.concat(L);
@@ -2714,6 +2739,10 @@ $("fLeague").addEventListener("submit",async e=>{
   const t=setTimeout(()=>{if(!db)$("dbState").innerHTML=`Still connecting to the league data… <button type="button" class="sm ghost" onclick="location.reload()">Reload</button>`},12000);
   if(pending&&pending!=="demo"&&HOSTED&&openCached(pending)){pending=null;leaguesReady=true}/* draw the saved copy while the live data connects */
   if(/^#(tradesim|ratings|player-)/.test(location.hash))loadRatings();/* start this download now rather than after the league data */
+  if(pending&&pending!=="demo"&&HOSTED&&!LG&&window.PD_BOOT)window.PD_BOOT.then(D=>{if(LG||!D||!pending||D.code!==pending)return;BOOTD=D;
+    if(openCached(D.code)){pending=null;leaguesReady=true;if(db)subscribe()}BOOTD=null});
+  /* fb.js loads alongside the page (async) on the website; wait for it here */
+  await new Promise(r=>{if(window.claude)return r();const el=document.querySelector('script[src$="fb.js"]');if(!el)return r();el.addEventListener("load",r);el.addEventListener("error",r);setTimeout(()=>{if(window.claude)r()},50)});
   try{db=await window.claude?.use?.("db")}catch(x){db=null}
   clearTimeout(t);
   if(!db){$("dbState").innerHTML=off;leaguesReady=true;if(pending==="demo")openLeague("demo",false);renderAll();return}
