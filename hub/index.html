@@ -509,13 +509,14 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .asgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px;padding:24px 28px}
 .asc{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:#fff;font:inherit;cursor:pointer;min-height:0;text-align:center}
 .asp{display:flex;flex-direction:column;width:100%;max-width:190px;border:2px solid #c9a24a;background:#1a1d22;overflow:hidden}
-.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 30%;background:#2a2e35}.asp img.mugf{object-position:top}.asb{display:flex;justify-content:center;padding:6px 0}.asb img{width:40px;height:40px;aspect-ratio:auto;object-fit:contain;background:#fff;border-radius:50%;padding:5px;box-sizing:border-box}
+.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 30%;background:#2a2e35}.asp img.mugf{object-position:top}.asb{display:flex;justify-content:center;padding:6px 0}.asb{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 70%,#fff) 0,var(--tc) 45%,color-mix(in srgb,var(--tc) 55%,#000) 100%);border-top:1px solid rgba(255,255,255,.25)}
+.asb img{width:72px;height:48px;aspect-ratio:auto;object-fit:contain;background:none;filter:drop-shadow(0 0 1px rgba(255,255,255,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .asf{margin-top:10px;font-size:13px;letter-spacing:.12em;text-transform:uppercase}.asn{font-family:Inter;font-weight:900;font-size:clamp(15px,2vw,22px);text-transform:uppercase;line-height:1.1}
 .aspos{color:#c9a24a;font-weight:800;font-size:14px;margin-top:2px}.asg{font-size:12px;color:#a9adb3;margin-top:2px}
 .asc:hover .asn{text-decoration:underline}
 @media(max-width:700px){.ast{grid-template-columns:minmax(0,1fr)}.asl{flex-direction:row;border-right:0;border-bottom:6px double #c9a24a;padding:18px 14px;gap:18px}.asm{width:96px;height:96px;margin:14px}.asmi span{font-size:8px;letter-spacing:.16em}.asmi b{font-size:19px}.asmi i{width:70px}.asmi .asy{font-size:11px}.asl h2{font-size:28px;text-align:left}.asl h2 br{display:none}
- .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:30px;height:30px;padding:4px}}
- .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:30px;height:30px;padding:4px}}
+ .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:44px;height:30px}}
+ .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:44px;height:30px}}
 .ast+.ast{margin-top:16px}
 .hon{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.honr{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .honr img{width:40px;height:40px;object-fit:contain}.honr span{display:flex;flex-direction:column}.honr small{color:var(--mute)}.hst{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#111;color:#c9a24a;font-size:20px}
@@ -1727,7 +1728,7 @@ const NOACT=new Set("8471677,8473503,8474102,8474141,8474189,8474568,8474574,847
 function allStarHTML(){
   const T=allStars();if(T[0].length<6)return "";
   const card=({r,pos})=>{const m=mugOf(r.n,r.ab),id=m?m[0].split("/")[2]:"",full=fullName(r.n,r.ab),sp=full.lastIndexOf(" "),tc=TEAM[r.ab]?.[1]||"#333";
-    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?NOACT.has(id)?`<img class="mugf" src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:`<img src="${ACTION(id)}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://assets.nhle.com/mugs/nhl/${m[0]}.png';this.classList.add('mugf')}else this.remove()">`:""}<span class="asb" style="background:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
+    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?NOACT.has(id)?`<img class="mugf" src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:`<img src="${ACTION(id)}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://assets.nhle.com/mugs/nhl/${m[0]}.png';this.classList.add('mugf')}else this.remove()">`:""}<span class="asb" style="--tc:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
       <span class="asf">${esc(sp>0?full.slice(0,sp):"")}</span><span class="asn">${esc(sp>0?full.slice(sp+1):full)}</span><span class="aspos">${esc(pos)}</span><span class="asg">${esc(GM[r.gm]?.n||"")}</span></button>`};
   return T.filter(t=>t.length===6).map((L,i)=>`<section class="ast"><div class="asl"><div class="asm"><div class="asmi"><span>Puck Drop</span><b>Awards</b><i></i><span class="asy">Season ${CUR}</span></div></div><h2>${i?"Second":"First"}<br> All&#8209;Star<br> Team</h2></div><div class="asgr">${L.map(card).join("")}</div></section>`).join("");
 }
