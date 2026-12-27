@@ -168,7 +168,7 @@ tr.cut td{border-bottom:2px dashed var(--red)}
 .ltabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;margin-bottom:14px}
 .ltabs button{flex:none;background:none;color:var(--mute);border-radius:0;font-weight:600;font-size:15px;padding:10px 18px;box-shadow:none}
 .ltabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--red)}
-.ltabs.big button{font-family:Inter;font-size:20px;font-weight:700}
+.pltabs{margin:0 calc(50% - 50vw) 16px;padding:0 max(12px,calc(50vw - 50% + 0px));background:#000;border-bottom:1px solid #222;justify-content:flex-start}.pltabs button{color:rgba(255,255,255,.75)}.pltabs button[aria-selected=true]{color:#fff;box-shadow:inset 0 -4px 0 #fff}.ltabs.big button{font-family:Inter;font-size:20px;font-weight:700}
 .lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .lcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:4px;align-content:start}
 .lcard header{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -374,7 +374,7 @@ body>footer{background:#000;color:#bbb;border:0}
 .pvh{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}.pvh div{display:grid;justify-items:center;gap:2px}.pvh img{width:64px;height:48px;object-fit:contain}.pvh span{font-size:13px;color:var(--mute)}.pvh strong{font-size:30px;font-weight:800}
 /* player page */
 main:has(#v-player:not([hidden])){padding-top:0}
-.pbn{margin:0 calc(50% - 50vw) 18px;background:linear-gradient(100deg,var(--tc) 0,var(--tc) 40%,#000 120%);color:#fff;overflow:hidden}
+.pbn{margin:0 calc(50% - 50vw) 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 85%,#000) 0,color-mix(in srgb,var(--tc) 45%,#000) 60%,#050608 100%);color:#fff;overflow:hidden;position:relative;isolation:isolate}.pbn::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(255,255,255,.07) 1.2px,transparent 1.6px) 0 0/9px 9px;-webkit-mask:linear-gradient(180deg,#000,transparent 85%);mask:linear-gradient(180deg,#000,transparent 85%)}.pbn::after{content:"";position:absolute;z-index:-1;right:-6%;top:50%;width:min(60vw,560px);aspect-ratio:1;transform:translateY(-50%);background:var(--lg) center/contain no-repeat;opacity:.09;filter:grayscale(1) brightness(2)}.pbn+.pltabs{margin-top:-18px}
 .pbw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:end;padding-top:22px}
 .pbh img{width:170px;height:170px;object-fit:cover;object-position:top;display:block}.pbh .hs{width:150px;height:150px;margin-bottom:14px}
 .pbt{padding-bottom:20px;display:grid;gap:4px}.pf{font-size:20px;font-weight:500}.pln{font-size:clamp(32px,6vw,52px);font-weight:900;line-height:1}
@@ -387,7 +387,7 @@ main:has(#v-player:not([hidden])){padding-top:0}
 .psec{margin-top:26px}.psec h2{font-size:24px;margin-bottom:10px}.psh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.psh h2{margin:0;flex:1}.psh select{width:auto}
 .seg{display:inline-flex;border:1px solid #c9cdd2;border-radius:6px;overflow:hidden}.seg button{background:#fff;color:var(--ink);border-radius:0;min-height:34px;padding:4px 14px;font-size:13px}.seg button[aria-pressed=true]{background:#111;color:#fff}
 .pt td,.pt th{padding:8px 8px;font-size:13px}.pt .nw{white-space:nowrap}.pt td small{display:block}.pt tr.tot td{font-weight:800;background:#f3f4f5}.pt tr.sea td{font-weight:700}
-@media(max-width:700px){.pbw{grid-template-columns:auto minmax(0,1fr);gap:12px}.pbl{display:none}.pbh img{width:110px;height:110px}.pbh .hs{width:96px;height:96px}.psum{grid-template-columns:repeat(4,minmax(0,1fr))}.psl{grid-column:1/-1}.psc b{font-size:22px}}
+@media(max-width:700px){.pbw{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"t t" "h l";gap:6px 12px;padding-top:18px}.pbt{grid-area:t;padding-bottom:4px}.pbh{grid-area:h}.pbl{grid-area:l;justify-self:end;align-self:center;width:92px;height:80px;margin-right:4px}.pbh img{width:150px;height:150px}.pbh .hs{width:110px;height:110px}.pbn::after{top:auto;bottom:-10%;transform:none;width:90vw;right:-25%}.pltabs{justify-content:space-around}.pltabs button{padding:12px 10px}.psum{grid-template-columns:repeat(4,minmax(0,1fr))}.psl{grid-column:1/-1}.psc b{font-size:22px}}
 
 .awds{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
 .awd{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
@@ -518,8 +518,8 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
  .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:44px;height:30px}}
  .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:44px;height:30px}}
 .ast+.ast{margin-top:16px}
-.hon{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.honr{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-.honr img{width:40px;height:40px;object-fit:contain}.honr span{display:flex;flex-direction:column}.honr small{color:var(--mute)}.hst{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#111;color:#c9a24a;font-size:20px}
+.hon{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.honr{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;padding:0 0 12px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;color:inherit;}.hpic{display:grid;place-items:center;width:100%;height:150px;background:#000;position:relative;margin-bottom:6px}.hpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hpst{font-style:normal;font-size:64px;color:#c9a54a}.honr b{font-size:14px;line-height:1.25;padding:0 8px}.hgm{display:flex;align-items:center;gap:6px;font-size:13px}.hgm img{width:24px;height:16px;object-fit:contain}.honr small{color:var(--mute,#6b7280);font-size:12px}@media(max-width:600px){.hon{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.honr{padding-bottom:8px;gap:3px}.hpic{height:96px;margin-bottom:4px}.hpst{font-size:40px}.honr b{font-size:11.5px;padding:0 4px}.hgm{font-size:11px;gap:4px}.hgm img{width:18px;height:12px}.honr small{font-size:10.5px}}
+.hst{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#111;color:#c9a24a;font-size:20px}
 </style>
 </head>
 <body>
@@ -1085,7 +1085,7 @@ function renderPlayer(n,gm){
   <button type="button" class="ghost" data-plclose>Close</button>`;
 }
 /* ---------- player page (NHL.com style) ---------- */
-let PLKEY="",PLPO="",PLSEA=0,BIO=null,bioLoading=false;
+let PLKEY="",PLTAB="stats",PLTABK="",PLPO="",PLSEA=0,BIO=null,bioLoading=false;
 function loadBios(){if(BIO||bioLoading)return;bioLoading=true;fetch("bios.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{BIO=d||{};if(!$("v-player").hidden)renderPlayerPage();if(!$("v-awards").hidden)renderAwards()})}
 /* every game this player appeared in, for any GM (rosters change each season) */
 function logAll(n){
@@ -1110,7 +1110,7 @@ function renderPlayerPage(){
   const age=bio?.[4]?(()=>{const b=new Date(bio[4]),t=new Date();let a=t.getFullYear()-b.getFullYear();if(t<new Date(t.getFullYear(),b.getMonth(),b.getDate()))a--;return a})():null;
   /* game overall from the drafted roster (this GM's first, in case the player was traded); live season only */
   const ovr=CUR===LIVE?[gm,...Object.keys(ROST)].map(id=>ROST[id]?.find(q=>q.n===n)?.o).find(Boolean):0;
-  const meta=[bio?.[0]!=null?"#"+bio[0]:"",pos,ovr?"Overall: "+ovr:"",age!=null?"Age: "+age:"",bio?.[2]?`${Math.floor(bio[2]/12)}′${bio[2]%12}″`:"",bio?.[3]?bio[3]+" lb":"",bio?.[5]?(isG?"Catches: ":"Shoots: ")+bio[5]:""].filter(Boolean).join(" · ");
+  const meta=[bio?.[0]!=null?"#"+bio[0]:"",pos,ovr?"Overall: "+ovr:"",bio?.[9]?"Salary: $"+(+(bio[9]/1e6).toFixed(3)).toFixed(Math.max(1,String(+(bio[9]/1e6).toFixed(3)).split(".")[1]?.length||0))+"M":"",age!=null?"Age: "+age:"",bio?.[2]?`${Math.floor(bio[2]/12)}′${bio[2]%12}″`:"",bio?.[3]?bio[3]+" lb":"",bio?.[5]?(isG?"Catches: ":"Shoots: ")+bio[5]:""].filter(Boolean).join(" · ");
   const born=bio?.[4]?`Born ${fmt(bio[4],true)}${bio[6]?`, ${esc(bio[6])}`:""}${bio[7]?`, ${esc(bio[7])}`:""}`:"";
   const dash=`<span class="mute">–</span>`,v=(x,f=y=>y)=>x==null?dash:f(x);
   const reg=LALL.filter(x=>!x.g.po),seaL=x=>x.g.s===CUR;
@@ -1141,17 +1141,19 @@ function renderPlayerPage(){
   const glog=[...mine].filter(x=>x.g.s===PLSEA&&pick(x)).reverse();
   const tog=`<div class="seg" role="group" aria-label="Regular season or playoffs"><button type="button" data-plpo="" aria-pressed="${PLPO!=="po"}">Regular Season</button><button type="button" data-plpo="po" aria-pressed="${PLPO==="po"}">Playoffs</button></div>`;
   const tc=TEAM[ab][1];
+  if(PLTABK!==PLKEY){PLTABK=PLKEY;PLTAB="stats"}
+  const accH=(()=>{const H=honoursOf(n);return H.length?`<section class="psec"><div class="hon">${H.map(h=>`<div class="honr"><span class="hpic">${h.img?`<img src="${NHLIMG+h.img}.png" alt="" loading="lazy" onerror="this.remove()">`:`<i class="hpst">★</i>`}</span><b>${esc(h.t)}</b>${h.gm&&GM[h.gm]?`<span class="hgm">${h.ab?`<img src="${logo(h.ab)}" alt="">`:""}${esc(GM[h.gm].n)}</span>`:""}<small>Season ${h.s}</small></div>`).join("")}</div></section>`:""})(),hasAcc=accH!=="";
   $("v-player").innerHTML=`
-  <div class="pbn" style="--tc:${tc}"><div class="wrap pbw">
+  <div class="pbn" style="--tc:${tc};--lg:url('${logo(ab)}')"><div class="wrap pbw">
     <div class="pbh">${m?`<img src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" onerror="this.remove()">`:headHTML(n,ab)}</div>
     <div class="pbt">${first?`<span class="pf">${esc(first)}</span>`:""}<span class="pln">${esc(last)}</span>
       <div class="pbm">${esc(meta)}</div>${born?`<div class="pbm">${born}</div>`:""}
       <div class="pbm"><button type="button" class="lk lkw" data-gmgo="${gm}">${esc(GM[gm].n)} · ${esc(TEAM[ab][0])}</button></div></div>
     <img class="pbl" src="${logo(ab)}" alt="${esc(TEAM[ab][0])}">
   </div></div>
-  ${!mine.length?`<p class="empty">No games with a box score yet.</p>`:`
+  ${hasAcc?`<div class="ltabs big pltabs" role="tablist">${[["stats","Stats"],["acc","Accomplishments"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${PLTAB===k}" data-plt="${k}">${t}</button>`).join("")}</div>`:""}
+  ${hasAcc&&PLTAB==="acc"?accH:!mine.length?`<p class="empty">No games with a box score yet.</p>`:`
   <div class="psums">${box(`Season ${CUR}`,seasonA,ranks)}${box("Career",careerA)}</div>
-  ${(()=>{const H=honoursOf(n);return H.length?`<section class="psec"><h2>Awards</h2><div class="hon">${H.map(h=>`<div class="honr">${h.img?`<img src="${NHLIMG+h.img}.png" alt="" loading="lazy" onerror="this.remove()">`:`<span class="hst">★</span>`}<span><b>${esc(h.t)}</b><small>Season ${h.s}</small></span></div>`).join("")}</div></section>`:""})()}
   <section class="psec"><h2>Last 5 Games</h2><div class="panel scroll"><table class="pt"><thead><tr><th>Date</th><th>Matchup</th>${isG?glH:skH}</tr></thead><tbody>${last5.map(logRow).join("")}${totRow("Last 5 Totals",l5)}</tbody></table></div></section>
   <section class="psec"><div class="psh"><h2>Career Stats</h2>${tog}</div>${groups.length?`<div class="panel scroll"><table class="pt"><thead><tr><th>Season</th><th>GM</th>${carH}</tr></thead><tbody>${groups.map((gr,ix)=>`${ix&&groups[ix-1].s===gr.s||!split(gr.s)?"":`<tr class="sea"><td class="nw">Season ${gr.s}</td><td class="nw">Total</td>${carC(agg(groups.filter(z=>z.s===gr.s).flatMap(z=>z.L)))}</tr>`}<tr><td class="nw">${split(gr.s)?"":`Season ${gr.s}`}</td><td class="nw"><span class="tm"><img src="${logo(TEAMOF[gr.s][gr.gm])}" alt=""><span>${esc(GM[gr.gm].n)}</span></span></td>${carC(agg(gr.L))}</tr>`).join("")}${new Set(groups.map(z=>z.s)).size>1&&allA?`<tr class="tot"><td colspan="2">Career Totals</td>${carC(allA)}</tr>`:""}</tbody></table></div>`:`<p class="empty">No ${PLPO==="po"?"playoff":"regular season"} games yet.</p>`}</section>
   <section class="psec"><div class="psh"><h2>Game Logs</h2>${seas.length>1?`<select id="plSea" aria-label="Season">${seas.map(x=>`<option value="${x}"${x===PLSEA?" selected":""}>Season ${x}</option>`).join("")}</select>`:""}${tog}</div>${glog.length?`<div class="panel scroll"><table class="pt"><thead><tr><th>Date</th><th>Matchup</th>${isG?glH:skH}</tr></thead><tbody>${glog.map(logRow).join("")}</tbody></table></div>`:`<p class="empty">No ${PLPO==="po"?"playoff":"regular season"} games yet.</p>`}</section>`}`;
@@ -1749,8 +1751,8 @@ function wikiPhotos(root){
 function honoursOf(n){
   if(!LG)return [];const out=[];
   for(const S of SEASONS)inSeason(S.n,()=>{if(!seasonOver())return;
-    allStars().forEach((L,i)=>{if(L.some(x=>x.r.n===n))out.push({s:S.n,t:`${i?"Second":"First"} Team All-Star`})});
-    AWD.filter(awardLocked).forEach(d=>{const L=awardRace(d[0]),w=L[0];if(!w||!w.r)return;(d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).forEach(x=>{if(x.r.n===n)out.push({s:S.n,t:d[1],img:d[2]})})})});
+    allStars().forEach((L,i)=>{if(L.some(x=>x.r.n===n)){const x=L.find(x=>x.r.n===n);out.push({s:S.n,t:`${i?"Second":"First"} Team All-Star`,gm:x.r.gm,ab:x.r.ab})}});
+    AWD.filter(awardLocked).forEach(d=>{const L=awardRace(d[0]),w=L[0];if(!w||!w.r)return;(d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).forEach(x=>{if(x.r.n===n)out.push({s:S.n,t:d[1],img:d[2],gm:x.r.gm,ab:x.r.ab})})})});
   return out.sort((a,b)=>b.s-a.s);
 }
 function renderAwards(){
@@ -1932,6 +1934,8 @@ function seasonPicker(){
   const show=!!LG&&LIVE>1;el.hidden=!show;$("sbar").hidden=!show;if(LG)$("seasonLbl").hidden=show;
   if(show)el.innerHTML=el2.innerHTML=SEASONS.slice().reverse().map(x=>`<option value="${x.n}"${x.n===CUR?" selected":""}>Season ${x.n}${x.n===LIVE?" (now)":""}</option>`).join("");
 }
+/* player page tabs: Stats, Accomplishments (Curtis) */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-plt]");if(!b)return;PLTAB=b.dataset.plt;renderPlayerPage()});
 document.addEventListener("change",e=>{if(e.target.id==="seasonSel"||e.target.id==="seasonSel2"){setView(+e.target.value);renderAll()}});
 /* run fn as if season n were on screen, then put everything back */
 function inSeason(n,fn){const k=[CUR,FMT,DIV,POC];CUR=n;if(LG.demo)try{return fn()}finally{[CUR,FMT,DIV,POC]=k}const H=n===LIVE?null:(LG.sh||[])[n-1];FMT=H?H.fmt||null:LG.fmt||null;DIV=H?{...(H.dv||{})}:Object.fromEntries(LG.gms.map(g=>[g.id,g.dv??-1]));POC=H?H.po||null:LG.po||null;try{return fn()}finally{[CUR,FMT,DIV,POC]=k}}
