@@ -488,9 +488,12 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .rbh{display:grid;gap:3px}.rbw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}.rbw>.lk,.rbw>small:last-child{margin-left:auto;font-size:12px;color:var(--mute)}
 .rbw .tm img{width:24px;height:16px;object-fit:contain;margin-right:4px;vertical-align:-3px}
 @media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) 40px;}.rbh{grid-column:1/-1}}
-.htr{display:block;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;text-decoration:none}
-.htr:hover{border-color:#bbb}.htr-h{display:flex;align-items:baseline;gap:8px}.htr-h b{font-size:13px;text-transform:uppercase;letter-spacing:.05em}.htr-h small{color:var(--mute);margin-left:auto}
-.htr .swap{margin-top:8px}
+#gowCard:has(.car){padding-bottom:12px}
+.car{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -20px;outline:none}
+.car::-webkit-scrollbar{display:none}.sld{scroll-snap-align:start;padding:0 20px;min-width:0}
+.sld .swap{margin-top:14px}.btnl{display:inline-block;margin-top:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:600;font-size:14px}
+.cdots{display:flex;justify-content:center;gap:8px;margin-top:12px}.cdots button{width:8px;height:8px;padding:0;border-radius:99px;border:0;background:#ccc;min-height:0}
+.cdots button[aria-current]{background:#111;width:22px}
 </style>
 </head>
 <body>
@@ -524,7 +527,6 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
     <h1 id="heroTitle">League hub</h1>
     <p id="heroText">Standings, power rankings, trades, rivalries and records for the league.</p>
     <div class="kpis" id="kpis"></div>
-    <div id="heroTrade"></div>
   </div>
   <div class="gow" id="gowCard" aria-live="polite"></div>
 </div></section>
@@ -1240,12 +1242,28 @@ function renderHero(){
   $("heroTitle").textContent=LG.name;/* standings already show who leads, so the hero only names the league */
   $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:"";$("heroText").hidden=!none;
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
-  {const t=allMoves().find(m=>m.k==="trade"&&m.gm2);/* latest trade this season */
-   $("heroTrade").innerHTML=t?`<a class="htr" href="#moves"><div class="htr-h"><b>Latest trade</b><small>${fmt(t.d)}</small></div><div class="swap"><div>${tm(t.gm)}<b>Gets</b>${moveLines(t.gets,true)}</div><div>${tm(t.gm2)}<b>Gets</b>${moveLines(t.gives,true)}</div></div></a>`:"";}
   const spot=!playoffs().length&&spotOn();
-  if(spot&&$("gowCard").querySelector(".spot"))return;/* keep the clip playing when new data comes in */
-  $("gowCard").innerHTML=spot?spotHTML():playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
+  /* slideshow, at most 4 slides: the clip, bracket or featured game first, then trades and other games, newest first */
+  const S=[],tr=allMoves().filter(m=>m.k==="trade"&&m.gm2),gs=resultsList().filter(x=>!x.po&&x.id!==g?.id);
+  S.push(spot?["spot",spotHTML()]:playoffs().length?["bk",bracketHTML()]:g?["g"+g.id,gowHTML(g,`Featured game · last ${RECENT} results`)]:["none",`<p>No games logged yet this season.</p>`]);
+  for(let i=0;i<4;i++){if(tr[i])S.push(["t"+tr[i].id,tradeSlide(tr[i])]);if(gs[i])S.push(["g"+gs[i].id,gowHTML(gs[i],"Latest result")])}
+  S.length=Math.min(4,S.length);
+  const key=S.map(x=>x[0]).join(),el=$("gowCard");
+  if(el.dataset.key===key)return;/* same slides: keep the clip playing and the slide on screen */
+  el.dataset.key=key;
+  el.innerHTML=S.length<2?S[0][1]:`<div class="car" tabindex="0" aria-roledescription="carousel">${S.map((x,i)=>`<div class="sld" aria-roledescription="slide" aria-label="${i+1} of ${S.length}">${x[1]}</div>`).join("")}</div><div class="cdots">${S.map((x,i)=>`<button type="button" data-cdot="${i}" aria-label="Slide ${i+1}"${i?"":` aria-current="true"`}></button>`).join("")}</div>`;
+  carStart();
 }
+function tradeSlide(t){return `<span class="tag">Trade · ${fmt(t.d)}</span><div class="swap">${[[t.gm,t.gets],[t.gm2,t.gives]].map(([id,x])=>`<div>${tm(id)}<b>Gets</b>${moveLines(x,true)}</div>`).join("")}</div><a class="sm ghost btnl" href="#moves">All trades</a>`}
+/* slideshow: swipe or tap the dots; moves on every 5 seconds, and waits while someone touches it or a clip plays */
+let carT=null,carHold=0;
+function carStart(){clearInterval(carT);const c=document.querySelector("#gowCard .car");if(!c)return;
+  const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
+  c.onscroll=()=>{const i=idx();document.querySelectorAll("#gowCard [data-cdot]").forEach((b,k)=>k===i?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"))};
+  ["pointerdown","wheel","focusin","mouseenter"].forEach(ev=>c.addEventListener(ev,()=>carHold=Date.now()+8000,{passive:true}));
+  carT=setInterval(()=>{if(!c.isConnected)return clearInterval(carT);if(Date.now()<carHold||document.hidden||c.closest("[hidden]"))return;const v=c.querySelector("video");if(v&&!v.paused)return;
+    const n=c.children.length;c.scrollTo({left:((idx()+1)%n)*c.clientWidth,behavior:"smooth"})},5000)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cdot]");if(!b)return;const c=document.querySelector("#gowCard .car");carHold=Date.now()+8000;c.scrollTo({left:+b.dataset.cdot*c.clientWidth,behavior:"smooth"})});
 /* playoff bracket: shown in the hero once any playoff game is logged */
 function bracketHTML(){
   const po=playoffs(),first=Math.min(POC?poFirst(POC.n):STAGES.length-1,STAGES.findIndex(st=>po.some(x=>x.po===st))),rounds=STAGES.slice(first);
