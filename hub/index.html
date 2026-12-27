@@ -495,7 +495,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .tsw{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:12px;background:var(--soft);border-radius:10px;padding:10px 12px}
 .tsw>div{min-width:0;display:grid;gap:6px;align-content:start}.tsw>div+div{border-left:1px solid var(--line);padding-left:14px}
 .tsh{display:flex;align-items:center;gap:6px;margin-bottom:2px}.tsh img{width:28px;height:20px;object-fit:contain}.tsh b{font-size:15px}.tsh small{color:var(--mute)}
-.tsp{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}.tsp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tsn{width:32px;height:32px;border-radius:50%;background:#ddd;flex:none}.btnl{display:inline-block;margin-top:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:600;font-size:14px}
+.tsp{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}.tsp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tso{margin-left:auto;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;flex:none;padding-left:6px}@media(max-width:560px){.tso{display:none}}/* no room beside the name on phones */.tsn{width:32px;height:32px;border-radius:50%;background:#ddd;flex:none}.btnl{display:inline-block;margin-top:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:600;font-size:14px}
 .cdots{display:flex;justify-content:center;gap:8px;margin-top:12px}.cdots button{width:8px;height:8px;padding:0;border-radius:99px;border:0;background:#ccc;min-height:0}
 .cdots button[aria-current]{background:#111;width:22px}
 .ast{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);margin-top:22px;background:#08090b;border:2px solid #c9a24a;border-radius:6px;color:#fff;overflow:hidden}
@@ -1275,7 +1275,7 @@ function renderHero(){
   S.push(spot?["spot",spotHTML()]:playoffs().length?["bk",bracketHTML()]:g?["g"+g.id,gowHTML(g,`Featured game · last ${RECENT} results`)]:["none",`<p>No games logged yet this season.</p>`]);
   for(let i=0;i<4;i++){if(tr[i])S.push(["t"+tr[i].id,tradeSlide(tr[i])]);if(gs[i])S.push(["g"+gs[i].id,gowHTML(gs[i],"Latest result")])}
   S.length=Math.min(4,S.length);
-  const key=S.map(x=>x[0]).join(),el=$("gowCard");
+  const key=S.map(x=>x[0]).join()+"|"+Object.keys(ROST).length,el=$("gowCard");/* rosters arrive later and bring the overalls */
   if(el.dataset.key===key)return;/* same slides: keep the clip playing and the slide on screen */
   el.dataset.key=key;
   el.innerHTML=S.length<2?S[0][1]:`<div class="car" tabindex="0" aria-roledescription="carousel">${S.map((x,i)=>`<div class="sld" aria-roledescription="slide" aria-label="${i+1} of ${S.length}">${x[1]}</div>`).join("")}</div><div class="cdots">${S.map((x,i)=>`<button type="button" data-cdot="${i}" aria-label="Slide ${i+1}"${i?"":` aria-current="true"`}></button>`).join("")}</div>`;
@@ -1286,7 +1286,7 @@ function tradeSlide(t){
   if(!MUGFULL)moveLines("");
   const pl=(txt,gm)=>String(txt||"").split(/,\s*/).map(x=>x.trim()).filter(Boolean).map(x=>{const w=x.replace(/[()]/g," ").trim().split(/\s+/);let f=null;for(let len=Math.min(4,w.length);len>1&&!f;len--)for(let i=0;i+len<=w.length&&!f;i++)f=MUGFULL.get(w.slice(i,i+len).join(" "));
     const tag=f?`button type="button" data-pl="${esc(f[0]+"|"+gm)}"`:"div";
-    return `<${tag} class="tsp">${f?headHTML(f[0],f[1],"hs hsm"):`<i class="tsn"></i>`}<span>${esc(f?f[0]:x[0].toUpperCase()+x.slice(1))}</span></${tag.split(" ")[0]}>`}).join("");
+    return `<${tag} class="tsp">${f?headHTML(f[0],f[1],"hs hsm"):`<i class="tsn"></i>`}<span>${esc(f?f[0]:x[0].toUpperCase()+x.slice(1))}</span>${(()=>{const o=f&&Object.values(ROST).flat().find(q=>q&&q.n===f[0])?.o;return o?`<em class="tso">${o}</em>`:""})()}</${tag.split(" ")[0]}>`}).join("");
   return `<span class="tag">Trade · ${fmt(t.d)}</span><div class="tsw">${[[t.gm,t.gets],[t.gm2,t.gives]].map(([id,x])=>`<div><div class="tsh"><img src="${logo(abOf(id))}" alt=""><b>${esc(GM[id].n)}</b><small>gets</small></div>${pl(x,id)}</div>`).join("")}</div><a class="sm ghost btnl" href="#moves">All trades</a>`}
 /* slideshow: swipe or tap the dots; moves on every 5 seconds, and waits while someone touches it or a clip plays */
 let carT=null,carHold=0;
