@@ -481,6 +481,13 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .mst{grid-column:2;font-size:13px;font-weight:700;color:var(--ink)}.mst.big{color:var(--red)}
 .pob{margin-bottom:16px}
 @media(max-width:700px){.pob .bk{grid-template-columns:repeat(var(--cols),minmax(165px,1fr));overflow-x:auto;padding-bottom:6px}.pob .bk-t span{font-size:16px}}
+.rbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;align-items:start}
+.rbp h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+.rbr{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1.7fr);gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.rbl{font-weight:600}.rbv{font-size:20px;line-height:1.1;text-align:right;font-variant-numeric:tabular-nums}
+.rbh{display:grid;gap:3px}.rbw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}.rbw>.lk,.rbw>small:last-child{margin-left:auto;font-size:12px;color:var(--mute)}
+.rbw .tm img{width:24px;height:16px;object-fit:contain;margin-right:4px;vertical-align:-3px}
+@media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) 40px;}.rbh{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -1532,24 +1539,29 @@ function renderGMs(){
   ${gmTab==="sched"?gmSched(id):gmTab==="stats"?plTbl:gmOv}</div>`;
 }
 
-/* player records, all seasons, regular season and playoffs, from box scores (shootout goals never count) */
-function playerRecords(){
-  const gs=allGames().concat(EXTRA.filter(g=>g.po)).sort(byDay),L=[],GL=[],run={},best={};
+/* record book: player single-game and season records, and team single-game records, all seasons, regular season and playoffs, from box scores (shootout goals never count) */
+function recordBook(){
+  const gs=allGames().concat(EXTRA.filter(g=>g.po)).sort(byDay),L=[],GL=[],TM=[],run={},best={};
   for(const g of gs){const B=boxOf(g);if(!B)continue;
-    for(const t of ["a","h"]){const id=g[t],ab=TEAMOF[g.s]?.[id];if(!ab)continue;
-      for(const x of B.sk[t]||[]){const p=(x.g||0)+(x.a||0),k=x.n+"|"+id;L.push({n:x.n,gm:id,ab,g,G:x.g||0,A:x.a||0,P:p});
-        if(p>0){const r=run[k]=run[k]&&run[k].s===g.s?run[k]:{s:g.s,len:0,from:g};r.len++;r.to=g;if(!best[k]||r.len>best[k].len)best[k]={n:x.n,gm:id,ab,len:r.len,from:r.from,to:g}}else delete run[k]}
-      const opp=t==="a"?rgh(g):rga(g),Gk=(B.gl[t]||[]).filter((k,i)=>i===0||k.sa||k.toi);
-      Gk.forEach(k=>GL.push({n:k.n,gm:id,ab,g,SV:k.sv||0,SO:Gk.length===1&&opp===0&&k.sa>0}))}}
+    for(const [i,t] of [[0,"a"],[1,"h"]]){const id=g[t],ab=TEAMOF[g.s]?.[id];if(!ab)continue;const T=B.team||{},o=1-i;
+      TM.push({gm:id,ab,g,S:T.shots?.[i],SA:T.shots?.[o],H:T.hits?.[i],PIM:T.pim?.[i],PPG:T.pp?.[i]?.[0],GF:t==="a"?rga(g):rgh(g)});
+      for(const x of B.sk[t]||[]){const p=(x.g||0)+(x.a||0),k=x.n+"|"+id;L.push({n:x.n,gm:id,ab,g,G:x.g||0,A:x.a||0,P:p,S:x.s,PPG:x.ppg,PIM:x.pim,H:x.hit});
+        if(p>0){const r=run[k]=run[k]&&run[k].s===g.s?run[k]:{s:g.s,len:0,from:g};r.len++;if(!best[k]||r.len>best[k].len)best[k]={n:x.n,gm:id,ab,len:r.len,from:r.from,to:g}}else delete run[k]}
+      for(const k of (B.gl[t]||[]).filter((k,j)=>j===0||k.sa||k.toi))GL.push({n:k.n,gm:id,ab,g,SV:k.sv||0})}}
   if(!L.length)return [];
-  const line=(x,v)=>`<div class="prl">${plBtn(x.n,x.gm,esc(fullName(x.n,x.ab)))} <small class="mute">${esc(GM[x.gm]?.n||"")}</small><button type="button" class="lk" data-box="${esc(x.g.id)}">${fmt(x.g.d,true)}${x.g.po?" · "+esc(x.g.po):""}</button></div>`;
-  const top=(arr,k,h)=>{const m=Math.max(0,...arr.map(x=>x[k]));if(!m)return null;const w=arr.filter(x=>x[k]===m);return{h,v:m,body:w.slice(0,3).map(x=>line(x)).join("")+(w.length>3?`<small class="mute">and ${w.length-3} more</small>`:"")}};
-  const R=[top(L,"P","Most points in a game"),top(L,"G","Most goals in a game"),top(L,"A","Most assists in a game"),top(GL,"SV","Most saves in a game")];
+  const date=g=>`<button type="button" class="lk" data-box="${esc(g.id)}">${fmt(g.d,true)}${g.po?" · "+esc(g.po):""}</button>`;
+  const who=x=>x.n?`${plBtn(x.n,x.gm,esc(fullName(x.n,x.ab)))} <small class="mute">${esc(GM[x.gm]?.n||"")}</small>`:`<span class="tm"><img src="${logo(x.ab)}" alt="">${esc(GM[x.gm]?.n||"")}</span>`;
+  const more=n=>n>0?`<small class="mute">and ${n} more</small>`:"";
+  const top=(arr,k,h,lo)=>{const v=arr.map(x=>x[k]).filter(v=>v!=null&&(lo||v>0));if(!v.length)return null;const m=lo?Math.min(...v):Math.max(...v),w=arr.filter(x=>x[k]===m);return{h,v:m,who:w.slice(0,3).map(x=>`<div class="rbw">${who(x)}${date(x.g)}</div>`).join("")+more(w.length-3)}};
+  const season=(k,h,gk)=>{let b=0,ws=[];for(const X of SEASONS)for(const r of statsFor(X.n,"",true)[gk?"gk":"sk"]){if(!r.gp||!r[k])continue;if(r[k]>b){b=r[k];ws=[[r,X.n]]}else if(r[k]===b)ws.push([r,X.n])}
+    return b?{h,v:b,who:ws.slice(0,3).map(([r,s])=>`<div class="rbw">${who(r)}<small class="mute">Season ${s}</small></div>`).join("")+more(ws.length-3)}:null};
   const S=Object.values(best).sort((a,b)=>b.len-a.len),sm=S[0];
-  if(sm&&sm.len>1){const w=S.filter(x=>x.len===sm.len);R.push({h:"Longest point streak",v:`${sm.len} games`,body:w.slice(0,3).map(x=>`<div class="prl">${plBtn(x.n,x.gm,esc(fullName(x.n,x.ab)))} <small class="mute">${esc(GM[x.gm]?.n||"")}</small><small class="mute">${x.from.d===x.to.d?fmt(x.to.d,true):`${fmt(x.from.d,true)} to ${fmt(x.to.d,true)}`}</small></div>`).join("")})}
-  for(const [k,h,gk] of [["p","Most points in a season"],["g","Most goals in a season"],["so","Most shutouts in a season",1]]){let b=null,ws=[];for(const X of SEASONS){for(const r of statsFor(X.n,"",true)[gk?"gk":"sk"]){if(!r.gp||!r[k])continue;if(!b||r[k]>b)(b=r[k],ws=[[r,X.n]]);else if(r[k]===b)ws.push([r,X.n])}}
-    if(b)R.push({h,v:b,body:ws.slice(0,3).map(([r,s])=>`<div class="prl">${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))} <small class="mute">${esc(GM[r.gm]?.n||"")}</small><small class="mute">Season ${s}</small></div>`).join("")})}
-  return R.filter(Boolean);
+  const streak=sm&&sm.len>1?{h:"Longest point streak",v:sm.len,who:S.filter(x=>x.len===sm.len).slice(0,3).map(x=>`<div class="rbw">${who(x)}<small class="mute">${x.from.d===x.to.d?fmt(x.to.d,true):`${fmt(x.from.d,true)} to ${fmt(x.to.d,true)}`}</small></div>`).join("")}:null;
+  return [
+    ["Player · single game",[top(L,"P","Points"),top(L,"G","Goals"),top(L,"A","Assists"),top(L,"S","Shots"),top(L,"PPG","Power play goals"),top(L,"H","Hits"),top(L,"PIM","Penalty minutes"),top(GL,"SV","Saves")]],
+    ["Player · season",[season("p","Points"),season("g","Goals"),season("a","Assists"),season("ppg","Power play goals"),season("hit","Hits"),season("pim","Penalty minutes"),season("so","Shutouts",1),streak]],
+    ["Team · single game",[top(TM,"GF","Goals"),top(TM,"S","Shots"),top(TM,"SA","Fewest shots against",1),top(TM,"PPG","Power play goals"),top(TM,"H","Hits"),top(TM,"PIM","Penalty minutes")]]
+  ].map(([h,rows])=>[h,rows.filter(Boolean)]).filter(x=>x[1].length);
 }
 /* ---------- awards + records ---------- */
 function records(){
@@ -1652,7 +1664,7 @@ function renderAwards(){
   </div>
   <div class="sechead" style="margin-top:30px"><div><h2>League records</h2><p>All seasons. Updates as results are entered.</p></div></div>
   <div class="recs">${records().map(r=>{const in_=`<h4>${esc(r.h)}</h4><div class="big">${esc(r.v)}</div><p>${esc(r.t)}${r.g?` · ${fmt(r.g.d,true)}`:""}</p>`;return r.g?`<button type="button" class="rec recb" data-box="${esc(r.g.id)}" aria-label="${esc(r.h)}: open the box score">${in_}</button>`:`<div class="rec">${in_}</div>`}).join("")}</div>
-  ${(()=>{const P=playerRecords();return P.length?`<div class="sechead" style="margin-top:30px"><div><h2>Player records</h2></div></div><div class="recs">${P.map(r=>`<div class="rec"><h4>${esc(r.h)}</h4><div class="big">${esc(String(r.v))}</div><div class="prls">${r.body}</div></div>`).join("")}</div>`:""})()}
+  ${(()=>{const P=recordBook();return P.length?`<div class="sechead" style="margin-top:30px"><div><h2>Record book</h2></div></div><div class="rbg">${P.map(([h,rows])=>`<div class="panel rbp"><h3>${h}</h3>${rows.map(r=>`<div class="rbr"><span class="rbl">${esc(r.h)}</span><b class="rbv">${esc(String(r.v))}</b><div class="rbh">${r.who}</div></div>`).join("")}</div>`).join("")}</div>`:""})()}
   ${mx>0?`<h3 style="margin:26px 0 10px">Cup count</h3>
   <div class="panel">${GMS.filter(g=>champs[g.id]).sort((a,b)=>champs[b.id]-champs[a.id]).map(g=>`<div style="display:grid;grid-template-columns:110px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:6px 0">${esc(g.n)}<div style="height:14px;background:var(--soft);border-radius:99px"><div style="height:100%;width:${champs[g.id]/mx*100}%;background:var(--gold);border-radius:99px"></div></div><b>${champs[g.id]}</b></div>`).join("")}</div>`:""}`;
 }
