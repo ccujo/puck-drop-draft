@@ -490,7 +490,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 @media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) auto;}.rbh{grid-column:1/-1}}
 #gowCard:has(.car){padding-bottom:12px}
 .car{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -20px;outline:none}
-.car::-webkit-scrollbar{display:none}.sld{scroll-snap-align:start;padding:0 20px;min-width:0}
+.car::-webkit-scrollbar{display:none}.sld{scroll-snap-align:start;scroll-snap-stop:always;padding:0 20px;min-width:0}
 .car{align-items:start;transition:height .25s;overflow-y:hidden}.tsp .hs.hsm{width:32px;height:32px;flex:none}.sld{height:max-content}
 .tsw{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:12px;background:var(--soft);border-radius:10px;padding:10px 12px}
 .tsw>div{min-width:0;display:grid;gap:6px;align-content:start}.tsw>div+div{border-left:1px solid var(--line);padding-left:14px}
@@ -1270,7 +1270,8 @@ let carT=null,carHold=0;
 function carStart(){clearInterval(carT);const c=document.querySelector("#gowCard .car");if(!c)return;
   const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
   const fit=()=>{const s=c.children[idx()];if(s)c.style.height=s.scrollHeight+"px"};fit();addEventListener("resize",fit);
-  c.onscroll=()=>{const i=idx();clearTimeout(c._ft);c._ft=setTimeout(fit,80);document.querySelectorAll("#gowCard [data-cdot]").forEach((b,k)=>k===i?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"))};
+  c.onscroll=()=>{const i=idx();clearTimeout(c._ft);c._ft=setTimeout(()=>{/* a hard swipe can stop between slides (iPhone): settle on the nearest one, then fit its height */
+      const k=idx(),x=k*c.clientWidth;if(Math.abs(c.scrollLeft-x)>2)c.scrollTo({left:x,behavior:"smooth"});else fit()},140);document.querySelectorAll("#gowCard [data-cdot]").forEach((b,k)=>k===i?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"))};
   ["pointerdown","wheel","focusin","mouseenter"].forEach(ev=>c.addEventListener(ev,()=>carHold=Date.now()+8000,{passive:true}));
   carT=setInterval(()=>{if(!c.isConnected)return clearInterval(carT);if(Date.now()<carHold||document.hidden||c.closest("[hidden]"))return;const v=c.querySelector("video");if(v&&!v.paused)return;
     const n=c.children.length;c.scrollTo({left:((idx()+1)%n)*c.clientWidth,behavior:"smooth"})},5000)}
