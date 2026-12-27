@@ -6,7 +6,7 @@
 <title>Puck Drop Draft</title>
 <meta name="claude:search" content="A live online fantasy draft room for an NHL 27 connected franchise. Friends each claim one of the 32 NHL teams, then draft real players with EA NHL 27 ratings in a snake draft or an auction, with an optional salary cap. It looks like a rink-side draft board with a player pool, a pick clock, a draft board grid and every team's roster.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#080b10;--ink:#eef2f7;--mute:#8f9bab;--line:#1f2833;--card:#10161e;--soft:#18212c;--blue:#2f6bff;--red:#e0182d;--gold:#f2b705;--ok:#3fcf86;--ice:#9fd3ff}
 *{box-sizing:border-box;min-width:0}
@@ -456,7 +456,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="autoDlg"><form id="autoForm">
   <div class="dlgx"><h2 tabindex="-1" id="autoH">Auto draft the rest?</h2><button class="ghost sm" type="button" id="aX" aria-label="Close">✕</button></div>
   <p>This fills every open roster spot on every team right now. It can't be undone in one step.</p>
-  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Highest overall players at each team's needed positions, staying under the salary cap.</span></span></label>
+  <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="best" checked style="margin-top:3px"><span><b>Best available by need</b><br><span class="mute small">Builds balanced teams: strong forwards, defense and goalies, with the salary cap shared between them. Looks for bargains, players with a high overall for their cap hit.</span></span></label>
   <label class="chk" style="align-items:flex-start;margin:10px 0"><input type="radio" name="am" value="depth" style="margin-top:3px"><span><b>Depth: random 77–82 OVR</b><br><span class="mute small">Random players rated 77 to 82, spread evenly so every team gets similar depth.</span></span></label>
   <p class="small mute" style="margin:4px 0 0">In an auction, every team bids on each player, so prices come from a simulated auction.</p>
   <p class="small mute" id="autoMsg"></p>
@@ -700,7 +700,7 @@ function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");
 function showPick(x){
   const p=S.by.get(String(x.pid)),t=TM[x.team],el=$("pkCard");if(!p||!t||S.autoBusy)return;
   const T=order().length,when=S.d.mode==="auction"?`Won for ${bidFmt(x.price)}`:`Round ${Math.floor(x.n/T)+1}, pick ${x.n%T+1}`;
-  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(p.p)} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}${x.forced?" · forced":""}</div></div>${badge(x.team)}`;
+  el.innerHTML=`${head(p,60)}<div class="grow"><div class="small"><b>${esc(t.name)}</b></div><div class="cond">${esc(p.n)}</div><div class="small">${esc(posL(p))} · ${p.o?p.o+" OVR":"unrated"} · ${money(p.c)}</div><div class="small mute">${when} · ${esc(gmOf(x.team))}${x.forced?" · forced":""}</div></div>${badge(x.team)}`;
   el.classList.add("hide");void el.offsetWidth;el.classList.remove("hide");
   clearTimeout(showPick.t);showPick.t=setTimeout(hidePick,5000)}
 function hidePick(){clearTimeout(showPick.t);$("pkCard").classList.add("hide")}
@@ -1003,12 +1003,61 @@ async function makePick(pid,auto,force){force=!!force&&isComm();
   }catch{toast("Pick didn't save. Try again.")}finally{S.busy=false}
 }
 
+/* Auto picks build a balanced team: how many of each position a full roster should have, and the share of the cap each position gets. */
+const POS_MIX={F:14,D:7,G:2},CAP_MIX={F:.6,D:.32,G:.08};
+function posTargets(){
+  const R=S.d.rounds,on=S.d.posOn,t={F:on?S.d.minF||0:0,D:on?S.d.minD||0:0,G:on?S.d.minG||0:0};
+  if(!on&&R>1)t.G=1;
+  for(let k=R-t.F-t.D-t.G;k>0;k--){
+    const g=["F","D","G"].filter(x=>x!=="G"||t.G<maxG()).sort((a,b)=>t[a]/POS_MIX[a]-t[b]/POS_MIX[b])[0];t[g]++}
+  return t;
+}
+const posCount=ab=>{const n={F:0,D:0,G:0};rosterOf(ab).forEach(x=>n[posGroup(x.pl?.p)]++);return n};
+const DEPTH_KEEP=.4,BARGAIN=1.2; // share of the average kept for each depth spot, and how many overall points each $1M under the going rate is worth
+/* The most an auto team should spend on one player at position g: what's left after setting aside the other positions' share
+   and something better than the minimum for the rest of its own spots there. bud = count auction dollars instead of cap. */
+function autoLimit(ab,g,bud){
+  if(!bud&&!S.d.capOn)return Infinity;
+  const total=bud?S.d.budget||1000:S.d.cap,min=bud?1:MIN_SAL,byPrice=bud||S.d.mode==="auction"&&!S.d.bud;
+  const t=posTargets(),n=posCount(ab),sp={F:0,D:0,G:0};
+  rosterOf(ab).forEach(x=>{sp[posGroup(x.pl?.p)]+=byPrice?(bud&&x.keeper?0:x.price||0):capOf(x.pl)});
+  let left=total-sp.F-sp.D-sp.G;
+  for(const k of ["F","D","G"]){
+    const open=t[k]-n[k]-(k===g?1:0),share=total*CAP_MIX[k];if(open<=0)continue;
+    left-=k===g?open*Math.max(min,share/t[k]*DEPTH_KEEP):Math.max(open*min,share-sp[k]);
+  }
+  return left;
+}
+/* Would an auto team still want this player at this auction price? Only while it has a spot for the position and the money isn't meant for another one. */
+function autoWants(ab,p,amt){
+  const g=posGroup(p.p);if(posCount(ab)[g]>=posTargets()[g])return false;
+  return isBud()?amt<=autoLimit(ab,g,true)&&capOf(p)<=autoLimit(ab,g):amt<=autoLimit(ab,g);
+}
+/* How much bargains matter right now, 0 to 1: what filling the team's open spots with the best players left (inside its overall-range limits)
+   would cost, against its cap room. 0 = it can afford them all, so saving money gains nothing. */
+function capTight(ab,l){
+  const room=S.d.cap-spent(ab),t=posTargets(),n=posCount(ab),tr=tiersOf().map(x=>({...x,n:tierCount(ab,x)}));let cost=0,open=slotsLeft(ab);
+  for(const p of l.slice().sort((a,b)=>(b.o||0)-(a.o||0))){
+    const g=posGroup(p.p),o=p.o||0,mine=tr.filter(x=>o>=x.lo&&o<=x.hi);if(open<=0)break;
+    if(n[g]>=t[g]||mine.some(x=>x.n>=x.max))continue;
+    n[g]++;open--;mine.forEach(x=>x.n++);cost+=capOf(p)}
+  return room<=0?1:Math.max(0,Math.min(1,cost/room-1));
+}
+/* Best pick first: positions the team is behind on, then overall plus a bonus for bargains: a cap hit below the going rate for that overall (cpuVal).
+   Overpaid players lose points the same way, and going past the position's limit costs a lot. */
+function autoOrder(ab,l,priceFn){
+  const t=posTargets(),n=posCount(ab),k=rosterOf(ab).length+1,due={},lim={};
+  for(const g of ["F","D","G"]){due[g]=n[g]<Math.ceil(k*t[g]/S.d.rounds);lim[g]=autoLimit(ab,g)}
+  const w=S.d.capOn?BARGAIN*capTight(ab,l):0;
+  const score=p=>{if(!S.d.capOn)return p.o||0;const c=priceFn&&!isBud()?cpuVal(p):capOf(p),over=Math.max(0,c-Math.max(MIN_SAL,lim[posGroup(p.p)]));return (p.o||0)+((cpuVal(p)-c)*w-over*10)/1e6};
+  return l.map(p=>({p,d:due[posGroup(p.p)]?1:0,s:score(p)})).sort((a,b)=>b.d-a.d||b.s-a.s).map(x=>x.p);
+}
 function bestFor(ab,priceFn){
   const taken=takenSet(),nd=needs(ab),sl=slotsLeft(ab),must=nd.F+nd.D+nd.G>=sl&&ruleLevel(ab)<4;
   const ok=(p,any)=>!taken.has(String(p.id))&&(any===true||!must||nd[posGroup(p.p)]>0)&&canAdd(ab,p,priceFn?priceFn(p):undefined)&&(!S.d.cur||String(S.d.cur.pid)!==String(p.id));
   for(const id of (S.queues[ab]||[])){const p=S.by.get(id);if(p&&ok(p))return p}
   const l=S.players.filter(p=>ok(p));
-  return (l.length?l:S.players.filter(p=>ok(p,true))).sort((a,b)=>(b.o||0)-(a.o||0)||(b.c||0)-(a.c||0))[0]||null;
+  return autoOrder(ab,l.length?l:S.players.filter(p=>ok(p,true)),priceFn)[0]||null;
 }
 
 async function nominate(pid,amt){
@@ -1105,13 +1154,15 @@ setInterval(()=>{
   }
 },400);
 const cpuVal=p=>MIN_SAL+Math.max(0,(p.o||70)-75)**2*30000;
-const cpuV=p=>isBud()?Math.max(1,Math.round((cpuVal(p)-MIN_SAL)/(S.d.cap||104e6)*(S.d.budget||1000)*1.15)+1):cpuVal(p);
+const cpuV=p=>isBud()?Math.max(1,Math.round((cpuVal(p)-MIN_SAL)/(S.d.cap||104e6)*(S.d.budget||1000)*1.15*bargainBid(p))+1):cpuVal(p);
+/* budget auctions also count real cap hits, so a bargain is worth up to 30% more there and an overpaid player up to 30% less */
+const bargainBid=p=>S.d.capOn?Math.min(1.3,Math.max(.7,1+(cpuVal(p)-capOf(p))/cpuVal(p)/2)):1;
 function cpuBid(){
   const d=S.d,hi=curBids()[0],p=S.by.get(String(d.cur.pid));if(!p||!hi)return;
   if(tnow()-hi.at<1000)return;
   const key=d.cur.id+hi.amt;if(S.lastAuto===key)return;
   const nxt=isBud()?hi.amt+Math.max(1,Math.round(hi.amt*0.15)):hi.amt+Math.max(250000,Math.round(hi.amt*0.15/50000)*50000);
-  const cands=order().filter(ab=>isAuto(ab)&&ab!==hi.team&&slotsLeft(ab)>0&&nxt<=maxBid(ab)&&tierOk(ab,p)&&posOk(ab,p)&&(!isBud()||fitsCap(ab,p))&&nxt<=cpuV(p)&&(needs(ab)[posGroup(p.p)]>0||slotsLeft(ab)>needs(ab).F+needs(ab).D+needs(ab).G));
+  const cands=order().filter(ab=>isAuto(ab)&&ab!==hi.team&&slotsLeft(ab)>0&&nxt<=maxBid(ab)&&tierOk(ab,p)&&posOk(ab,p)&&(!isBud()||fitsCap(ab,p))&&nxt<=cpuV(p)&&autoWants(ab,p,nxt));
   if(!cands.length)return;S.lastAuto=key;
   bid(cands[Math.floor(Math.random()*cands.length)],nxt);
 }
@@ -1332,7 +1383,7 @@ function renderDraft(){
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
     else act=actOf(p);
-    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(p.p)} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(p.p)}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
+    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(posL(p))} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(posL(p))}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
   // my panel
   if(me){const r=rosterOf(me),sp=spent(me),nd=needs(me);
@@ -1357,6 +1408,8 @@ let XF={};fetch("xfactors.json").then(r=>r.json()).then(x=>{XF=x;if(S.d)renderDr
 const XCN={r:"Red",b:"Blue",g:"Gold"},xcOf=(p,i)=>XCN[p.xt?.[i]]?p.xt[i]:"";
 const xfRow=p=>p.x?.length?`<span class="xf">${p.x.map((x,i)=>{const c=xcOf(p,i),t=esc(x)+(c?` (${XCN[c]})`:"");return `<span class="xc xc-${c}" title="${t}">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="${t}">`:""}<b>${esc(x)}</b></span>`}).join("")}</span>`:"";
 const GROUPS={Skating:[["acceleration","Acceleration"],["agility","Agility"],["balance","Balance"],["endurance","Endurance"],["speed","Speed"]],Shooting:[["slapshotAccuracy","Slap shot accuracy"],["slapshotPower","Slap shot power"],["wristshotAccuracy","Wrist shot accuracy"],["wristshotPower","Wrist shot power"]],Hands:[["deking","Deking"],["handeye","Hand-eye"],["passing","Passing"],["puckControl","Puck control"]],Checking:[["aggression","Aggression"],["bodyChecking","Body checking"],["durability","Durability"],["fightingSkill","Fighting skill"],["strength","Strength"]],Defense:[["defensiveAwareness","Defensive awareness"],["faceoffs","Faceoffs"],["shotBlocking","Shot blocking"],["stickChecking","Stick checking"]],Senses:[["discipline","Discipline"],["offensiveAwareness","Offensive awareness"],["poise","Poise"]]};
+/* positions shown as LW, C, RW, LD, RD, G (Curtis): defence side from which way he shoots */
+function posL(p){return p.p==="D"&&(p.s==="L"||p.s==="R")?p.s+"D":p.p==="L"?"LW":p.p==="R"?"RW":p.p}
 const GGROUPS={"High saves":[["glovesideHigh","Glove high"],["sticksideHigh","Stick high"]],"Low saves":[["glovesideLow","Glove low"],["sticksideLow","Stick low"],["fiveHole","Five hole"]],Positioning:[["angles","Angles"],["breakaway","Breakaway"],["reboundControl","Rebound control"],["shotRecover","Shot recovery"],["vision","Vision"]],Other:[["pokeCheck","Poke check"],["aggressiveness","Aggressiveness"],["passing","Passing"],["puckplayingFrequency","Puck playing"],["agility","Agility"],["speed","Speed"]]};
 const barCol=v=>v>=90?"#f2b705":v>=80?"#3fcf86":v>=70?"#2f6bff":"#8f9bab";
 const ht=h=>h?`${Math.floor(h/12)}'${h%12}"`:"";
@@ -1378,7 +1431,7 @@ function showPlayer(id){id=String(id);
   const G=p.p==="G"?GGROUPS:GROUPS;
   const groups=Object.entries(G).map(([g,rows])=>{const r=rows.filter(([k])=>st[k]);if(!r.length)return"";const avg=Math.round(r.reduce((a,[k])=>a+st[k],0)/r.length);return `<div class="grp"><h4><span>${esc(g)}</span><span style="color:${barCol(avg)}">${avg}</span></h4>${r.map(([k,l])=>`<div class="bar"><span>${esc(l)}</span><b>${esc(st[k])}</b><span class="t"><i style="width:${Math.min(100,+st[k]||0)}%;background:${barCol(st[k])}"></i></span></div>`).join("")}</div>`}).join("");
   const taken=S.picks.find(x=>String(x.pid)===String(p.id));
-  const facts=[["Position",p.p+(p.dp?` (${p.dp})`:"")],["Team",t?.name||p.tl||(p.t==="FA"?"Free agent":p.t)],["Age",p.a],[p.p==="G"?"Catches":"Shoots",p.s],["Height",ht(p.ht)],["Weight",p.w?p.w+" lb":""],["Born",p.bc],["Cap hit",money(p.c)+(p.ce?` (no contract, set to the ${p.cr})`:"")]].filter(f=>f[1]);
+  const facts=[["Position",posL(p)+(p.dp?` (${p.dp})`:"")],["Team",t?.name||p.tl||(p.t==="FA"?"Free agent":p.t)],["Age",p.a],[p.p==="G"?"Catches":"Shoots",p.s],["Height",ht(p.ht)],["Weight",p.w?p.w+" lb":""],["Born",p.bc],["Cap hit",money(p.c)+(p.ce?` (no contract, set to the ${p.cr})`:"")]].filter(f=>f[1]);
   $("pBody").innerHTML=`<div style="background:linear-gradient(135deg,${c1} 0,${c1}cc 45%,#05070a 100%);color:#fff">
     <div class="ph">${t?`<img class="logo" src="logos/${p.t}.svg" alt="">`:""}${head(p,120)}<div style="padding-bottom:10px"><div class="small" style="opacity:.85">${p.no?"#"+esc(p.no)+" · ":""}${esc(t?.name||p.tl||"Free agent")}</div><h2 style="font-size:clamp(30px,5vw,44px)">${esc(p.n)}</h2>${taken?`<div class="row small" style="margin-top:6px">${badge(taken.team,1)} Drafted by ${esc(TM[taken.team].name)} (${esc(gmOf(taken.team))})</div>`:""}</div><div class="ovrbig" style="padding-bottom:12px;color:${p.o>=90?"#f2b705":"#fff"}">${p.o||"—"}<small>OVR</small></div></div>
     <div class="facts">${facts.map(([k,v])=>`<div><span style="opacity:.7">${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
@@ -1396,7 +1449,7 @@ function renderBoard(){
     $("board").innerHTML=`<table><thead><tr><th>Lot</th><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Won by</th><th class="num">${isBud()?"Bid":"Salary"}</th>${isBud()?`<th class="num hidem">Cap hit</th>`:""}</tr></thead><tbody>${rows.map(x=>{const p=S.by.get(String(x.pid));return `<tr><td>${x.keeper?"Keeper":x.n+1}</td><td>${esc(p?.n)}</td><td>${esc(p?.p)}</td><td class="num">${p?.o||"—"}</td><td><span class="row">${badge(x.team,1)}${esc(TM[x.team].name)} <span class="mute small">${gmH(x.team)}</span></span></td><td class="num">${x.keeper?"Keeper":bidFmt(x.price)}</td>${isBud()?`<td class="num hidem">${money(p?.c)}</td>`:""}</tr>`}).join("")||'<tr><td colspan="6" class="mute">No players sold yet.</td></tr>'}</tbody></table>`;return}
   const byN=new Map(S.picks.map(p=>[p.n,p])),T=o.length;
   let h=`<table><thead><tr><th>Rd</th>${o.map(ab=>`<th><span class="row">${badge(ab,1)}${esc(TM[ab].sh)}${TM[ab].lg==="NHL"?"":` <span class="mute small">${TM[ab].lg}</span>`}</span><div class="small mute" style="font-weight:400">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</div></th>`).join("")}</tr></thead><tbody>`;
-  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(p.p)} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(TM[pk.team]?.sh||pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(TM[d.swaps[n]]?.sh||d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
+  for(let r=0;r<d.rounds;r++){h+=`<tr><th>${r+1}</th>`;for(let i=0;i<T;i++){const n=r*T+(r%2?T-1-i:i),pk=byN.get(n),p=pk&&S.by.get(String(pk.pid));h+=`<td class="${n===d.pick&&d.status!=="done"&&d.status!=="lobby"?"now":""}">${p?`<div class="row" style="gap:6px;flex-wrap:nowrap">${head(p,28)}<b style="cursor:pointer" data-info="${esc(String(p.id))}">${esc(p.n)}</b></div><span class="mute">${esc(posL(p))} · ${p.o||"—"}${pk.keeper?" · keeper":pk.auto?" · auto":""}${pk.team!==o[i]?" · now "+esc(TM[pk.team]?.sh||pk.team):""}</span>`:`<span class="mute">${n+1}${d.swaps?.[n]?" → "+esc(TM[d.swaps[n]]?.sh||d.swaps[n]):""}</span>`}</td>`}h+="</tr>"}
   $("board").innerHTML=h+"</tbody></table>";
 }
 
@@ -1450,7 +1503,7 @@ function planAuto(mode){
   const auc=d.mode==="auction";
   const choose=ab=>mode==="depth"?pickDepth(ab):bestFor(ab,auc?()=>MIN_SAL:undefined);
   const r50=v=>Math.round(v/50000)*50000;
-  const sell=(nom,p)=>{const fitsNeed=ab=>{const nd=needs(ab);return nd[posGroup(p.p)]>0||slotsLeft(ab)>nd.F+nd.D+nd.G};const B=isBud(),rd=v=>B?Math.round(v):r50(v);const bids=o.filter(ab=>ab!==nom&&slotsLeft(ab)>0&&fitsNeed(ab)&&canAdd(ab,p,MINB())).map(ab=>({ab,v:Math.max(MINB(),Math.min(rd(cpuV(p)*(0.8+Math.random()*0.4)),maxBid(ab)))}));
+  const sell=(nom,p)=>{const g=posGroup(p.p),B=isBud(),rd=v=>B?Math.round(v):r50(v);const bids=o.filter(ab=>ab!==nom&&slotsLeft(ab)>0&&autoWants(ab,p,MINB())&&canAdd(ab,p,MINB())).map(ab=>({ab,v:Math.max(MINB(),Math.min(rd(cpuV(p)*(0.8+Math.random()*0.4)),maxBid(ab),Math.floor(autoLimit(ab,g,B))))}));
     if(!bids.some(b=>b.ab===nom))bids.push({ab:nom,v:MINB()});
     bids.sort((a,b)=>b.v-a.v||(a.ab===nom?-1:b.ab===nom?1:0));
     const w=bids[0],second=bids[1]?.v??MINB(),price=Math.max(MINB(),Math.min(w.v,rd(second+(B?1:100000))));
@@ -1496,7 +1549,7 @@ const cfClose=()=>{CF=null;if($("cfDlg").open)$("cfDlg").close()};
 $("cfNo").onclick=$("cfX").onclick=cfClose;
 $("cfYes").onclick=()=>{const o=CF;cfClose();if(!o)return;if(o.key!=null&&o.key!==turnKey())return toast("Too late. That turn already ended.");o.go?.()};
 const turnKey=()=>S.d?(S.d.mode==="snake"?"p"+S.d.pick:"n"+S.d.lot+(S.d.cur?"c":""))+S.d.status:"";
-function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(p.p)} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
+function pinfo(p){return `<div class="row" style="flex-wrap:nowrap">${head(p,48)}<span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><span><b>${esc(p.n)}</b><br><span class="small mute">${esc(posL(p))} · ${esc(p.t)}${p.c!=null?" · "+money(p.c):""}</span></span></div>`}
 function confirmPick(pid){const p=S.by.get(String(pid)),ab=teamAt(S.d.pick),me=myTeam(),key=turnKey();if(!p)return;
   if(ab!==me&&isComm()&&!canAdd(ab,p))return ask({key,danger:true,title:"Break the rules for this pick?",yes:"Force it anyway",body:`<p style="margin-top:0">This drafts the player for <b>${esc(TM[ab].name)}</b> (${esc(gmOf(ab))}).</p>${pinfo(p)}<div class="capfix"><b>This pick breaks the draft rules:</b><br>${brokenRules(ab,p).map(x=>"• "+esc(x)).join("<br>")}</div><p class="small mute" style="margin-bottom:0">Only the commissioner can do this. Everyone sees that the pick was forced.</p>`,go:()=>makePick(pid,false,true)});
   if(!fitsCap(ab,p))return capBlock(ab,p);
@@ -1522,7 +1575,7 @@ function openCmp(){
   const allG=ps.every(p=>p.p==="G"),G=allG?GGROUPS:GROUPS;
   const row=(label,vals,num,cls)=>{const mx=num?Math.max(...vals.map(v=>typeof v==="number"?v:-1)):null;return `<tr class="${cls||""}"><td>${esc(label)}</td>${vals.map(v=>`<td class="${num&&v===mx&&vals.filter(x=>x===mx).length<vals.length?"best":""}">${v==null||v===-1?"—":esc(typeof v==="number"&&!Number.isInteger(v)?v.toFixed(0):v)}</td>`).join("")}</tr>`};
   let h=`<table class="cmpt"><thead><tr><th></th>${ps.map(p=>`<th><div style="display:flex;flex-direction:column;align-items:center;gap:4px">${head(p,56)}<b>${esc(p.n)}</b><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span><button class="ghost sm" data-cmprm="${esc(String(p.id))}">Remove</button></div></th>`).join("")}</tr></thead><tbody>`;
-  h+=row("Position",ps.map(p=>p.p))+row("NHL team",ps.map(p=>p.t))+row("Age",ps.map(p=>p.a??null))+row("Cap hit",ps.map(p=>p.c!=null?money(p.c):null))+row("Height",ps.map(p=>p.ht?`${Math.floor(p.ht/12)}'${p.ht%12}"`:null))+row("X-Factors",ps.map(p=>(p.x||[]).map((x,i)=>x+(xcOf(p,i)?` (${XCN[xcOf(p,i)]})`:"")).join(", ")||null));
+  h+=row("Position",ps.map(p=>posL(p)))+row("NHL team",ps.map(p=>p.t))+row("Age",ps.map(p=>p.a??null))+row("Cap hit",ps.map(p=>p.c!=null?money(p.c):null))+row("Height",ps.map(p=>p.ht?`${Math.floor(p.ht/12)}'${p.ht%12}"`:null))+row("X-Factors",ps.map(p=>(p.x||[]).map((x,i)=>x+(xcOf(p,i)?` (${XCN[xcOf(p,i)]})`:"")).join(", ")||null));
   for(const [g,rows] of Object.entries(G)){const ks=rows.filter(([k])=>ps.some(p=>p.st?.[k]!=null));if(!ks.length)continue;
     h+=row(g+" average",ps.map(p=>{const v=ks.map(([k])=>p.st?.[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null}),true,"grp");
     for(const [k,l] of ks)h+=row(l,ps.map(p=>p.st?.[k]??null),true)}
@@ -1886,7 +1939,7 @@ function renderKeepers(){
   const cur=(S.teams[me]?.keep||[]).map(String),err=keeperCheck(me,cur);
   const pool=S.players.filter(p=>p.t===me).sort((a,b)=>(b.o||0)-(a.o||0));
   box.innerHTML=`<div class="panel" style="margin-top:12px"><h3>Your keepers (${cur.length}/${d.keepN||3})</h3><p class="small mute">Pick up to ${d.keepN||3} ${esc(TM[me].name)} players to protect. They fill your first rounds at their real cap hit. CPU teams keep their best players automatically.</p>${err?`<p class="small err">${esc(err)}</p>`:""}
-  <div class="tlist" style="max-height:300px">${pool.map(p=>`<label><input type="checkbox" data-keep="${esc(String(p.id))}" ${cur.includes(String(p.id))?"checked":""} ${!cur.includes(String(p.id))&&cur.length>=(d.keepN||3)?"disabled":""}><span class="ovr ${ovrCls(p.o)}" style="width:30px;height:22px;font-size:14px">${p.o||"—"}</span><span class="grow">${esc(p.n)}</span><span class="mute">${esc(p.p)} · ${money(p.c)}</span></label>`).join("")}</div></div>`;
+  <div class="tlist" style="max-height:300px">${pool.map(p=>`<label><input type="checkbox" data-keep="${esc(String(p.id))}" ${cur.includes(String(p.id))?"checked":""} ${!cur.includes(String(p.id))&&cur.length>=(d.keepN||3)?"disabled":""}><span class="ovr ${ovrCls(p.o)}" style="width:30px;height:22px;font-size:14px">${p.o||"—"}</span><span class="grow">${esc(p.n)}</span><span class="mute">${esc(posL(p))} · ${money(p.c)}</span></label>`).join("")}</div></div>`;
 }
 $("keepBox").addEventListener("change",async e=>{const id=e.target.dataset.keep,me=myTeam();if(!id||!me)return;
   let cur=(S.teams[me]?.keep||[]).map(String);cur=e.target.checked?[...cur,id]:cur.filter(x=>x!==id);
