@@ -1593,15 +1593,16 @@ const AWD=[
 function isRookie(n,ab){const m=mugOf(n,ab);if(!m)return true;const b=BIO&&BIO[m[0].split("/")[2]];if(!b||b[8]==null)return false;return b[8]===0||b[8]>=20262027}
 function seasonOver(){if(CUR!==LIVE)return true;/* a past season is over */if(playoffs().length)return true;if(!FMT)return false;const st=standings(CUR);return st.every(t=>t.gp>=totalGames(t.id))}
 function awardRace(k){
-  const SS=statsFor(CUR,"",!["hart","vez","jenn"].includes(k)),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
+  const SS=statsFor(CUR,"",k!=="jenn"),sk=SS.sk.filter(r=>r.gp),gk=SS.gk.filter(r=>r.gp),st=standings(CUR),GF=Object.fromEntries(st.map(t=>[t.id,t.gf]));
   const mxs=Math.max(0,...sk.map(r=>r.gp)),mns=Math.max(1,Math.ceil(mxs*.25)),GP=Object.fromEntries(st.map(t=>[t.id,t.gp])),over=seasonOver(),mng=r=>over?Math.max(1,Math.ceil(.4*(FMT?totalGames(r.gm):GP[r.gm]||0))):Math.floor((GP[r.gm]||0)/2)+1;/* goalie awards (Curtis): the winner needs 40% of the team's games; during the season the race counts goalies who have played more than half of the team's games so far */
   const P=(list,score,val)=>list.map(r=>({r,sc:score(r),v:val(r)})).filter(x=>Number.isFinite(x.sc)).sort((a,b)=>b.sc-a.sc||b.r.g-a.r.g||(a.r.gp-b.r.gp));
   const F=x=>x==null?0:x,pm=r=>r.pm==null?"":` · ${r.pm>0?"+":""}${r.pm} +/-`;
   switch(k){
     case "ross":return P(sk,r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
     case "rich":return P(sk,r=>r.g+r.p/1000,r=>`${r.g} G`);
-    /* Hart and the goalie awards depend on one team's goals or games, so a traded player counts once per team there */
-    case "hart":return P(sk,r=>r.p+.5*r.g+10*(GF[r.gm]?r.p/GF[r.gm]:0),r=>`${r.p} PTS · in on ${GF[r.gm]?Math.round(r.p/GF[r.gm]*100):0}% of team goals`);
+    /* Hart: a traded player's share of his teams' goals, each team's goals counted for the part of its season he was there (Curtis: traded players show once, under the current GM) */
+    case "hart":{const tg=r=>!r.gms?GF[r.gm]||0:r.gms.reduce((a,id)=>{const sp=statsFor(CUR).sk.find(x=>x.n===r.n&&x.gm===id);return a+(sp&&GP[id]?GF[id]*sp.gp/GP[id]:0)},0)||GF[r.gm]||0;
+      return P(sk,r=>r.p+.5*r.g+10*(tg(r)?r.p/tg(r):0),r=>`${r.p} PTS · in on ${tg(r)?Math.round(r.p/tg(r)*100):0}% of team goals`)}
     case "norris":return P(sk.filter(r=>r.pos==="D"),r=>r.p+.5*F(r.pm),r=>`${r.p} PTS${pm(r)}`);
     case "selke":return P(sk.filter(r=>r.pos!=="D"&&r.gp>=mns),r=>F(r.pm)+(r.fot>=20&&r.fop!=null?10*(r.fop-.5):0)+.05*F(r.hit),r=>`${r.pm==null?"–":(r.pm>0?"+":"")+r.pm} +/-${r.fop!=null&&r.fot?` · ${pc(r.fop)}% FO`:""}${r.hit!=null?` · ${r.hit} hits`:""}`);
     case "byng":return P(sk.filter(r=>r.gp>=mns),r=>r.p-.5*F(r.pim),r=>`${r.p} PTS · ${r.pim??0} PIM`);
