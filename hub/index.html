@@ -506,12 +506,15 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .asgr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px;padding:24px 28px}
 .asc{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:#fff;font:inherit;cursor:pointer;min-height:0;text-align:center}
 .asp{display:flex;flex-direction:column;width:100%;max-width:190px;border:2px solid #c9a24a;background:#1a1d22;overflow:hidden}
-.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:top;background:#2a2e35}.asb{display:flex;justify-content:center;padding:6px 0}.asb img{width:40px;height:40px;aspect-ratio:auto;object-fit:contain;background:#fff;border-radius:50%;padding:5px;box-sizing:border-box}
+.asp img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 30%;background:#2a2e35}.asp img.mugf{object-position:top}.asb{display:flex;justify-content:center;padding:6px 0}.asb img{width:40px;height:40px;aspect-ratio:auto;object-fit:contain;background:#fff;border-radius:50%;padding:5px;box-sizing:border-box}
 .asf{margin-top:10px;font-size:13px;letter-spacing:.12em;text-transform:uppercase}.asn{font-family:Inter;font-weight:900;font-size:clamp(15px,2vw,22px);text-transform:uppercase;line-height:1.1}
 .aspos{color:#c9a24a;font-weight:800;font-size:14px;margin-top:2px}.asg{font-size:12px;color:#a9adb3;margin-top:2px}
 .asc:hover .asn{text-decoration:underline}
 @media(max-width:700px){.ast{grid-template-columns:minmax(0,1fr)}.asl{flex-direction:row;border-right:0;border-bottom:3px double #c9a24a;padding:16px;gap:16px}.asm{padding:10px 12px;white-space:nowrap;flex:none}.asm span{font-size:10px;letter-spacing:.12em}.asm b{font-size:20px}.asl h2{font-size:26px;text-align:left}.asl h2 br{display:none}
  .asgr{gap:16px 10px;padding:16px 12px}.asf{font-size:10px;margin-top:6px}.asn{font-size:13px}.aspos{font-size:12px}.asb img{width:30px;height:30px;padding:4px}}
+.ast+.ast{margin-top:16px}
+.hon{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.honr{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.honr img{width:40px;height:40px;object-fit:contain}.honr span{display:flex;flex-direction:column}.honr small{color:var(--mute)}.hst{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#111;color:#c9a24a;font-size:20px}
 </style>
 </head>
 <body>
@@ -1143,6 +1146,7 @@ function renderPlayerPage(){
   </div></div>
   ${!mine.length?`<p class="empty">No games with a box score yet.</p>`:`
   <div class="psums">${box(`Season ${CUR}`,seasonA,ranks)}${box("Career",careerA)}</div>
+  ${(()=>{const H=honoursOf(n);return H.length?`<section class="psec"><h2>Awards</h2><div class="hon">${H.map(h=>`<div class="honr">${h.img?`<img src="${NHLIMG+h.img}.png" alt="" loading="lazy" onerror="this.remove()">`:`<span class="hst">★</span>`}<span><b>${esc(h.t)}</b><small>Season ${h.s}</small></span></div>`).join("")}</div></section>`:""})()}
   <section class="psec"><h2>Last 5 Games</h2><div class="panel scroll"><table class="pt"><thead><tr><th>Date</th><th>Matchup</th>${isG?glH:skH}</tr></thead><tbody>${last5.map(logRow).join("")}${totRow("Last 5 Totals",l5)}</tbody></table></div></section>
   <section class="psec"><div class="psh"><h2>Career Stats</h2>${tog}</div>${groups.length?`<div class="panel scroll"><table class="pt"><thead><tr><th>Season</th><th>GM</th>${carH}</tr></thead><tbody>${groups.map((gr,ix)=>`${ix&&groups[ix-1].s===gr.s||!split(gr.s)?"":`<tr class="sea"><td class="nw">Season ${gr.s}</td><td class="nw">Total</td>${carC(agg(groups.filter(z=>z.s===gr.s).flatMap(z=>z.L)))}</tr>`}<tr><td class="nw">${split(gr.s)?"":`Season ${gr.s}`}</td><td class="nw"><span class="tm"><img src="${logo(TEAMOF[gr.s][gr.gm])}" alt=""><span>${esc(GM[gr.gm].n)}</span></span></td>${carC(agg(gr.L))}</tr>`).join("")}${new Set(groups.map(z=>z.s)).size>1&&allA?`<tr class="tot"><td colspan="2">Career Totals</td>${carC(allA)}</tr>`:""}</tbody></table></div>`:`<p class="empty">No ${PLPO==="po"?"playoff":"regular season"} games yet.</p>`}</section>
   <section class="psec"><div class="psh"><h2>Game Logs</h2>${seas.length>1?`<select id="plSea" aria-label="Season">${seas.map(x=>`<option value="${x}"${x===PLSEA?" selected":""}>Season ${x}</option>`).join("")}</select>`:""}${tog}</div>${glog.length?`<div class="panel scroll"><table class="pt"><thead><tr><th>Date</th><th>Matchup</th>${isG?glH:skH}</tr></thead><tbody>${glog.map(logRow).join("")}</tbody></table></div>`:`<p class="empty">No ${PLPO==="po"?"playoff":"regular season"} games yet.</p>`}</section>`}`;
@@ -1705,20 +1709,31 @@ function awardCard(d){
     <div class="awb"><header><h3>${LG&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
     ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 40% of his team's games.":"No goalie has played more than half of his team's games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
 }
-/* All-Star Team (Curtis): best LW, C and RW by points (goals break ties), two defencemen by the Norris formula, and the Vezina goalie */
+/* All-Star Teams (Curtis): first and second team. LW, C and RW by points (goals break ties), four defencemen by the Norris formula (two per team), goalies by the Vezina race */
 function allStars(){
   const S=statsFor(CUR,"",true),sk=S.sk.filter(r=>r.gp),byP=(a,b)=>b.p-a.p||b.g-a.g||a.gp-b.gp,F=x=>x==null?0:x;
-  const fw=k=>sk.filter(r=>posOf(r)===k).sort(byP)[0];
-  const D=sk.filter(r=>r.pos==="D"||/D$/.test(posOf(r))).sort((a,b)=>(b.p+.5*F(b.pm))-(a.p+.5*F(a.pm))||byP(a,b)).slice(0,2);
-  const g=awardRace("vez")[0]?.r;
-  return [fw("LW"),fw("C"),fw("RW"),...D,g].filter(Boolean).map(r=>({r,pos:r===g?"G":posOf(r)}));
+  const fw=k=>sk.filter(r=>posOf(r)===k).sort(byP);
+  const D=sk.filter(r=>r.pos==="D"||/D$/.test(posOf(r))).sort((a,b)=>(b.p+.5*F(b.pm))-(a.p+.5*F(a.pm))||byP(a,b));
+  const G=awardRace("vez").map(x=>x.r),LW=fw("LW"),C=fw("C"),RW=fw("RW");
+  return [0,1].map(t=>[[LW[t],"LW"],[C[t],"C"],[RW[t],"RW"],[D[2*t],0],[D[2*t+1],0],[G[t],"G"]].filter(x=>x[0]).map(([r,pos])=>({r,pos:pos||posOf(r)})));
 }
+const ACTION=id=>`https://assets.nhle.com/mugs/actionshots/1296x729/${id}.jpg`;/* the NHL's own action photo for each player */
+/* players whose NHL action photo is missing or a shared stand-in (arena shot), checked Dec 27 2026: these show the headshot */
+const NOACT=new Set("8471698,8471817,8473503,8474090,8474102,8474189,8474567,8474568,8474574,8474590,8474593,8474600,8474715,8475168,8475170,8475188,8475231,8475235,8475287,8475314,8475413,8475462,8475660,8475683,8475692,8475717,8475718,8475754,8475760,8475765,8475768,8475794,8475799,8475825,8475842,8475848,8476329,8476389,8476393,8476399,8476412,8476419,8476422,8476467,8476867,8476874,8476885,8476891,8476904,8476906,8476913,8476914,8476925,8476932,8476945,8476979,8476994,8477021,8477070,8477335,8477353,8477369,8477380,8477384,8477405,8477406,8477407,8477409,8477425,8477426,8477444,8477450,8477451,8477462,8477480,8477498,8477501,8477505,8477831,8477851,8477903,8477919,8477944,8477952,8477955,8477970,8477992,8477993,8478007,8478013,8478021,8478042,8478043,8478047,8478062,8478099,8478109,8478133,8478136,8478147,8478413,8478424,8478432,8478434,8478445,8478450,8478454,8478458,8478463,8478470,8478472,8478492,8478502,8478542,8478569,8478841,8478854,8478904,8478916,8478975,8479066,8479193,8479341,8479346,8479359,8479361,8479369,8479390,8479393,8479395,8479414,8479423,8479496,8479520,8479543,8479550,8479576,8479602,8479638,8479639,8479705,8479772,8479944,8479972,8479973,8479976,8479981,8479983,8479994,8480003,8480018,8480021,8480022,8480058,8480068,8480069,8480144,8480188,8480196,8480220,8480259,8480448,8480468,8480748,8480762,8480801,8480802,8480813,8480834,8480842,8480851,8480865,8480876,8480880,8480885,8480891,8480893,8480950,8480981,8481013,8481019,8481030,8481032,8481033,8481035,8481043,8481065,8481122,8481147,8481163,8481491,8481517,8481518,8481523,8481524,8481527,8481556,8481560,8481567,8481570,8481572,8481577,8481594,8481601,8481609,8481614,8481618,8481624,8481641,8481708,8481720,8481743,8481806,8481848,8482073,8482076,8482094,8482103,8482110,8482122,8482126,8482130,8482131,8482133,8482141,8482158,8482166,8482169,8482171,8482174,8482175,8482209,8482221,8482447,8482515,8482518,8482641,8482657,8482667,8482671,8482699,8482702,8482703,8482713,8482720,8482740,8482742,8482747,8482748,8482775,8482781,8482783,8482802,8482803,8482821,8482982,8483090,8483406,8483430,8483431,8483432,8483441,8483444,8483460,8483461,8483468,8483485,8483493,8483495,8483500,8483514,8483530,8483531,8483532,8483546,8483553,8483573,8483579,8483659,8483673,8483679,8483683,8483710,8483746,8483760,8483766,8483768,8483787,8483918,8484136,8484142,8484144,8484147,8484152,8484154,8484160,8484170,8484230,8484231,8484238,8484255,8484268,8484387,8484406,8484494,8484770,8484803,8484805,8484901,8484958,8484987,8484996,8485037,8485251,8485395,8485404,8485467,8485469,8485545,8485554,8485594,8485702,8486103,8486130,8486141,8486166,8486169,8486171".split(","));
 function allStarHTML(){
-  const L=allStars();if(L.length<6)return "";
-  const card=({r,pos})=>{const m=mugOf(r.n,r.ab),full=fullName(r.n,r.ab),sp=full.lastIndexOf(" "),tc=TEAM[r.ab]?.[1]||"#333";
-    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?`<img src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:""}<span class="asb" style="background:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
+  const T=allStars();if(T[0].length<6)return "";
+  const card=({r,pos})=>{const m=mugOf(r.n,r.ab),id=m?m[0].split("/")[2]:"",full=fullName(r.n,r.ab),sp=full.lastIndexOf(" "),tc=TEAM[r.ab]?.[1]||"#333";
+    return `<button type="button" class="asc" data-pl="${esc(r.n+"|"+r.gm)}"><span class="asp">${m?NOACT.has(id)?`<img class="mugf" src="https://assets.nhle.com/mugs/nhl/${m[0]}.png" alt="" loading="lazy" onerror="this.remove()">`:`<img src="${ACTION(id)}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://assets.nhle.com/mugs/nhl/${m[0]}.png';this.classList.add('mugf')}else this.remove()">`:""}<span class="asb" style="background:${tc}"><img src="${logo(r.ab)}" alt=""></span></span>
       <span class="asf">${esc(sp>0?full.slice(0,sp):"")}</span><span class="asn">${esc(sp>0?full.slice(sp+1):full)}</span><span class="aspos">${esc(pos)}</span><span class="asg">${esc(GM[r.gm]?.n||"")}</span></button>`};
-  return `<section class="ast"><div class="asl"><div class="asm"><span>Puck Drop</span><b>Awards</b><span>Season ${CUR}</span></div><h2>First<br> All&#8209;Star<br> Team</h2></div><div class="asgr">${L.map(card).join("")}</div></section>`;
+  return T.filter(t=>t.length===6).map((L,i)=>`<section class="ast"><div class="asl"><div class="asm"><span>Puck Drop</span><b>Awards</b><span>Season ${CUR}</span></div><h2>${i?"Second":"First"}<br> All&#8209;Star<br> Team</h2></div><div class="asgr">${L.map(card).join("")}</div></section>`).join("");
+}
+/* a player's honours from finished seasons: trophies and All-Star Teams, matched by name */
+function honoursOf(n){
+  if(!LG)return [];const out=[];
+  for(const S of SEASONS)inSeason(S.n,()=>{if(!seasonOver())return;
+    allStars().forEach((L,i)=>{if(L.some(x=>x.r.n===n))out.push({s:S.n,t:`${i?"Second":"First"} Team All-Star`})});
+    AWD.filter(awardLocked).forEach(d=>{const L=awardRace(d[0]),w=L[0];if(!w||!w.r)return;(d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).forEach(x=>{if(x.r.n===n)out.push({s:S.n,t:d[1],img:d[2]})})})});
+  return out.sort((a,b)=>b.s-a.s);
 }
 function renderAwards(){
   const st=standings(CUR),V=vs(CUR);
