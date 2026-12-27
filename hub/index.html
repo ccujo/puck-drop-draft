@@ -445,6 +445,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .ldh{margin-top:22px;align-items:center;display:flex}.ldh>div{flex:1}.ldl{flex:none;font-weight:700;font-size:14px;color:var(--ink);text-decoration:none;white-space:nowrap}
 .ldb{display:grid;gap:12px}.ldc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ldr[hidden]{display:none}.ldb h4{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:0 0 6px}
 @media (max-width:700px){.ldc{grid-template-columns:minmax(0,1fr);gap:6px}}
+.lfts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lft{display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:6px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.lft img{width:24px;height:24px;object-fit:contain;flex:none}.lft b{font-size:14px}.lft small{margin-left:auto;white-space:nowrap;color:var(--mute);font-size:13px}.lft i{font-style:normal;color:var(--mute);font-size:13px}@media(max-width:1100px){.lfts{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:861px){.stc{grid-template-rows:auto 1fr}.stc>.pwr{grid-column:2;grid-row:1/3}.stc>.ldw{grid-column:1;grid-row:2}}
 .ssel{font-size:13px;padding:4px 8px;min-height:32px;border-radius:6px;background:#111;color:#fff;border:1px solid #444;max-width:170px}
 .awhb{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}.awhb span{color:var(--mute)}
@@ -989,6 +990,15 @@ function stillPairs(gm){
     const n=FMT?sched(a,b)-(met[[a,b].sort().join("|")]||0):(met[[a,b].sort().join("|")]?0:1);if(n>0)out.push({a:gm&&b===gm?b:a,b:gm&&b===gm?a:b,n})}
   return out;
 }
+/* Standings page: who still has to play who. Tapping a pairing opens its game preview */
+const LFT_MAX=8;
+function gamesLeftBlock(){
+  const up=LG&&!LG.demo&&CUR===LIVE?stillPairs().sort((a,b)=>b.n-a.n):[];if(!up.length)return "";
+  const n=up.reduce((a,m)=>a+m.n,0),side=id=>`<img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b>`;
+  return `<div class="sechead ldh" style="margin-top:28px"><div><h2>Games left</h2></div>${up.length>LFT_MAX?`<a class="ldl" href="#scores" data-allleft>All ${n} games ›</a>`:""}</div>
+  <div class="lfts">${up.slice(0,LFT_MAX).map(m=>`<button type="button" class="lft" data-prev="${m.a}|${m.b}|${m.n}">${side(m.a)}<i>vs</i>${side(m.b)}<small>${m.n} game${m.n===1?"":"s"}</small></button>`).join("")}</div>`;
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-allleft]"))scTab="up"});
 function oddsCard(m,O){
   const o=odds(m.a,m.b,O),side=(id,p,l)=>`<div class="od-r">${tm(id)}<span class="od-p">${Math.round(p*100)}%</span><span class="od-m">${ml(p)}</span></div>`;
   const fav=o.fav,dog=fav===m.a?m.b:m.a;
@@ -1412,6 +1422,7 @@ function renderStandings(){
     <div>
       <div class="sechead"><div><h2>Standings</h2></div></div>
       ${stHTML}
+      ${gamesLeftBlock()}
     </div>
     <div class="ldw">${leadersBlock()}</div>
     <div class="pwr">
