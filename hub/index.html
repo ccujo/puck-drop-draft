@@ -483,11 +483,11 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 @media(max-width:700px){.pob .bk{grid-template-columns:repeat(var(--cols),minmax(165px,1fr));overflow-x:auto;padding-bottom:6px}.pob .bk-t span{font-size:16px}}
 .rbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;align-items:start}
 .rbp h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
-.rbr{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1.7fr);gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.rbr{display:grid;grid-template-columns:minmax(0,1fr) 66px minmax(0,1.6fr);gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .rbl{font-weight:600}.rbv{font-size:20px;line-height:1.1;text-align:right;font-variant-numeric:tabular-nums}
 .rbh{display:grid;gap:3px}.rbw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}.rbw>.lk,.rbw>small:last-child{margin-left:auto;font-size:12px;color:var(--mute)}
 .rbw .tm img{width:24px;height:16px;object-fit:contain;margin-right:4px;vertical-align:-3px}
-@media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) 40px;}.rbh{grid-column:1/-1}}
+@media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) auto;}.rbh{grid-column:1/-1}}
 #gowCard:has(.car){padding-bottom:12px}
 .car{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -20px;outline:none}
 .car::-webkit-scrollbar{display:none}.sld{scroll-snap-align:start;padding:0 20px;min-width:0}
@@ -1581,11 +1581,17 @@ function recordBook(){
   const top=(arr,k,h,lo)=>{const v=arr.map(x=>x[k]).filter(v=>v!=null&&(lo||v>0));if(!v.length)return null;const m=lo?Math.min(...v):Math.max(...v),w=arr.filter(x=>x[k]===m);return{h,v:m,who:w.slice(0,3).map(x=>`<div class="rbw">${who(x)}${date(x.g)}</div>`).join("")+more(w.length-3)}};
   const season=(k,h,gk)=>{let b=0,ws=[];for(const X of SEASONS)for(const r of statsFor(X.n,"",true)[gk?"gk":"sk"]){if(!r.gp||!r[k])continue;if(r[k]>b){b=r[k];ws=[[r,X.n]]}else if(r[k]===b)ws.push([r,X.n])}
     return b?{h,v:b,who:ws.slice(0,3).map(([r,s])=>`<div class="rbw">${who(r)}<small class="mute">Season ${s}</small></div>`).join("")+more(ws.length-3)}:null};
+  /* team season marks: regular season, at least 5 games (box score stats: 5 games with a box score; PP% and PK%: 10 chances) */
+  const TSR=SEASONS.flatMap(X=>statsFor(X.n).tm.filter(r=>r.gp>=5).map(r=>({...r,gm:r.id,ab:TEAMOF[X.n]?.[r.id],s:X.n,hg:r.bx?r.hits/r.bx:null}))).filter(r=>r.ab);
+  const tseason=(k,h,f,lo,ok=r=>true)=>{const v=TSR.filter(r=>r[k]!=null&&ok(r));if(!v.length)return null;const m=lo?Math.min(...v.map(r=>r[k])):Math.max(...v.map(r=>r[k])),w=v.filter(r=>Math.abs(r[k]-m)<1e-9);
+    return{h,v:f(m),who:w.slice(0,3).map(r=>`<div class="rbw">${who(r)}<small class="mute">Season ${r.s}</small></div>`).join("")+more(w.length-3)}};
+  const bx5=r=>r.bx>=5;
   const S=Object.values(best).sort((a,b)=>b.len-a.len),sm=S[0];
   const streak=sm&&sm.len>1?{h:"Longest point streak",v:sm.len,who:S.filter(x=>x.len===sm.len).slice(0,3).map(x=>`<div class="rbw">${who(x)}<small class="mute">${x.from.d===x.to.d?fmt(x.to.d,true):`${fmt(x.from.d,true)} to ${fmt(x.to.d,true)}`}</small></div>`).join("")}:null;
   return [
     ["Player · single game",[top(L,"P","Points"),top(L,"G","Goals"),top(L,"A","Assists"),top(L,"S","Shots"),top(L,"PPG","Power play goals"),top(L,"H","Hits"),top(L,"PIM","Penalty minutes"),top(GL,"SV","Saves")]],
     ["Player · season",[season("p","Points"),season("g","Goals"),season("a","Assists"),season("ppg","Power play goals"),season("hit","Hits"),season("pim","Penalty minutes"),season("so","Shutouts",1),streak]],
+    ["Team · season",[tseason("pp","Points %",p3),tseason("gfg","Goals per game",f2),tseason("gag","Fewest goals against per game",f2,1),tseason("pppct","Power play %",x=>pc(x)+"%",0,r=>r.ppo>=10),tseason("pkpct","Penalty kill %",x=>pc(x)+"%",0,r=>r.pko>=10),tseason("sfg","Shots per game",f1,0,bx5),tseason("sag","Fewest shots against per game",f1,1,bx5),tseason("fop","Faceoff %",x=>pc(x)+"%",0,bx5),tseason("hg","Hits per game",f1,0,bx5)]],
     ["Team · single game",[top(TM,"GF","Goals"),top(TM,"S","Shots"),top(TM,"SA","Fewest shots against",1),top(TM,"PPG","Power play goals"),top(TM,"H","Hits"),top(TM,"PIM","Penalty minutes")]]
   ].map(([h,rows])=>[h,rows.filter(Boolean)]).filter(x=>x[1].length);
 }
