@@ -488,6 +488,9 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .rbh{display:grid;gap:3px}.rbw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}.rbw>.lk,.rbw>small:last-child{margin-left:auto;font-size:12px;color:var(--mute)}
 .rbw .tm img{width:24px;height:16px;object-fit:contain;margin-right:4px;vertical-align:-3px}
 @media(max-width:600px){.rbg{grid-template-columns:minmax(0,1fr)}.rbr{grid-template-columns:minmax(0,1fr) 40px;}.rbh{grid-column:1/-1}}
+.htr{display:block;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;text-decoration:none}
+.htr:hover{border-color:#bbb}.htr-h{display:flex;align-items:baseline;gap:8px}.htr-h b{font-size:13px;text-transform:uppercase;letter-spacing:.05em}.htr-h small{color:var(--mute);margin-left:auto}
+.htr .swap{margin-top:8px}
 </style>
 </head>
 <body>
@@ -521,6 +524,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
     <h1 id="heroTitle">League hub</h1>
     <p id="heroText">Standings, power rankings, trades, rivalries and records for the league.</p>
     <div class="kpis" id="kpis"></div>
+    <div id="heroTrade"></div>
   </div>
   <div class="gow" id="gowCard" aria-live="polite"></div>
 </div></section>
@@ -1234,6 +1238,8 @@ function renderHero(){
   $("heroTitle").textContent=LG.name;/* standings already show who leads, so the hero only names the league */
   $("heroText").textContent=none?`${GMS.length} GMs. No results yet.`:"";$("heroText").hidden=!none;
   $("kpis").innerHTML=[[allGames().filter(x=>x.s===CUR).length,"games played"],[avg,"avg games per GM"],[allMoves().filter(m=>m.k==="trade").length,"trades this season"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  {const t=allMoves().find(m=>m.k==="trade"&&m.gm2);/* latest trade this season */
+   $("heroTrade").innerHTML=t?`<a class="htr" href="#moves"><div class="htr-h"><b>Latest trade</b><small>${fmt(t.d)}</small></div><div class="swap"><div>${tm(t.gm)}<b>Gets</b>${moveLines(t.gets,true)}</div><div>${tm(t.gm2)}<b>Gets</b>${moveLines(t.gives,true)}</div></div></a>`:"";}
   const spot=!playoffs().length&&spotOn();
   if(spot&&$("gowCard").querySelector(".spot"))return;/* keep the clip playing when new data comes in */
   $("gowCard").innerHTML=spot?spotHTML():playoffs().length?bracketHTML():g?gowHTML(g,`Featured game · last ${RECENT} results`):`<p>No games logged yet this season.</p>`;
