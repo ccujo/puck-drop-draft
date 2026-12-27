@@ -884,12 +884,39 @@ for(const S of SEASONS){
 }
 }
 
+/* Sample league extras (Curtis: show every new feature): Season 2 playoffs, and once ratings load,
+   rosters for the Trade simulator / Player ratings and a snake draft for the Draft recap */
+let DEMO_PO=[];
+function samplePlayoffs(){
+  DEMO_PO=[];const S=2,r=rng(31337),st=standings(S).slice(0,8).map(t=>t.id);if(st.length<8)return;
+  const ch=AW.find(x=>x.s===S&&x.a==="Champion")?.gm;let day=P("2026-09-29").getTime();
+  const play=(a,b,stage)=>{let w={[a]:0,[b]:0},k=0;const force=ch===a?a:ch===b?b:null;
+    while(w[a]<2&&w[b]<2){const [h,aw]=k%2?[b,a]:[a,b];let hs=pois(r,3.1),as=pois(r,2.8),ot="";
+      if(hs===as){ot="OT";r()<.5?hs++:as++}
+      let win=hs>as?h:aw;if(force&&win!==force&&w[force===a?b:a]===1){[hs,as]=[as,hs];win=force}/* the Cup winner from the awards never loses a series */
+      const d=iso(new Date(day));day+=864e5;DEMO_PO.push({id:`p${S}-${d}-${h}-${aw}`,s:S,d,h,a:aw,hs,as,ot,po:stage});w[win]++;k++}
+    return w[a]===2?a:b};
+  const qf=[[0,7],[3,4],[1,6],[2,5]].map(([x,y])=>play(st[x],st[y],"Quarter-final"));
+  const sf=[play(qf[0],qf[1],"Semi-final"),play(qf[2],qf[3],"Semi-final")];
+  const champ=play(sf[0],sf[1],"Final"),fin=sf[0]===champ?sf[1]:sf[0];
+  AW.forEach(x=>{if(x.s===S&&x.a==="Champion")x.gm=champ;if(x.s===S&&x.a==="Finalist")x.gm=fin})}
+function sampleRosters(){
+  if(!LG?.demo||!RAT||Object.keys(ROST).length)return;
+  const R={},byT={};for(const id in RAT.P){const r=RAT.P[id];(byT[r[4]]??=[]).push([id,r])}
+  for(const g of GMS){const ab=TEAMOF[LIVE][g.id],L=(byT[ab]||[]).sort((x,y)=>y[1][3]-x[1][3]),take=(f,n)=>L.filter(([,r])=>f(r[1])).slice(0,n);
+    R[g.id]=[...take(x=>"CLR".includes(x)&&x,14),...take(x=>x==="D",7),...take(x=>x==="G",2)].map(([id,r])=>{const w=r[0].split(" ");return{n:w.length>1?w[0][0]+". "+w.slice(1).join(" "):r[0],pos:r[1],o:r[3],id,full:r[0]}})}
+  ROST=R;
+  /* the draft that would have made these rosters: snake order, each GM taking their best player left */
+  const left=Object.fromEntries(GMS.map(g=>[g.id,[...R[g.id]].sort((a,b)=>b.o-a.o)])),picks=[];let n=1;
+  for(let rd=0;GMS.some(g=>left[g.id].length);rd++)for(const g of rd%2?[...GMS].reverse():GMS){const q=left[g.id].shift();if(q)picks.push({id:"p"+n,n:n++,pid:q.id,team:TEAMOF[LIVE][g.id]})}
+  DCODE={[LIVE]:"sample"};DRC.sample={d:{name:"Sample draft"},picks};
+  for(const v of ["tradesim","ratings","draftrecap"])if(!$("v-"+v).hidden)({tradesim:renderTradeSim,ratings:renderRatings,draftrecap:renderDraftRecap})[v]()}
 /* hand-entered data from the shared db */
 let EXTRA=[],XMOVES=[];
 const byDay=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.t||0)-(b.t||0);
 /* playoff games (po = stage) stay out of standings, power rankings, records and season stats */
 const allGames=()=>G.concat(EXTRA.filter(g=>!g.po)).sort(byDay);
-const playoffs=()=>EXTRA.filter(g=>g.po&&g.s===CUR).sort(byDay);
+const playoffs=()=>EXTRA.filter(g=>g.po&&g.s===CUR).concat(LG?.demo?DEMO_PO.filter(g=>g.s===CUR):[]).sort(byDay);
 const STAGES=["Quarter-final","Semi-final","Final"],PO_N=[2,4,8],PO_BO=[1,3,5,7];
 const poFirst=n=>STAGES.length-Math.log2(n);
 const bestOf=st=>POC?.bo[STAGES.indexOf(st)]||1;/* leagues saved before playoff setup play single games */
@@ -1779,7 +1806,8 @@ function loadDraft(code){if(DRC[code])return;DRC[code]={loading:1};
 const drPl=id=>{const pl=PLJ&&PLJ[String(id)],r=RAT&&RAT.P[String(id)];return{full:pl?.n||r?.[0]||"Unknown player",p:pl?.p||r?.[1]||"",s:pl?.s||r?.[2]||"",o:pl?.o||r?.[3]||0,t:pl?.t||r?.[4]||"",c:pl?.c||0}};
 function renderDraftRecap(){
   const el=$("v-draftrecap"),code=DCODE[CUR],head=`<div class="sechead"><div><h2>Draft recap</h2><p>Season ${CUR}</p></div></div>`;
-  if(!db||!code){el.innerHTML=head+`<p class="empty">${!db?"The draft recap is on the website version of the hub.":`Season ${CUR} has no draft linked to this league.`}</p>`;return}
+  if(!code&&LG?.demo&&!RAT){loadRatings();el.innerHTML=head+`<p class="empty">Loading the draft…</p>`;return}
+  if((!db&&!DRC[code])||!code){el.innerHTML=head+`<p class="empty">${!db&&!LG?.demo?"The draft recap is on the website version of the hub.":`Season ${CUR} has no draft linked to this league.`}</p>`;return}
   loadRatings();
   const D=DRC[code];if(!D||D.loading){loadDraft(code);el.innerHTML=head+`<p class="empty">Loading the draft…</p>`;return}
   const gmOf={...Object.fromEntries(GMS.map(g=>[TEAMOF[CUR][g.id],g.id])),...(DTEAM[CUR]||{})},/* the team each GM drafted as, from their roster doc */auc=D.picks.some(p=>String(p.id).startsWith("a"));
@@ -1909,7 +1937,7 @@ document.addEventListener("pointercancel",()=>{if(tsDrag){tsDrag.el.classList.re
 document.addEventListener("change",e=>{if(e.target.id==="tsA"||e.target.id==="tsB"){const v=e.target.value;if(e.target.id==="tsA"){if(v===TSB)TSB=TSA;TSA=v}else{if(v===TSA)TSA=TSB;TSB=v}renderTradeSim()}});
 
 let RAT=null,ratLoading=false;
-function loadRatings(){if(RAT||ratLoading)return;ratLoading=true;fetch("ratings.json").then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{RAT=d&&d.P?d:{K:[],GK:[],XF:{},P:{}};if(!$("v-player").hidden)renderPlayerPage();if(!$("v-ratings").hidden)renderRatings();if(!$("v-tradesim").hidden)renderTradeSim()})}
+function loadRatings(){if(RAT||ratLoading)return;ratLoading=true;fetch("ratings.json").then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{RAT=d&&d.P?d:{K:[],GK:[],XF:{},P:{}};sampleRosters();if(!$("v-player").hidden)renderPlayerPage();if(!$("v-ratings").hidden)renderRatings();if(!$("v-tradesim").hidden)renderTradeSim()})}
 const RLBL={acceleration:["ACC","Acceleration"],agility:["AGI","Agility"],balance:["BAL","Balance"],endurance:["END","Endurance"],speed:["SPD","Speed"],slapshotAccuracy:["SSA","Slap shot accuracy"],slapshotPower:["SSP","Slap shot power"],wristshotAccuracy:["WSA","Wrist shot accuracy"],wristshotPower:["WSP","Wrist shot power"],deking:["DEK","Deking"],handeye:["HND","Hand-eye"],passing:["PAS","Passing"],puckControl:["PCK","Puck control"],aggression:["AGR","Aggression"],bodyChecking:["BCH","Body checking"],durability:["DUR","Durability"],fightingSkill:["FGT","Fighting skill"],strength:["STR","Strength"],defensiveAwareness:["DAW","Defensive awareness"],faceoffs:["FOF","Faceoffs"],shotBlocking:["SHB","Shot blocking"],stickChecking:["STK","Stick checking"],discipline:["DIS","Discipline"],offensiveAwareness:["OAW","Offensive awareness"],poise:["POI","Poise"],
   glovesideHigh:["GLH","Glove high"],sticksideHigh:["STH","Stick high"],glovesideLow:["GLL","Glove low"],sticksideLow:["STL","Stick low"],fiveHole:["5HO","Five hole"],angles:["ANG","Angles"],breakaway:["BRK","Breakaway"],reboundControl:["REB","Rebound control"],shotRecover:["REC","Shot recovery"],vision:["VIS","Vision"],pokeCheck:["PKC","Poke check"],aggressiveness:["AGG","Aggressiveness"],puckplayingFrequency:["PPL","Puck playing"]};
 const RGRP={Skating:["acceleration","agility","balance","endurance","speed"],Shooting:["slapshotAccuracy","slapshotPower","wristshotAccuracy","wristshotPower"],Hands:["deking","handeye","passing","puckControl"],Checking:["aggression","bodyChecking","durability","fightingSkill","strength"],Defense:["defensiveAwareness","faceoffs","shotBlocking","stickChecking"],Senses:["discipline","offensiveAwareness","poise"]};
@@ -2504,7 +2532,7 @@ function subscribe(){
   const on=(c,f)=>{const u=db.collection(NS+c).onSnapshot(s=>{if(!LG||LG.code!==mine.code)return;f(s);renderAll();if(!db.__cache)cacheSave(mine.code,c,s)},()=>{if(c==="games"&&!LOADED){LOADED=true;renderAll()}});if(typeof u==="function")UNSUB.push(u)};
   on("games",s=>{EXTRA=s.docs.map(d=>clean(d.data(),d.id)).filter(Boolean);LOADED=true});
   on("moves",s=>{XMOVES=s.docs.map(d=>cleanM(d.data(),d.id)).filter(Boolean)});
-  on("rosters",s=>{const o={},R2={};DCODE={};s.docs.forEach(d=>{const x=typeof d.data==="function"?d.data():d.data;if(x&&typeof x.draft==="string"&&x.draft){const sn=Number(x.s)||1;DCODE[sn]=x.draft;if(x.team)(DTEAM[sn]??={})[x.team]=d.id}if((Number(x?.s)||1)!==LIVE)return;/* drafted rosters belong to one season */
+  on("rosters",s=>{if(LG.demo&&!s.docs.length)return;/* the Sample league keeps its made-up rosters */const o={},R2={};DCODE={};s.docs.forEach(d=>{const x=typeof d.data==="function"?d.data():d.data;if(x&&typeof x.draft==="string"&&x.draft){const sn=Number(x.s)||1;DCODE[sn]=x.draft;if(x.team)(DTEAM[sn]??={})[x.team]=d.id}if((Number(x?.s)||1)!==LIVE)return;/* drafted rosters belong to one season */
     R2[d.id]=(Array.isArray(x?.players)?x.players:[]).filter(q=>q&&typeof q.n==="string"&&q.n.trim()).map(q=>{const w=q.n.trim().split(/\s+/);return{n:w.length>1?w[0][0]+". "+w.slice(1).join(" "):w[0],pos:{LW:"L",RW:"R"}[q.p]||q.p||"",o:+q.o>0?+q.o:0,id:q.id!=null?String(q.id):"",full:q.n.trim()}});const v=(Array.isArray(x?.players)?x.players:[]).map(q=>+q?.o).filter(n=>n>0&&n<100).sort((a,b)=>b-a).slice(0,20);if(v.length)o[d.id]=v.reduce((a,b)=>a+b,0)/v.length});ROVR=o;ROST=R2;/* pages that need the rosters or draft code redraw once they arrive */if(!$("v-draftrecap").hidden)renderDraftRecap();if(!$("v-tradesim").hidden)renderTradeSim()});
   on("box",s=>{const o={};s.docs.forEach(d=>{const b=cleanBox(boxData(d.data()));if(b)o[d.id]=b});BOX=o});
 }
@@ -2520,7 +2548,7 @@ function applyMeta(L){
 function setLeague(L){
   LG=L;EXTRA=[];XMOVES=[];BOX={};ROVR={};ROST={};LOADED=!!L.demo||!db;
   FMT=null;DIV={};
-  if(L.demo){GMS=SAMPLE_GMS;SEASONS=SAMPLE_SEASONS;CUR=3;LIVE=3;POC=null;GM=Object.fromEntries(GMS.map(g=>[g.id,g]));sampleData();MOVES=SAMPLE_MOVES;sampleAwards()}
+  if(L.demo){GMS=SAMPLE_GMS;SEASONS=SAMPLE_SEASONS;CUR=3;LIVE=3;POC=null;GM=Object.fromEntries(GMS.map(g=>[g.id,g]));sampleData();MOVES=SAMPLE_MOVES;sampleAwards();POC={n:8,bo:[3,3,3]};samplePlayoffs();loadRatings();sampleRosters()}
   else{LG=null;STR={};G=[];MOVES=[];AW=[];applyMeta(L)}
   gmSel=GMS[0].id;ST.season=CUR;ST.gm="";ST.q="";recapGm="";recapN=18;moveFilter="all";
   fillGmOpts();NS=nsOf(L);
