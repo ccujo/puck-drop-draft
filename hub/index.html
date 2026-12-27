@@ -491,7 +491,11 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 #gowCard:has(.car){padding-bottom:12px}
 .car{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 -20px;outline:none}
 .car::-webkit-scrollbar{display:none}.sld{scroll-snap-align:start;padding:0 20px;min-width:0}
-.sld .swap{margin-top:14px}.btnl{display:inline-block;margin-top:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:600;font-size:14px}
+.car{align-items:start;transition:height .25s;overflow-y:hidden}.tsp .hs.hsm{width:32px;height:32px;flex:none}.sld{height:max-content}
+.tsw{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:12px;background:var(--soft);border-radius:10px;padding:10px 12px}
+.tsw>div{min-width:0;display:grid;gap:6px;align-content:start}.tsw>div+div{border-left:1px solid var(--line);padding-left:14px}
+.tsh{display:flex;align-items:center;gap:6px;margin-bottom:2px}.tsh img{width:28px;height:20px;object-fit:contain}.tsh b{font-size:15px}.tsh small{color:var(--mute)}
+.tsp{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}.tsp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tsn{width:32px;height:32px;border-radius:50%;background:#ddd;flex:none}.btnl{display:inline-block;margin-top:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:600;font-size:14px}
 .cdots{display:flex;justify-content:center;gap:8px;margin-top:12px}.cdots button{width:8px;height:8px;padding:0;border-radius:99px;border:0;background:#ccc;min-height:0}
 .cdots button[aria-current]{background:#111;width:22px}
 </style>
@@ -1254,12 +1258,18 @@ function renderHero(){
   el.innerHTML=S.length<2?S[0][1]:`<div class="car" tabindex="0" aria-roledescription="carousel">${S.map((x,i)=>`<div class="sld" aria-roledescription="slide" aria-label="${i+1} of ${S.length}">${x[1]}</div>`).join("")}</div><div class="cdots">${S.map((x,i)=>`<button type="button" data-cdot="${i}" aria-label="Slide ${i+1}"${i?"":` aria-current="true"`}></button>`).join("")}</div>`;
   carStart();
 }
-function tradeSlide(t){return `<span class="tag">Trade · ${fmt(t.d)}</span><div class="swap">${[[t.gm,t.gets],[t.gm2,t.gives]].map(([id,x])=>`<div>${tm(id)}<b>Gets</b>${moveLines(x,true)}</div>`).join("")}</div><a class="sm ghost btnl" href="#moves">All trades</a>`}
+/* trade slide: one box, a column per GM, players as photo plus "F. Last" */
+function tradeSlide(t){
+  if(!MUGFULL)moveLines("");
+  const pl=txt=>String(txt||"").split(/,\s*/).map(x=>x.trim()).filter(Boolean).map(x=>{const w=x.replace(/[()]/g," ").trim().split(/\s+/);let f=null;for(let len=Math.min(4,w.length);len>1&&!f;len--)for(let i=0;i+len<=w.length&&!f;i++)f=MUGFULL.get(w.slice(i,i+len).join(" "));
+    return `<div class="tsp">${f?headHTML(f[0],f[1],"hs hsm"):`<i class="tsn"></i>`}<span>${esc(f?f[0]:x[0].toUpperCase()+x.slice(1))}</span></div>`}).join("");
+  return `<span class="tag">Trade · ${fmt(t.d)}</span><div class="tsw">${[[t.gm,t.gets],[t.gm2,t.gives]].map(([id,x])=>`<div><div class="tsh"><img src="${logo(abOf(id))}" alt=""><b>${esc(GM[id].n)}</b><small>gets</small></div>${pl(x)}</div>`).join("")}</div><a class="sm ghost btnl" href="#moves">All trades</a>`}
 /* slideshow: swipe or tap the dots; moves on every 5 seconds, and waits while someone touches it or a clip plays */
 let carT=null,carHold=0;
 function carStart(){clearInterval(carT);const c=document.querySelector("#gowCard .car");if(!c)return;
   const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
-  c.onscroll=()=>{const i=idx();document.querySelectorAll("#gowCard [data-cdot]").forEach((b,k)=>k===i?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"))};
+  const fit=()=>{const s=c.children[idx()];if(s)c.style.height=s.scrollHeight+"px"};fit();addEventListener("resize",fit);
+  c.onscroll=()=>{const i=idx();clearTimeout(c._ft);c._ft=setTimeout(fit,80);document.querySelectorAll("#gowCard [data-cdot]").forEach((b,k)=>k===i?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"))};
   ["pointerdown","wheel","focusin","mouseenter"].forEach(ev=>c.addEventListener(ev,()=>carHold=Date.now()+8000,{passive:true}));
   carT=setInterval(()=>{if(!c.isConnected)return clearInterval(carT);if(Date.now()<carHold||document.hidden||c.closest("[hidden]"))return;const v=c.querySelector("video");if(v&&!v.paused)return;
     const n=c.children.length;c.scrollTo({left:((idx()+1)%n)*c.clientWidth,behavior:"smooth"})},5000)}
