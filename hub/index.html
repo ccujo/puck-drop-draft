@@ -255,7 +255,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
 .bname{white-space:nowrap}
 .lgbtn{display:flex;align-items:center;gap:6px;background:var(--soft);color:var(--ink);border:1px solid var(--line);min-height:38px;padding:4px 12px;font-family:Inter;font-size:20px;font-weight:700;max-width:min(320px,42vw)}
 .lgbtn #lgName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lgbtn .lgcar{color:var(--mute);font-size:14px;flex:none}.lgbtn #lgName{min-width:0}
+.lgbtn .lgcar{color:var(--mute);font-size:14px;flex:none}.lgbtn #lgName{min-width:0}@media(max-width:600px){.top .wrap>button.sm{flex:none}.lgbtn{flex:1 1 0;min-width:0;max-width:max-content}.top .wrap>.sp{display:none}.top .wrap>#btnSearch{margin-left:auto}.top .lgbtn{padding:4px 8px;gap:4px}}@media(max-width:380px){.top .lgbtn{font-size:14px}.top .wrap>button.sm{padding:6px 8px}}@media(max-width:360px){.top:has(#lgBtn:not([hidden])) .brand{display:none}}
 .lglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .lgc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
 .lgc.last{border-color:var(--gold)}
@@ -1165,8 +1165,8 @@ function logAll(n){
 function aggSk(L){const s=L.filter(x=>x.sk).map(x=>x.sk);if(!s.length)return null;const sum=k=>s.reduce((a,y)=>a+(y[k]??0),0),has=k=>s.some(y=>y[k]!=null),G=sum("g"),A=sum("a"),S=sum("s"),tn=s.filter(y=>y.toi!=null),ft=sum("fot");
   return{gp:s.length,g:G,a:A,p:G+A,pm:has("pm")?sum("pm"):null,pim:has("pim")?sum("pim"):null,ppg:has("ppg")?sum("ppg"):null,shg:has("shg")?sum("shg"):null,s:S,spct:S?G/S:null,toi:tn.length?tn.reduce((a,y)=>a+y.toi,0)/tn.length:null,hit:has("hit")?sum("hit"):null,fop:ft?sum("fow")/ft:null}}
 function decOf(x){if(!x.start)return "";const w=winner(x.g)===x.gm;return w?"W":x.g.ot&&!x.g.po?"OTL":"L"}
-function aggG(L){const gs=L.filter(x=>x.gl);if(!gs.length)return null;const sa=gs.reduce((a,x)=>a+x.gl.sa,0),sv=gs.reduce((a,x)=>a+x.gl.sv,0),tn=gs.filter(x=>x.gl.toi!=null),toi=tn.reduce((a,x)=>a+x.gl.toi,0);
-  const D=gs.map(decOf);return{gp:gs.length,w:D.filter(d=>d==="W").length,l:D.filter(d=>d==="L").length,o:D.filter(d=>d==="OTL").length,sa,sv,ga:sa-sv,svp:sa?sv/sa:null,gaa:tn.length===gs.length&&toi?(sa-sv)*3600/toi:(sa-sv)/gs.length,so:gs.filter(x=>x.start&&x.gl.sa&&x.gl.sa===x.gl.sv&&x.B.gl[x.t].filter(k=>k.sa).length===1).length}}
+function aggG(L){const gs=L.filter(x=>x.gl);if(!gs.length)return null;const sa=gs.reduce((a,x)=>a+x.gl.sa,0),sv=gs.reduce((a,x)=>a+x.gl.sv,0),toi=gs.reduce((a,x)=>a+(x.gl.toi>0?x.gl.toi:3600),0);
+  const D=gs.map(decOf);return{gp:gs.length,w:D.filter(d=>d==="W").length,l:D.filter(d=>d==="L").length,o:D.filter(d=>d==="OTL").length,sa,sv,ga:sa-sv,svp:sa?sv/sa:null,gaa:(sa-sv)*3600/toi,so:gs.filter(x=>x.start&&x.gl.sa&&x.gl.sa===x.gl.sv&&x.B.gl[x.t].filter(k=>k.sa).length===1).length}}
 const sgn=v=>v>0?"+"+v:String(v);
 function renderPlayerPage(){
   const key=PLKEY,i=key.lastIndexOf("|"),n=key.slice(0,i),gm=(CUR===LIVE&&rosterGm(n))||key.slice(i+1);/* links from before a trade open under the current GM */if(!GM[gm]){$("v-player").innerHTML="";return}
@@ -1715,6 +1715,10 @@ function streakPop(){const S=STREAK;if(!S)return;const me=S.id;
   <button type="button" class="ghost" data-close>Close</button>`;
   openOv("ovBox");$("boxBody").scrollTop=0}
 document.addEventListener("click",e=>{if(e.target.closest("[data-streak]"))streakPop()});
+/* phones: a long league name becomes its short form ("NHL 27 Connected Franchise" -> "NHL 27 CF") rather than being cut off */
+function lgShort(n){const w=n.split(/\s+/);let o=[],run="";for(const x of w){if(/^[a-z]/i.test(x)&&x.length>3&&x!==x.toUpperCase())run+=x[0].toUpperCase();else{if(run)o.push(run),run="";o.push(x)}}if(run)o.push(run);return o.some(x=>x.length>3&&x!==x.toUpperCase())||o.some(x=>/\d/.test(x))?o.join(" "):n}/* never initials only */
+function fitLgName(){const e=$("lgName");if(!e||!LG)return;e.textContent=LG.name;if(e.scrollWidth>e.clientWidth+1){const sh=lgShort(LG.name);if(sh.length<LG.name.length)e.textContent=sh}}
+addEventListener("resize",()=>requestAnimationFrame(fitLgName));
 function records(){
   const gs=allGames(),R=[];
   if(!gs.length)return R;
@@ -2124,14 +2128,14 @@ function statsFor(s,po="",one=false){/* po: "" regular season, "po" playoffs, "a
         const ppg=p.ppg??c.ppg??0,shg=p.shg??c.shg??0;r.ppg+=ppg;r.shg+=shg;
         if(hasGoals){r.gx++;r.ppp+=(c.ppg||0)+(c.ppa||0);r.shp+=(c.shg||0)+(c.sha||0);r.otg+=c.otg||0;r.gwg+=c.gwg||0}
         ["pm","pim","toi","hit","fot","fow"].forEach(k=>{if(p[k]!=null){r[k]+=p[k];r.nx[k]=(r.nx[k]||0)+1}})});
-      B.gl[t].forEach((p,ix)=>{if(ix>0&&!p.sa&&!p.toi)return;/* backup who never played */const k=p.n+"|"+me,r=gk[k]??={n:p.n,gm:me,ab:TEAMOF[g.s][me],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0,fi:gi};r.li=gi;r.gp++;r.sa+=p.sa;r.sv+=p.sv;
+      B.gl[t].forEach((p,ix)=>{if(ix>0&&!p.sa&&!p.toi)return;/* backup who never played */const k=p.n+"|"+me,r=gk[k]??={n:p.n,gm:me,ab:TEAMOF[g.s][me],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0,fi:gi};r.li=gi;r.gp++;r.sa+=p.sa;r.sv+=p.sv;r.sec=(r.sec||0)+(p.toi>0?p.toi:3600);
         if(ix===0){won?r.w++:g.ot&&!g.po?r.o++:r.l++;if(p.sa&&p.sa===p.sv&&B.gl[t].length===1)r.so++}});
     }
   }
   const d=(a,b)=>b?a/b:0;
   /* drafted rosters: players with no games yet still show, ranked by their overall */
   if(s===LIVE&&s===CUR&&po!=="po")for(const gmId in ROST)if(GM[gmId])for(const q of ROST[gmId]){const k=q.n+"|"+gmId;
-    if(q.pos==="G"){const r=gk[k]??={n:q.n,gm:gmId,ab:TEAMOF[s][gmId],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0};r.ovr=q.o}
+    if(q.pos==="G"){const r=gk[k]??={n:q.n,gm:gmId,ab:TEAMOF[s][gmId],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0,sec:0};r.ovr=q.o}
     else{const r=sk[k]??={n:q.n,gm:gmId,ab:TEAMOF[s][gmId],pos:q.pos,gp:0,g:0,a:0,s:0,ppg:0,ppp:0,shg:0,shp:0,otg:0,gwg:0,gx:0,pm:0,pim:0,toi:0,hit:0,fot:0,fow:0,nx:{}};r.ovr=q.o}}
   const rowsOf=M=>one&&s!=="*"?joinTraded(M,s):Object.values(M);
   return{
@@ -2139,7 +2143,7 @@ function statsFor(s,po="",one=false){/* po: "" regular season, "po" playoffs, "a
       if(!r.gx)["ppp","shp","otg","gwg"].forEach(k=>o[k]=null);
       ["pm","pim","hit","fot","fow"].forEach(k=>{if(!r.nx[k])o[k]=null});
       o.toig=r.nx.toi?r.toi/r.nx.toi:null;o.fop=r.nx.fot&&r.fot?r.fow/r.fot:null;o.hitg=r.nx.hit?r.hit/r.nx.hit:null;return o}),
-    gk:rowsOf(gk).map(r=>({...r,ga:r.sa-r.sv,svp:r.gp?d(r.sv,r.sa):null,gaa:r.gp?d(r.sa-r.sv,r.gp):null,sag:r.gp?d(r.sa,r.gp):null})),
+    gk:rowsOf(gk).map(r=>({...r,ga:r.sa-r.sv,svp:r.gp?d(r.sv,r.sa):null,gaa:r.gp?(r.sec?(r.sa-r.sv)*3600/r.sec:d(r.sa-r.sv,r.gp)):null,/* per 60 minutes, like EA (a game with no time on ice counts 60) */sag:r.gp?d(r.sa,r.gp):null})),
     tm:Object.values(tm).map(r=>({...r,pts:2*r.w+r.o,pp:d(2*r.w+r.o,2*r.gp),gfg:d(r.gf,r.gp),gag:d(r.ga,r.gp),pppct:r.ppo?r.ppg/r.ppo:null,pkpct:r.pko?1-r.pkga/r.pko:null,/* null = no power plays (or penalties) yet, shown as – */sfg:d(r.sf,r.bx),sag:d(r.sa,r.bx),fop:d(r.fo,r.bx)/100}))
   };
 }
@@ -2268,7 +2272,7 @@ async function nsFromDraft(){
     const T=Object.fromEntries((await db.collection("drafts/"+code+"/teams").get()).docs.map(t=>[t.id,t.data()]));
     const abs=Object.keys(T).filter(ab=>TEAM[ab]&&(T[ab].gm||T[ab].label));
     const P=await (await window.claude.use("user")).profiles(abs.map(ab=>T[ab].gm).filter(Boolean));
-    let hit=0;for(const ab of abs){const nm=String(T[ab].gm?P[T[ab].gm]?.name:T[ab].label||"").trim().toLowerCase();const g=LG.gms.find(x=>x.n.toLowerCase()===nm);if(g){$("nsRows").querySelector(`[data-nsgm="${g.id}"]`).value=ab;hit++}}
+    let hit=0;for(const ab of abs){const nm=String(T[ab].gm?P[T[ab].gm]?.name:T[ab].label||"").trim().toLowerCase();const g=LG.gms.find(x=>x.n.toLowerCase()===nm);if(g){const x=$("nsRows").querySelector(`[data-nsgm="${g.id}"]`);x.value=ab;x.dataset.dt=ab;hit++}}
     $("nsDraftMsg").textContent=`Matched ${hit} of ${LG.gms.length} GMs by name. Check the rest by hand.`;
   }catch(x){$("nsDraftMsg").textContent="Couldn't read that draft."}
 }
@@ -2283,8 +2287,8 @@ $("fSeason").addEventListener("submit",async e=>{
   const doc={name:L.name,gms:L.gms.map(g=>({...g,team:teams[g.id]})),t:L.t,pin:L.pin,fmt:L.fmt||null,po:L.po||null,cur:LIVE+1,sh:[...(L.sh||[]),past]};
   const draft=NSM==="draft"?$("nsDraft").value.trim():"",was=LIVE;/* LIVE moves on as soon as the league doc saves */
   $("nsSave").disabled=true;
-  if(db){try{await db.doc(LROOT+"/"+L.code).set(doc)}catch(x){$("nsSave").disabled=false;return $("nsErr").textContent="Couldn't save: you may only have view access."}
-    if(draft){try{await saveRosters(draft,L.code,doc.gms,was+1)}catch(x){}try{await db.doc("drafts/"+draft).update({hub:L.code})}catch(x){}}
+  if(await dbw("nsErr")){try{await db.doc(LROOT+"/"+L.code).set(doc)}catch(x){$("nsSave").disabled=false;return $("nsErr").textContent="Couldn't save: you may only have view access."}
+    if(draft){try{const dts=Object.fromEntries([...$("nsRows").querySelectorAll("[data-nsgm]")].map(s=>[s.dataset.nsgm,s.dataset.dt||""]));await saveRosters(draft,L.code,doc.gms.map(g=>({...g,dt:dts[g.id]})),was+1)}catch(x){}try{await db.doc("drafts/"+draft).update({hub:L.code})}catch(x){}}
     else if(NSM==="keep"){try{const rs=await db.collection(LROOT+"/"+L.code+"/rosters").get();await Promise.all(rs.docs.map(d=>[d.id,typeof d.data==="function"?d.data():d.data]).filter(([,x])=>(Number(x?.s)||1)===was).map(([id,x])=>db.doc(LROOT+"/"+L.code+"/rosters/"+id).set({...x,s:was+1})))}catch(x){}}/* rosters carry over with the teams */}
   $("nsSave").disabled=false;
   const N=cleanL(doc,L.code);LEAGUES=LEAGUES.filter(l=>l.code!==L.code).concat(N);closeOv();applyMeta(N);renderAll();
@@ -2486,6 +2490,9 @@ const syncKind=()=>{const t=$("mKind").value==="trade";$("mGm2L").hidden=!t;$("m
 $("mKind").onchange=syncKind;
 /* ---------- shared db ---------- */
 let db=null,NS="";
+/* a save made before the database connects waits for it, rather than staying on this phone only */
+let DBOK;const DBP=new Promise(r=>DBOK=r);
+const dbw=async el=>{if(db)return db;if(el&&$(el))$(el).textContent="Connecting to the league data…";const d=await DBP;if(el&&$(el))$(el).textContent="";return d};
 const HOSTED=!!window.PD_FIREBASE,LROOT=HOSTED?"hub":"leagues";
 const nsOf=L=>L.demo?(HOSTED?"hub/league/":""):LROOT+"/"+L.code+"/";
 const okDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -2506,7 +2513,7 @@ $("fResult").addEventListener("submit",async e=>{
   if(!okDate(d.d)||(from&&d.d<from)||d.d>add(TODAY,1))return $("rErr").textContent=from?`Pick a date between ${fmt(from,true)} and today.`:"Pick a date up to today.";
   const sr=d.po&&bestOf(d.po)>1&&seriesOf(d.po).find(m=>m.p.includes(d.h)&&m.p.includes(d.a));if(sr&&sr.won)return $("rErr").textContent=`That series is over: ${seriesTxt(sr)}.`;
   const id=`e${d.t}-${d.h}-${d.a}`;$("rErr").textContent="";
-  if(db){try{await db.doc(NS+"games/"+id).set(d)}catch(x){return $("rErr").textContent="Couldn't save: you may only have view access."}}
+  if(await dbw("rErr")){try{await db.doc(NS+"games/"+id).set(d)}catch(x){return $("rErr").textContent="Couldn't save: you may only have view access."}}
   else{const g=clean(d,id);if(g)EXTRA.push(g);renderAll()}
   e.target.reset();closeOv();
 });
@@ -2516,12 +2523,12 @@ $("fMove").addEventListener("submit",async e=>{
   if(d.k==="trade"&&d.gm===d.gm2)return $("mErr").textContent="Pick two different GMs for a trade.";
   if(!okDate(d.d))return $("mErr").textContent="Pick a date.";
   const id=`e${d.t}-${d.gm}`;$("mErr").textContent="";
-  if(db){try{await db.doc(NS+"moves/"+id).set(d)}catch(x){return $("mErr").textContent="Couldn't save: you may only have view access."}}
+  if(await dbw("mErr")){try{await db.doc(NS+"moves/"+id).set(d)}catch(x){return $("mErr").textContent="Couldn't save: you may only have view access."}}
   else{const m=cleanM(d,id);if(m)XMOVES.push(m);renderAll()}
   e.target.reset();syncKind();closeOv();
 });
 async function delDoc(col,id){
-  if(db){try{await db.doc(NS+col+"/"+id).delete()}catch(x){}}
+  if(await dbw()){try{await db.doc(NS+col+"/"+id).delete()}catch(x){}}
   else{if(col==="games")EXTRA=EXTRA.filter(g=>g.id!==id);else XMOVES=XMOVES.filter(m=>m.id!==id);renderAll()}
 }
 /* ---------- leagues ---------- */
@@ -2580,7 +2587,7 @@ function applyMeta(L){
   TEAMOF={};for(let i=1;i<LIVE;i++)TEAMOF[i]={...L.sh[i-1].teams};TEAMOF[LIVE]=Object.fromEntries(L.gms.map(g=>[g.id,g.team]));
   CUR=keep&&keep<=LIVE?keep:LIVE;FMT=L.fmt||null;DIV=Object.fromEntries(L.gms.map(g=>[g.id,g.dv??-1]));POC=L.po||null;setView(CUR);
   if(!GM[gmSel])gmSel=GMS[0].id;
-  fillGmOpts();$("lgName").textContent=L.name;document.title=L.name+" · Puck Drop League Hub";
+  fillGmOpts();$("lgName").textContent=L.name;$("lgBtn").title=L.name;requestAnimationFrame(fitLgName);document.title=L.name+" · Puck Drop League Hub";
 }
 function setLeague(L){
   LG=L;EXTRA=[];XMOVES=[];BOX={};ROVR={};ROST={};LOADED=!!L.demo||!db;
@@ -2589,7 +2596,7 @@ function setLeague(L){
   else{LG=null;STR={};G=[];MOVES=[];AW=[];applyMeta(L)}
   gmSel=GMS[0].id;ST.season=CUR;ST.gm="";ST.q="";recapGm="";recapN=18;moveFilter="all";
   fillGmOpts();NS=nsOf(L);
-  $("lgName").textContent=L.name;$("seasonLbl").textContent=`NHL 27 · Season ${CUR}`;
+  $("lgName").textContent=L.name;$("lgBtn").title=L.name;requestAnimationFrame(fitLgName);$("seasonLbl").textContent=`NHL 27 · Season ${CUR}`;
   $("footNote").textContent=L.demo?"Sample league data for this mock-up. ":"";
   document.title=L.name+" · Puck Drop League Hub";
   subscribe();
@@ -2631,7 +2638,7 @@ const teamOpts=`<option value="">Team</option>`+(HOSTED?`<optgroup label="NHL">$
 function lrow(g={}){
   const d=document.createElement("div");d.className="lrow";if(g.id)d.dataset.id=g.id;
   d.innerHTML=`<input aria-label="GM name" placeholder="GM name" maxlength="24" autocomplete="off"><select aria-label="Team">${teamOpts}</select><select aria-label="Division" class="dvs"></select>${g.id?`<span></span>`:`<button type="button" class="x" data-lrm aria-label="Remove this GM">✕</button>`}`;
-  d.querySelector("input").value=g.n||"";d.querySelector("select").value=g.team||"";d.dataset.dv=g.dv>=0?"d"+g.dv:"";
+  d.querySelector("input").value=g.n||"";d.querySelector("select").value=g.team||"";if(g.dt)d.dataset.dt=g.dt;d.dataset.dv=g.dv>=0?"d"+g.dv:"";
   $("lRows").append(d);fmtUI();return d;
 }
 /* commish: the browser that created the league or entered its PIN. Only the commish sees Remove buttons. */
@@ -2660,7 +2667,7 @@ async function leagueFromDraft(code){
     const T=Object.fromEntries((await db.collection("drafts/"+code+"/teams").get()).docs.map(t=>[t.id,t.data()]));
     const abs=[...new Set([...(d.order||[]),...Object.keys(T)])].filter(ab=>TEAM[ab]&&T[ab]&&(T[ab].gm||T[ab].label));
     const P=await (await window.claude.use("user")).profiles(abs.map(ab=>T[ab].gm).filter(Boolean)),seen=new Set();
-    const gms=abs.map(ab=>{const b=str(T[ab].gm?P[T[ab].gm]?.name:T[ab].label,22).trim();let n=b,k=2;while(n&&seen.has(n.toLowerCase()))n=b+" "+k++;seen.add(n.toLowerCase());return{n,team:ab}});
+    const gms=abs.map(ab=>{const b=str(T[ab].gm?P[T[ab].gm]?.name:T[ab].label,22).trim();let n=b,k=2;while(n&&seen.has(n.toLowerCase()))n=b+" "+k++;seen.add(n.toLowerCase());return{n,team:ab,dt:ab}});
     while(gms.length<2)gms.push({});
     openLeagueForm(null,{code,name:str(d.name,40).trim(),gms});
   }catch(x){$("dbState").textContent="Couldn't read that draft. Go back and try again."}
@@ -2669,7 +2676,8 @@ async function leagueFromDraft(code){
 async function saveRosters(draft,code,gms,season=1){
   const [ps,all]=await Promise.all([db.collection("drafts/"+draft+"/picks").get(),fetch("../players.json").then(r=>r.json())]),by=new Map(all.map(p=>[String(p.id),p])),R={};
   ps.docs.forEach(x=>{const k=x.data(),p=by.get(String(k.pid));if(p)(R[k.team]=R[k.team]||[]).push({id:String(p.id),n:p.n,p:p.p,o:p.o||null})});
-  await Promise.all(gms.filter(g=>R[g.team]).map(g=>db.doc(`${LROOT}/${code}/rosters/${g.id}`).set({team:g.team,draft,s:season,t:Date.now(),players:R[g.team].sort((a,b)=>(b.o||0)-(a.o||0))})));
+  /* dt = the GM's team in the draft, which can differ when their team is changed before saving */
+  await Promise.all(gms.filter(g=>R[g.dt||g.team]).map(g=>db.doc(`${LROOT}/${code}/rosters/${g.id}`).set({team:g.team,draft,s:season,t:Date.now(),players:R[g.dt||g.team].sort((a,b)=>(b.o||0)-(a.o||0))})));
 }
 /* league format in the form */
 let FG={div:2,conf:2,oth:1},dk=0;
@@ -2712,7 +2720,7 @@ $("fLeague").addEventListener("submit",async e=>{
   const pin=$("lPin").value.trim();
   if(editing&&editing.pin&&!isComm(editing)&&pin!==editing.pin)return err(pin?"That's not the commish PIN.":"Enter the commish PIN to save changes.");
   if(!/^\d{4,8}$/.test(pin))return err("Set a commish PIN of 4 to 8 digits.");
-  const rows=[...$("lRows").querySelectorAll(".lrow")].map(r=>({id:r.dataset.id||"",n:r.querySelector("input").value.trim(),team:r.querySelector("select").value,dk:r.querySelector(".dvs").value})).filter(r=>r.id||r.n||r.team);
+  const rows=[...$("lRows").querySelectorAll(".lrow")].map(r=>({id:r.dataset.id||"",n:r.querySelector("input").value.trim(),team:r.querySelector("select").value,dk:r.querySelector(".dvs").value,dt:r.dataset.dt||""})).filter(r=>r.id||r.n||r.team);
   if(rows.length<2)return err("Add at least 2 GMs.");
   if(rows.some(r=>!r.n))return err("Every GM needs a name.");
   if(rows.some(r=>!r.team))return err("Pick a team for every GM.");
@@ -2733,9 +2741,9 @@ $("fLeague").addEventListener("submit",async e=>{
   const used=new Set(rows.filter(r=>r.id).map(r=>r.id));
   for(const r of rows)if(!r.id){let b=slug(r.n),id=b,k=2;while(used.has(id))id=b+k++;r.id=id;used.add(id)}
   const code=editing?editing.code:Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");
-  const doc={name,gms:rows,t:editing?editing.t:Date.now(),pin,fmt,po:{n:PF.n,bo:[...PF.bo]},...(editing&&editing.cur>1?{cur:editing.cur,sh:editing.sh}:{})};
+  const doc={name,gms:rows.map(({dt,...r})=>r),t:editing?editing.t:Date.now(),pin,fmt,po:{n:PF.n,bo:[...PF.bo]},...(editing&&editing.cur>1?{cur:editing.cur,sh:editing.sh}:{})};
   $("lSave").disabled=true;
-  if(db){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
+  if(await dbw("lErr")){try{await db.doc(LROOT+"/"+code).set(doc)}catch(x){$("lSave").disabled=false;return err("Couldn't save: you may only have view access.")}}
   if(db&&fromDraft&&!editing){try{await saveRosters(fromDraft,code,rows)}catch(x){}
     try{await db.doc("drafts/"+fromDraft).update({hub:code})}catch(x){}}
   fromDraft=null;
@@ -2756,6 +2764,7 @@ $("fLeague").addEventListener("submit",async e=>{
   /* fb.js loads alongside the page (async) on the website; wait for it here */
   await new Promise(r=>{if(window.claude)return r();const el=document.querySelector('script[src$="fb.js"]');if(!el)return r();el.addEventListener("load",r);el.addEventListener("error",r);setTimeout(()=>{if(window.claude)r()},50)});
   try{db=await window.claude?.use?.("db")}catch(x){db=null}
+  DBOK(db);
   clearTimeout(t);
   if(!db){$("dbState").innerHTML=off;leaguesReady=true;if(pending==="demo")openLeague("demo",false);renderAll();return}
   $("dbState").textContent="";
