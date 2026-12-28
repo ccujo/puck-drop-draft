@@ -1823,7 +1823,7 @@ function wikiPhotos(root){
 /* ---------- draft recap (Curtis): every pick of the draft that made this season's rosters, from drafts/{code}/picks ---------- */
 let DCODE={},DTEAM={},DRC={},PLJ=null,DRV="round",DRGM="";
 const dData=x=>typeof x.data==="function"?x.data():x.data;
-function loadDraft(code){if(DRC[code])return;DRC[code]={loading:1};
+function loadDraft(code){if(DRC[code]?.d!==undefined||DRC[code]?.loading)return;if(!db||db.__cache||typeof db.doc!=="function")return;/* wait for the live database (the saved copy has no drafts) */DRC[code]={loading:1};
   Promise.all([db.doc("drafts/"+code).get().then(x=>x.exists?dData(x):null).catch(()=>null),db.collection("drafts/"+code+"/picks").get().then(q=>q.docs.map(d=>({id:d.id,...dData(d)}))).catch(()=>null),
     PLJ?Promise.resolve(PLJ):fetch("../players.json").then(r=>r.ok?r.json():[]).catch(()=>[]).then(a=>PLJ=Object.fromEntries((a||[]).map(p=>[String(p.id),p])))])
   .then(([d,picks])=>{DRC[code]={d,picks:picks||[]};if(!$("v-draftrecap").hidden)renderDraftRecap();if(!$("v-tradesim").hidden)renderTradeSim()})}
