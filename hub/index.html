@@ -255,7 +255,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);fo
 .bname{white-space:nowrap}
 .lgbtn{display:flex;align-items:center;gap:6px;background:var(--soft);color:var(--ink);border:1px solid var(--line);min-height:38px;padding:4px 12px;font-family:Inter;font-size:20px;font-weight:700;max-width:min(320px,42vw)}
 .lgbtn #lgName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lgbtn .lgcar{color:var(--mute);font-size:14px;flex:none}.lgbtn #lgName{min-width:0}@media(max-width:600px){.top .wrap>button.sm{flex:none}.lgbtn{flex:1 1 0;min-width:0;max-width:max-content}.top .wrap>.sp{display:none}.top .wrap>#btnSearch{margin-left:auto}.top .lgbtn{padding:4px 8px;gap:4px}}@media(max-width:380px){.top .lgbtn{font-size:14px}.top .wrap>button.sm{padding:6px 8px}}@media(max-width:360px){.top:has(#lgBtn:not([hidden])) .brand{display:none}}
+#btnMove,#btnResult{display:none!important}/* Curtis enters results and moves through Claude */.lgbtn .lgcar{color:var(--mute);font-size:14px;flex:none}.lgbtn #lgName{min-width:0}@media(max-width:600px){.top .wrap>button.sm{flex:none}.lgbtn{flex:1 1 0;min-width:0;max-width:max-content}.top .wrap>.sp{display:none}.top .wrap>#btnSearch{margin-left:auto}.top .lgbtn{padding:4px 8px;gap:4px}}@media(max-width:380px){.top .lgbtn{font-size:14px}.top .wrap>button.sm{padding:6px 8px}}@media(max-width:360px){.top:has(#lgBtn:not([hidden])) .brand{display:none}}
 .lglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .lgc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
 .lgc.last{border-color:var(--gold)}
@@ -1582,7 +1582,7 @@ function renderMoves(){
   const ms=allMoves().filter(m=>moveFilter==="all"||m.k===moveFilter);
   const cnt=k=>allMoves().filter(m=>k==="all"||m.k===k).length;
   $("v-moves").innerHTML=`
-  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing and waiver claim this season.</p></div><span class="sp"></span><button type="button" class="sm" data-open="ovMove">Log a move</button></div>
+  <div class="sechead"><div><h2>Trade &amp; transaction board</h2><p>Every trade, signing and waiver claim this season.</p></div></div>
   <div class="chips" role="group" aria-label="Filter moves">${[["all","All"],...Object.entries(KIND)].map(([k,n])=>`<button type="button" data-mf="${k}" aria-pressed="${moveFilter===k}">${n} (${cnt(k)})</button>`).join("")}</div>
   <div class="moves">${ms.length?ms.map(m=>`<article class="mvc"><span class="kind k-${m.k}">${KIND[m.k]}</span><div>
     <div class="when">${fmt(m.d)}</div>
