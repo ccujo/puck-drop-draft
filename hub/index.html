@@ -354,7 +354,7 @@ body>footer{background:#000;color:#bbb;border:0}
 .od-bar i:first-child{background:#111}.od-bar i:last-child{background:#9aa0a6}
 
 .plrow:hover td{background:#f5f7fa}
-.pgt{margin:4px 0 14px}.pgs{font-size:22px;margin:18px 0 12px}
+.awh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.awh .pgt{margin:4px 0}.pgt{margin:4px 0 14px}.pgs{font-size:22px;margin:18px 0 12px}
 .scbar{display:flex;gap:10px;margin-bottom:12px}.scbar label{display:block}.scbar select{width:auto;min-width:200px}.sr select{font-weight:600}
 .scbar .sr{font-size:0}
 .dtiles{display:flex;gap:8px;overflow-x:auto}
@@ -1814,7 +1814,7 @@ function allStars(){
 }
 const ACTION=id=>`https://assets.nhle.com/mugs/actionshots/1296x729/${id}.jpg`;/* the NHL's own action photo for each player */
 /* players whose NHL action photo is missing or a shared stand-in (arena shot), checked Dec 27 2026: these show the headshot */
-const NOACT=new Set("8477507,8471677,8473503,8474102,8474141,8474189,8474568,8474574,8474590,8474593,8474715,8475193,8475235,8475287,8475314,8475413,8475462,8475660,8475683,8475692,8475717,8475718,8475760,8475765,8475768,8475799,8475825,8475848,8475883,8476329,8476389,8476399,8476422,8476467,8476867,8476874,8476885,8476891,8476904,8476913,8476925,8476927,8476945,8476979,8476994,8477335,8477353,8477369,8477380,8477384,8477405,8477425,8477426,8477444,8477462,8477480,8477498,8477501,8477831,8477851,8477903,8477944,8477970,8477992,8477993,8478007,8478021,8478042,8478043,8478047,8478062,8478099,8478109,8478136,8478147,8478178,8478424,8478432,8478434,8478450,8478454,8478458,8478470,8478472,8478492,8478502,8478569,8478841,8478854,8478904,8478975,8479066,8479341,8479346,8479361,8479369,8479393,8479395,8479414,8479496,8479516,8479520,8479543,8479550,8479576,8479602,8479638,8479639,8479705,8479772,8479944,8479972,8479973,8479976,8479983,8479994,8480021,8480058,8480144,8480196,8480468,8480801,8480802,8480813,8480842,8480851,8480876,8480885,8480890,8480891,8480893,8480950,8481019,8481030,8481032,8481033,8481035,8481065,8481122,8481147,8481163,8481491,8481517,8481518,8481523,8481524,8481544,8481556,8481567,8481570,8481572,8481577,8481594,8481609,8481614,8481624,8481641,8481708,8481720,8481743,8481806,8481848,8482073,8482076,8482110,8482126,8482130,8482133,8482141,8482158,8482166,8482169,8482171,8482174,8482221,8482447,8482515,8482518,8482641,8482657,8482667,8482674,8482700,8482713,8482720,8482742,8482747,8482781,8482783,8482802,8482803,8482821,8483090,8483430,8483432,8483441,8483444,8483460,8483467,8483495,8483514,8483531,8483532,8483546,8483553,8483579,8483659,8483673,8483679,8483683,8483710,8483746,8483760,8483766,8483768,8483787,8483918,8483930,8484136,8484147,8484152,8484154,8484160,8484231,8484238,8484255,8484312,8484406,8484494,8484770,8484803,8484805,8484958,8484987,8484996,8485037,8485251,8485404,8485467,8485469,8485545,8485594,8485702,8486103,8486130,8486141,8486161,8486166,8486169,8486171".split(","));
+const NOACT=new Set("8478402,8476883,8477507,8471677,8473503,8474102,8474141,8474189,8474568,8474574,8474590,8474593,8474715,8475193,8475235,8475287,8475314,8475413,8475462,8475660,8475683,8475692,8475717,8475718,8475760,8475765,8475768,8475799,8475825,8475848,8475883,8476329,8476389,8476399,8476422,8476467,8476867,8476874,8476885,8476891,8476904,8476913,8476925,8476927,8476945,8476979,8476994,8477335,8477353,8477369,8477380,8477384,8477405,8477425,8477426,8477444,8477462,8477480,8477498,8477501,8477831,8477851,8477903,8477944,8477970,8477992,8477993,8478007,8478021,8478042,8478043,8478047,8478062,8478099,8478109,8478136,8478147,8478178,8478424,8478432,8478434,8478450,8478454,8478458,8478470,8478472,8478492,8478502,8478569,8478841,8478854,8478904,8478975,8479066,8479341,8479346,8479361,8479369,8479393,8479395,8479414,8479496,8479516,8479520,8479543,8479550,8479576,8479602,8479638,8479639,8479705,8479772,8479944,8479972,8479973,8479976,8479983,8479994,8480021,8480058,8480144,8480196,8480468,8480801,8480802,8480813,8480842,8480851,8480876,8480885,8480890,8480891,8480893,8480950,8481019,8481030,8481032,8481033,8481035,8481065,8481122,8481147,8481163,8481491,8481517,8481518,8481523,8481524,8481544,8481556,8481567,8481570,8481572,8481577,8481594,8481609,8481614,8481624,8481641,8481708,8481720,8481743,8481806,8481848,8482073,8482076,8482110,8482126,8482130,8482133,8482141,8482158,8482166,8482169,8482171,8482174,8482221,8482447,8482515,8482518,8482641,8482657,8482667,8482674,8482700,8482713,8482720,8482742,8482747,8482781,8482783,8482802,8482803,8482821,8483090,8483430,8483432,8483441,8483444,8483460,8483467,8483495,8483514,8483531,8483532,8483546,8483553,8483579,8483659,8483673,8483679,8483683,8483710,8483746,8483760,8483766,8483768,8483787,8483918,8483930,8484136,8484147,8484152,8484154,8484160,8484231,8484238,8484255,8484312,8484406,8484494,8484770,8484803,8484805,8484958,8484987,8484996,8485037,8485251,8485404,8485467,8485469,8485545,8485594,8485702,8486103,8486130,8486141,8486161,8486166,8486169,8486171".split(","));
 function allStarHTML(){
   if(!seasonOver())return "";/* Curtis: only once every GM has played all their games */
   const T=allStars();if(T[0].length<6)return "";
@@ -1965,6 +1965,10 @@ document.addEventListener("click",async e=>{if(!e.target.closest("[data-tmshare]
   const text=`Trade idea: ${GM[TSA].n} gets ${names(TSB)||"nothing"}; ${GM[TSB].n} gets ${names(TSA)||"nothing"}`;
   if(navigator.share&&matchMedia("(pointer:coarse)").matches){try{await navigator.share({title:"Trade idea",text,url});return}catch(x){if(x&&x.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(url);if(msg)msg.textContent="Link copied"}catch(x){if(msg)msg.innerHTML=`<input readonly value="${esc(url)}" onclick="this.select()" aria-label="Trade link">`}});
+/* awards/ is a small page with its own link preview title; it sends people on to #awards here */
+document.addEventListener("click",async e=>{if(!e.target.closest("[data-awshare]"))return;const url=new URL("awards/?league="+encodeURIComponent(LG.code||""),location.origin+location.pathname).href,msg=$("awShMsg");
+  if(navigator.share&&matchMedia("(pointer:coarse)").matches){try{await navigator.share({title:"NHL 27 Awards",url});return}catch(x){if(x&&x.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(url);if(msg)msg.textContent="Link copied"}catch(x){if(msg)msg.innerHTML=`<input readonly value="${esc(url)}" onclick="this.select()" aria-label="Awards link">`}});
 /* moving players in the simulator's lines: drag with a mouse, or tap one spot and then another */
 let tsDrag=null;
 document.addEventListener("pointerdown",e=>{const c=e.target.closest("[data-sl]");if(!c||e.button>0)return;tsDrag={k:c.dataset.sl,el:c,x:e.clientX,y:e.clientY,moved:false};if(e.pointerType==="mouse"){e.preventDefault();c.classList.add("tmdrag")}});
@@ -2072,7 +2076,7 @@ function renderAwards(){
   const mx=Math.max(...Object.values(champs));
   loadBios();
   $("v-awards").innerHTML=`
-  <h1 class="pgt">Awards</h1>
+  <div class="awh"><h1 class="pgt">Awards</h1><button type="button" class="ghost sm" data-awshare>Share awards</button><span class="small mute" id="awShMsg" role="status"></span></div>
   ${reviewHTML()}
   <h2 class="pgs">Season ${CUR} trophies</h2><div class="awds">${AWD.filter(d=>(d[0]!=="cup"||awardLocked(d))&&!(d[5]&&CUR!==LIVE&&!playoffs().length))/* a past season with no playoff games has no playoff awards */.map(awardCard).join("")}</div>
   ${allStarHTML()}
@@ -2129,7 +2133,7 @@ function statsFor(s,po="",one=false){/* po: "" regular season, "po" playoffs, "a
         if(hasGoals){r.gx++;r.ppp+=(c.ppg||0)+(c.ppa||0);r.shp+=(c.shg||0)+(c.sha||0);r.otg+=c.otg||0;r.gwg+=c.gwg||0}
         ["pm","pim","toi","hit","fot","fow"].forEach(k=>{if(p[k]!=null){r[k]+=p[k];r.nx[k]=(r.nx[k]||0)+1}})});
       B.gl[t].forEach((p,ix)=>{if(ix>0&&!p.sa&&!p.toi)return;/* backup who never played */const k=p.n+"|"+me,r=gk[k]??={n:p.n,gm:me,ab:TEAMOF[g.s][me],gp:0,w:0,l:0,o:0,sa:0,sv:0,so:0,fi:gi};r.li=gi;r.gp++;r.sa+=p.sa;r.sv+=p.sv;r.sec=(r.sec||0)+(p.toi>0?p.toi:3600);
-        if(ix===0){won?r.w++:g.ot&&!g.po?r.o++:r.l++;if(p.sa&&p.sa===p.sv&&B.gl[t].length===1)r.so++}});
+        if(ix===0){won?r.w++:g.ot&&!g.po?r.o++:r.l++;if(p.sa&&p.sa===p.sv&&B.gl[t].length===1&&(t==="h"?g.as:g.hs)===0)r.so++/* an empty-net goal against means no shutout */}});
     }
   }
   const d=(a,b)=>b?a/b:0;
