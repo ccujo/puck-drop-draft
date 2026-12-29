@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080b10">
 <meta name="claude:search" content="A league hub for an online NHL 27 connected franchise played by a group of friends. It shows standings, power rankings with write-ups, results feed, a trade and transaction log, GM pages with head-to-head rivalries and trophy cases, awards and league records across seasons, a featured game, box scores with three stars, and a sortable stats page for skaters, goalies and teams. Dark rink-side look with NHL team logos, like a sports site for a private league.">
-<link rel="preload" href="../fb.js" as="script"><link rel="preload" href="../config.js" as="script">
+<link rel="preload" href="../config.js" as="script">
 <link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"><link rel="preconnect" href="https://securetoken.googleapis.com">
 <script>/^#(tradesim|ratings|player-)/.test(location.hash)&&document.write('<link rel="preload" href="ratings.json" as="fetch" crossorigin>')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -468,6 +468,8 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
  .bbar a,.bbar button{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;color:#9a9a9a;text-decoration:none;background:none;border:0;border-radius:0;font:600 11px Inter,system-ui,sans-serif;min-height:56px;box-shadow:none}
  .bbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
  .bbar .on{color:#fff}.bbar .on svg{stroke-width:2.4}
+ /* Snapchat opens links while its keyboard is up, and the phone then keeps "bottom" where the keyboard was, mid-screen. There the bar goes at the top */
+ body.hasbb.topbb{padding-top:63px;padding-bottom:0}body.topbb .bbar:not([hidden]){top:0;bottom:auto;padding-bottom:0;border-top:0;border-bottom:1px solid #222}
 }
 #ovMore{place-items:end center;padding:0}
 .mored{width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));gap:4px}
@@ -653,28 +655,31 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 
 <script src="../config.js"></script>
 <script>window.PD_NO_NAME=true/* the hub never shows visitors' names, so fb.js mustn't ask for one before loading the league */</script>
-<script>/* First visit to a league link: read the league straight from Firestore's REST API while fb.js is still loading,
-   so the page can draw sooner. fb.js then takes over for live updates and saving. Skipped when this phone already
-   has a saved copy of the league. */
+<script>/* A league link: read the league straight from Firestore's REST API first, so the page can draw (or freshen its saved
+   copy) on weak phone connections. fb.js, the biggest download, starts after that and takes over for live updates and
+   saving. A request that stalls is tried again after 6 seconds. */
 window.PD_BOOT=(async()=>{try{
   const c=new URLSearchParams(location.search).get("league"),F0=window.PD_FIREBASE;
   if(!c||c==="demo"||!F0||!window.fetch)return null;
-  try{if(localStorage.getItem("pdc1_"+c+"_L"))return null}catch(e){}
+  let saved=false;try{saved=!!localStorage.getItem("pdc1_"+c+"_L")}catch(e){}
+  if(saved&&document.readyState==="loading")await new Promise(r=>addEventListener("DOMContentLoaded",r,{once:true}));/* draw the saved copy first */
   const V=v=>"nullValue" in v?null:"booleanValue" in v?v.booleanValue:"integerValue" in v?Number(v.integerValue):"doubleValue" in v?Number(v.doubleValue):"stringValue" in v?v.stringValue:
     "timestampValue" in v?{seconds:Math.floor(Date.parse(v.timestampValue)/1000),nanoseconds:0}:"mapValue" in v?F(v.mapValue.fields||{}):"arrayValue" in v?(v.arrayValue.values||[]).map(V):
     "referenceValue" in v?v.referenceValue:"geoPointValue" in v?v.geoPointValue:"bytesValue" in v?v.bytesValue:null;
   const F=f=>Object.fromEntries(Object.entries(f).map(([k,v])=>[k,V(v)]));
-  const a=await(await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+F0.apiKey,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'})).json();
-  if(!a||!a.idToken)return null;
+  const go=async(u,o,n=2)=>{const k=new AbortController(),t=setTimeout(()=>k.abort(),n?6000:20000);try{const x=await fetch(u,{...o,signal:k.signal});return{ok:x.ok,j:await x.json()}}catch(e){if(!n)throw e;return go(u,o,n-1)}finally{clearTimeout(t)}};
+  let a=null;try{a=JSON.parse(localStorage.getItem("pd_boott"));if(!a||!(a.x>Date.now()))a=null}catch(e){}
+  if(!a){a=(await go("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+F0.apiKey,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'})).j;
+    if(!a||!a.idToken)return null;try{localStorage.setItem("pd_boott",JSON.stringify({idToken:a.idToken,x:Date.now()+3e6}))}catch(e){}}
   const H={headers:{Authorization:"Bearer "+a.idToken}},B="https://firestore.googleapis.com/v1/projects/"+F0.projectId+"/databases/(default)/documents/hub/"+encodeURIComponent(c);
-  const get=async u=>{const r=await fetch(u,H);return r.ok?r.json():null};
+  const get=async u=>{const r=await go(u,H);return r.ok?r.j:null};
   const list=async col=>{const out=[];let t="";do{const j=await get(B+"/"+col+"?pageSize=300"+(t?"&pageToken="+encodeURIComponent(t):""));if(!j)return null;(j.documents||[]).forEach(d=>out.push([d.name.split("/").pop(),F(d.fields||{})]));t=j.nextPageToken||""}while(t);return out};
   const [L,games,moves,rosters,box]=await Promise.all([get(B),...["games","moves","rosters","box"].map(list)]);
   if(!L||!games)return null;
   return{code:c,L:[[c,F(L.fields||{})]],games,moves:moves||[],rosters:rosters||[],box:box||[]};
-}catch(e){return null}})();
+}catch(e){try{localStorage.removeItem("pd_boott")}catch(x){}return null}})();
+window.PD_FB=new Promise(done=>{let on=false;const go=()=>{if(on)return;on=true;const s=document.createElement("script");s.src="../fb.js";s.onload=s.onerror=done;document.head.appendChild(s)};PD_BOOT.then(()=>setTimeout(go,0));setTimeout(go,8000)});
 </script>
-<script src="../fb.js" async></script>
 <script>
 {
 if(location.hostname==="localhost")window.__hubEval=s=>eval(s);/* local testing only */
@@ -1965,8 +1970,8 @@ document.addEventListener("click",async e=>{if(!e.target.closest("[data-tmshare]
   const text=`Trade idea: ${GM[TSA].n} gets ${names(TSB)||"nothing"}; ${GM[TSB].n} gets ${names(TSA)||"nothing"}`;
   if(navigator.share&&matchMedia("(pointer:coarse)").matches){try{await navigator.share({title:"Trade idea",text,url});return}catch(x){if(x&&x.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(url);if(msg)msg.textContent="Link copied"}catch(x){if(msg)msg.innerHTML=`<input readonly value="${esc(url)}" onclick="this.select()" aria-label="Trade link">`}});
-/* awards/ is a small page with its own link preview title; it sends people on to #awards here */
-document.addEventListener("click",async e=>{if(!e.target.closest("[data-awshare]"))return;const url=new URL("awards/?league="+encodeURIComponent(LG.code||""),location.origin+location.pathname).href,msg=$("awShMsg");
+/* awards.html is this same page with the awards title for link previews; build-awards.js makes it at deploy */
+document.addEventListener("click",async e=>{if(!e.target.closest("[data-awshare]"))return;const url=new URL("awards.html?league="+encodeURIComponent(LG.code||""),location.origin+location.pathname).href,msg=$("awShMsg");
   if(navigator.share&&matchMedia("(pointer:coarse)").matches){try{await navigator.share({title:"NHL 27 Awards",url});return}catch(x){if(x&&x.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(url);if(msg)msg.textContent="Link copied"}catch(x){if(msg)msg.innerHTML=`<input readonly value="${esc(url)}" onclick="this.select()" aria-label="Awards link">`}});
 /* moving players in the simulator's lines: drag with a mouse, or tap one spot and then another */
@@ -2422,8 +2427,22 @@ function route(){
   {const cur=h==="game"?"scores":h==="player"?"stats":["moves","awards","playoffs","ratings","draftrecap","tradesim"].includes(h)?"more":h;document.querySelectorAll("#bbar [data-bb]").forEach(a=>a.classList.toggle("on",a.dataset.bb===cur))}
   document.querySelectorAll("#tabs a").forEach(a=>a.getAttribute("href")==="#"+(h==="game"?"scores":h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   ({standings:renderStandings,scores:renderRecaps,player:renderPlayerPage,stats:renderStats,moves:renderMoves,gms:renderGMs,awards:renderAwards,game:renderGame,playoffs:renderPlayoffs,ratings:renderRatings,draftrecap:renderDraftRecap,tradesim:renderTradeSim})[h]();
+  awardsAddr(h==="awards");
 }
-function renderAll(){if(LG)renderHero();seasonPicker();renderStrip();renderTeambar();route()}
+/* on Awards the address becomes awards.html, so a link copied from the browser previews as the awards too */
+const AWT="NHL 27 Awards";let lastPath=location.pathname;
+function barSpot(){const v=window.visualViewport,h=Math.min(innerHeight,v?v.height*v.scale:1e9),typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"");
+  if(typing)return;/* a real keyboard */
+  document.body.classList.toggle("topbb",/Snapchat/i.test(navigator.userAgent)||(matchMedia("(pointer:coarse) and (orientation:portrait)").matches&&innerWidth<600&&h<.6*screen.height))}
+barSpot();addEventListener("resize",barSpot);
+function awardsAddr(on){
+  if(on)document.title=AWT;else if(document.title===AWT)document.title=LG.name+" · Puck Drop League Hub";
+  if(!HOSTED||!/\/hub\/(index\.html|awards\.html)?$/.test(location.pathname))return;
+  const p=location.pathname.replace(/[^/]*$/,on?"awards.html":"");
+  if(p!==location.pathname)try{history.replaceState(history.state,"",p+location.search+location.hash)}catch(x){}
+  lastPath=location.pathname;
+}
+function renderAll(){if(quiet)return;if(LG)renderHero();seasonPicker();renderStrip();renderTeambar();route()}
 addEventListener("hashchange",()=>{document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));route();renderTeambar()});
 document.addEventListener("change",e=>{const id=e.target.id;if(id==="stSeason"){setView(+e.target.value);renderAll()}else if(id==="stPo"){ST.po=e.target.value;renderStats()}else if(id==="stGm"){ST.gm=e.target.value;renderStats()}else if(id==="stPos"){ST.pos=e.target.value;renderStats()}else if(id==="stPg"){ST.pg=e.target.value;renderStats()}else if(id==="stMgp"){ST.mgp=+e.target.value;renderStats()}});
 document.addEventListener("input",e=>{if(e.target.id==="stQ"){ST.q=e.target.value;const pos=e.target.selectionStart;renderStats();const q=$("stQ");q.focus();q.setSelectionRange(pos,pos)}});
@@ -2568,16 +2587,19 @@ function cacheGet(code,c){if(BOOTD&&BOOTD.code===code&&BOOTD[c])return BOOTD[c];
 function openCached(code){
   const L0=cacheGet(code,"L");if(!L0||!Array.isArray(L0)||!L0[0])return false;const L=cleanL(L0[0][1],code);if(!L)return false;
   if(!LEAGUES.some(l=>l.code===code))LEAGUES=LEAGUES.concat(L);
-  if(!openLeague(code,false))return false;
+  quiet=true;let ok;try{ok=openLeague(code,false)}finally{quiet=false}if(!ok)return false;
+  replay(code);return true}
+let quiet=false,liveIn=false;/* quiet: draw once after a replay, not after each part; liveIn: live results have arrived */
+function replay(code){
   /* replay the saved snapshots through the same handlers as the live ones */
   const real=db;db={__cache:1,collection:n=>({onSnapshot:f=>{const c=n.split("/").pop(),d=cacheGet(code,c);if(d)try{f({docs:d.map(([id,x])=>({id,data:()=>x}))})}catch(e){}return()=>{}}})};
-  try{subscribe()}finally{db=real;UNSUB=[]}
-  return true}
+  quiet=true;try{subscribe()}finally{db=real;UNSUB=[];quiet=false}
+  renderAll()}
 function subscribe(){
   UNSUB.forEach(f=>{try{f()}catch(x){}});UNSUB=[];
   if(!db||!LG)return;
   const mine=LG;
-  const on=(c,f)=>{const u=db.collection(NS+c).onSnapshot(s=>{if(!LG||LG.code!==mine.code)return;f(s);renderAll();if(!db.__cache)cacheSave(mine.code,c,s)},()=>{if(c==="games"&&!LOADED){LOADED=true;renderAll()}});if(typeof u==="function")UNSUB.push(u)};
+  const on=(c,f)=>{const u=db.collection(NS+c).onSnapshot(s=>{if(!LG||LG.code!==mine.code)return;if(!db.__cache&&c==="games")liveIn=true;f(s);renderAll();if(!db.__cache)cacheSave(mine.code,c,s)},()=>{if(c==="games"&&!LOADED){LOADED=true;renderAll()}});if(typeof u==="function")UNSUB.push(u)};
   on("games",s=>{EXTRA=s.docs.map(d=>clean(d.data(),d.id)).filter(Boolean);LOADED=true});
   on("moves",s=>{XMOVES=s.docs.map(d=>cleanM(d.data(),d.id)).filter(Boolean)});
   on("rosters",s=>{if(LG.demo&&!s.docs.length)return;/* the Sample league keeps its made-up rosters */const o={},R2={};DCODE={};s.docs.forEach(d=>{const x=typeof d.data==="function"?d.data():d.data;if(x&&typeof x.draft==="string"&&x.draft){const sn=Number(x.s)||1;DCODE[sn]=x.draft;if(x.team)(DTEAM[sn]??={})[x.team]=d.id}if((Number(x?.s)||1)!==LIVE)return;/* drafted rosters belong to one season */
@@ -2622,6 +2644,7 @@ function showLeagues(push=true){
 $("lgBtn").onclick=()=>showLeagues();
 addEventListener("popstate",()=>{
   if(!HOSTED)return;
+  if(LG&&location.pathname!==lastPath){route();renderTeambar()}/* no hashchange when the file name differs */
   const c=new URLSearchParams(location.search).get("league");
   if(!c){if(LG)showLeagues(false)}else if(!LG||LG.code!==c){if(!openLeague(c,false)){pending=c}}
 });
@@ -2763,10 +2786,14 @@ $("fLeague").addEventListener("submit",async e=>{
   const t=setTimeout(()=>{if(!db)$("dbState").innerHTML=`Still connecting to the league data… <button type="button" class="sm ghost" onclick="location.reload()">Reload</button>`},12000);
   if(pending&&pending!=="demo"&&HOSTED&&openCached(pending)){pending=null;leaguesReady=true}/* draw the saved copy while the live data connects */
   if(/^#(tradesim|ratings|player-)/.test(location.hash))loadRatings();/* start this download now rather than after the league data */
-  if(pending&&pending!=="demo"&&HOSTED&&!LG&&window.PD_BOOT)window.PD_BOOT.then(D=>{if(LG||!D||!pending||D.code!==pending)return;BOOTD=D;
-    if(openCached(D.code)){pending=null;leaguesReady=true;if(db)subscribe()}BOOTD=null});
+  if(HOSTED&&window.PD_BOOT)window.PD_BOOT.then(D=>{if(!D||liveIn)return;
+    if(LG?LG.code!==D.code:pending!==D.code)return;
+    BOOTD=D;
+    if(LG){const L=cleanL(D.L[0]?.[1],D.code);if(L){applyMeta(L);replay(D.code);if(db)subscribe()}}/* freshen the saved copy already on screen */
+    else if(openCached(D.code)){pending=null;leaguesReady=true;if(db)subscribe()}
+    BOOTD=null;try{["L","games","moves","rosters","box"].forEach(c=>localStorage.setItem(CK(D.code,c),JSON.stringify(D[c])))}catch(x){}});
   /* fb.js loads alongside the page (async) on the website; wait for it here */
-  await new Promise(r=>{if(window.claude)return r();const el=document.querySelector('script[src$="fb.js"]');if(!el)return r();el.addEventListener("load",r);el.addEventListener("error",r);setTimeout(()=>{if(window.claude)r()},50)});
+  if(window.PD_FB&&!window.claude)await window.PD_FB;
   try{db=await window.claude?.use?.("db")}catch(x){db=null}
   DBOK(db);
   clearTimeout(t);

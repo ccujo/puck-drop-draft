@@ -1,7 +1,8 @@
 {
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", ".firebaserc", "README.md", "**/.*", "**/node_modules/**"],
+    "predeploy": ["node build-awards.js"],
+    "ignore": ["firebase.json", ".firebaserc", "README.md", "build-awards.js", "**/.*", "**/node_modules/**"],
     "headers": [
       { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
       { "source": "/hub", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
