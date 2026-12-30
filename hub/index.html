@@ -1377,15 +1377,23 @@ function carStart(){clearInterval(carT);const c=document.querySelector("#gowCard
   carT=setInterval(()=>{if(!c.isConnected)return clearInterval(carT);if(Date.now()<carHold||document.hidden||c.closest("[hidden]"))return;const v=c.querySelector("video");if(v&&!v.paused)return;
     const n=c.children.length;c.scrollTo({left:((idx()+1)%n)*c.clientWidth,behavior:"smooth"})},5000)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cdot]");if(!b)return;const c=document.querySelector("#gowCard .car");carHold=Date.now()+8000;c.scrollTo({left:+b.dataset.cdot*c.clientWidth,behavior:"smooth"})});
+/* first-round pairs from the final standings, top seed first; null when there aren't enough GMs */
+const SEED_ORDER={4:[[0,7],[3,4],[1,6],[2,5]],2:[[0,3],[1,2]],1:[[0,1]]};
+function seedPairs(n){const st=standings(CUR);return SEED_ORDER[n]&&st.length>=2*n?SEED_ORDER[n].map(q=>q.map(i=>st[i].id)):null}
 /* playoff bracket: shown in the hero once any playoff game is logged */
 function bracketHTML(){
   const po=playoffs(),first=Math.min(POC?poFirst(POC.n):STAGES.length-1,STAGES.findIndex(st=>po.some(x=>x.po===st))),rounds=STAGES.slice(first);
   const size=st=>2**(STAGES.length-1-STAGES.indexOf(st));
   const cols=[];rounds.forEach((st,ri)=>{
-    const n=size(st),slots=seriesOf(st);
-    if(ri>0){/* next round: winners of the previous round, paired in order */
-      const prev=cols[ri-1].map(m=>m.won||null);
-      for(let i=0;i<n;i++){const pr=[prev[2*i]||null,prev[2*i+1]||null];if(!slots.some(m=>pr.some(id=>id&&m.p.includes(id))))slots.push({p:pr})}
+    const n=size(st);let slots=seriesOf(st);
+    const seeded=ri===0?seedPairs(n):null;
+    if(ri>0){/* next round: winners of the previous round, paired in order; a series sits where its GMs came from */
+      const prev=cols[ri-1].map(m=>m.won||null),rest=[...slots],out=[];
+      for(let i=0;i<n;i++){const pr=[prev[2*i]||null,prev[2*i+1]||null],k=rest.findIndex(m=>pr.some(id=>id&&m.p.includes(id)));out.push(k<0?{p:pr}:rest.splice(k,1)[0])}
+      for(const m of rest){const i=out.findIndex(x=>!x.gs);if(i>=0)out[i]=m}
+      slots=out;
+    }else if(seeded&&slots.every(m=>seeded.some(q=>q.every(id=>m.p.includes(id))))){/* first round by seed: 1v8, 4v5, 2v7, 3v6, so winners meet as in the projected bracket */
+      slots=seeded.map(q=>{const m=slots.find(m=>q.every(id=>m.p.includes(id)));return m?{...m,p:q}:{p:q}});
     }else if(slots.length<n){/* first round: if the league size fills the round exactly, pair the GMs not yet in a game */
       const used=new Set(slots.flatMap(m=>m.p)),left=GMS.map(x=>x.id).filter(id=>!used.has(id));
       for(let i=slots.length;i<n;i++){const pr=GMS.length===2*n?left.splice(0,2):[null,null];slots.push({p:pr})}
@@ -2344,9 +2352,9 @@ function seriesBlock(){
   for(const st of [...STAGES].reverse())for(const m of seriesOf(st)){const [a,b]=m.p,bo=bestOf(st),sk={},gk={};
     m.gs.forEach(g=>{const B=boxOf(g);if(!B)return;for(const t of ["a","h"]){const gm=g[t],ab=TEAMOF[g.s][gm];
       for(const x of B.sk[t]||[]){const r=sk[x.n+"|"+gm]??={n:x.n,gm,ab,g:0,a:0};r.g+=x.g||0;r.a+=x.a||0}
-      (B.gl[t]||[]).forEach((k,i)=>{if(!k.sa&&!k.toi&&i)return;const r=gk[k.n+"|"+gm]??={n:k.n,gm,ab,sa:0,sv:0,gp:0};r.sa+=k.sa||0;r.sv+=k.sv||0;r.gp++})}});
+      (B.gl[t]||[]).forEach((k,i)=>{if(!k.sa&&!k.toi&&i)return;const r=gk[k.n+"|"+gm]??={n:k.n,gm,ab,sa:0,sv:0,gp:0,sec:0};r.sec+=k.toi>0?k.toi:3600;r.sa+=k.sa||0;r.sv+=k.sv||0;r.gp++})}});
     const pts=Object.values(sk).map(r=>({...r,p:r.g+r.a})).filter(r=>r.p>0).sort((x,y)=>y.p-x.p||y.g-x.g).slice(0,3);
-    const gls=Object.values(gk).filter(r=>r.sa).sort((x,y)=>y.sv/y.sa-x.sv/x.sa).slice(0,2);
+    const gls=Object.values(gk).filter(r=>r.sa&&r.sec>=1800/* not a short relief appearance */).sort((x,y)=>y.sv/y.sa-x.sv/x.sa).slice(0,2);
     const who=r=>`${headHTML(r.n,r.ab,"hs sm")}<span class="szn"><b>${plBtn(r.n,r.gm,esc(fullName(r.n,r.ab)))}</b><small class="mute">${esc(GM[r.gm]?.n||"")}</small></span>`;
     const side=id=>`<div class="szt${m.won===id?" w":""}"><img src="${logo(TEAMOF[CUR][id])}" alt=""><b>${esc(GM[id].n)}</b><span>${m.w[id]}</span></div>`;
     const games=m.gs.map((g,i)=>{const hw=winner(g)===g.h;return `<button type="button" class="szg" data-box="${esc(g.id)}"><span class="mute">Game ${i+1} · ${fmt(g.d)}</span><span><img src="${logo(TEAMOF[CUR][g.a])}" alt="">${esc(GM[g.a].n)} <b class="${hw?"":"w"}">${g.as}</b> <span class="mute">@</span> <img src="${logo(TEAMOF[CUR][g.h])}" alt="">${esc(GM[g.h].n)} <b class="${hw?"w":""}">${g.hs}</b>${g.ot?` <small class="mute">${esc(g.ot)}</small>`:""}</span><span class="szb">${boxOf(g)?"Box score":""}</span></button>`}).join("");
@@ -2375,7 +2383,7 @@ function renderPlayoffs(){
   if(P.length)body+=seriesBlock();
   const S=statsFor(CUR,"po",true),has=S.sk.some(r=>r.p>0);
   const top=(rows,k)=>[...rows].filter(r=>r[k]>0).sort((a,b)=>b[k]-a[k]||b.p-a.p).slice(0,3);
-  const gq=S.gk.filter(r=>r.gp&&r.svp!=null).sort((a,b)=>b.svp-a.svp||b.gp-a.gp).slice(0,3);
+  const gq=S.gk.filter(r=>r.gp&&r.svp!=null&&r.sec>=1800).sort((a,b)=>b.svp-a.svp||b.gp-a.gp).slice(0,3);
   const col=(h,rows,f,l)=>rows.length?`<div class="ldr"><h4>${h}</h4><div class="ldc">${rows.map(r=>miniPl(r,f(r),l,r.gm)).join("")}</div></div>`:"";
   $("v-playoffs").innerHTML=`<h1 class="pgt">Playoffs</h1><h2 class="pgs">Season ${CUR}${P.length?"":" · Projected bracket"}</h2>${body}
   ${has?`<div class="sechead ldh"><div><h2>Playoff leaders</h2></div></div><div class="ldb">${col("Points",top(S.sk,"p"),r=>r.p,"PTS")}${col("Goals",top(S.sk,"g"),r=>r.g,"G")}${col("Save %",gq,r=>p3(r.svp),"SV%")}</div>`:""}`;
