@@ -453,6 +453,7 @@ tr.cut td{border-bottom:2px solid var(--red)!important}
 .ssel{font-size:13px;padding:4px 8px;min-height:32px;border-radius:6px;background:#111;color:#fff;border:1px solid #444;max-width:170px}
 .awhb{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}.awhb span{color:var(--mute)}
 .awhh{display:flex;align-items:center;gap:12px}.awhh img{width:90px;height:60px;object-fit:contain}.awhh h3{margin:0}
+.awfb{justify-self:start;padding:7px 12px;font-size:13px}.awfh{margin:16px 0 6px;font-size:14px}.awfw{margin:0;font-size:14px;line-height:1.45}#boxBody .arace{margin-bottom:14px}.arace .av small{display:block;font-weight:500;color:var(--mute)}
 .awhl{display:grid;gap:4px}.awhr{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .nsd{display:flex;gap:8px;align-items:end}.nsd label{flex:1}.nsrs{display:grid;gap:8px}.nsr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:center}
 .srb svg{width:18px;height:18px;flex:none}
@@ -1764,7 +1765,7 @@ const AWD=[
  ["conn","Conn Smythe Trophy","v1695926849/prd/p5pfvgmrygsg09o8urz4","Playoff MVP: most playoff points. A goalie earns 2 per win and 2 per shutout.","pl",1],
  ["hart","Hart Memorial Trophy","v1695927094/prd/baeeuih0zlmaqquouskl","Most valuable: points, plus half a point per goal, plus 10 × his share of his team's goals.","pl"],
  ["ross","Art Ross Trophy","v1695928289/prd/bhbnqzpsbkhkgieqrf44","Most points. Ties go to more goals.","pl"],
- ["rich","Maurice Richard Trophy","v1695929449/prd/drntbwfpk4u5kr4uk3uj","Most goals.","pl"],
+ ["rich","Maurice Richard Trophy","v1695929449/prd/drntbwfpk4u5kr4uk3uj","Most goals. Tied players share it.","pl"],
  ["vez","Vezina Trophy","v1695927473/prd/m0mpwpdhyrtytyh2ipzo","Best save % (minimum games below). Ties go to lower GAA.","pl"],
  ["norris","James Norris Memorial Trophy","v1695927800/prd/ygevr2huhoweia9oewrn","Defenceman with the most points plus half his +/-.","pl"],
  ["calder","Calder Memorial Trophy","v1695927295/prd/nrsoo4jg73uxebijljyc","Most points by a first-year player: no NHL games before 2026-27.","pl"],
@@ -1781,7 +1782,7 @@ function awardRace(k){
   const F=x=>x==null?0:x,pm=r=>r.pm==null?"":` · ${r.pm>0?"+":""}${r.pm} +/-`;
   switch(k){
     case "ross":return P(sk,r=>r.p+r.g/1000,r=>`${r.p} PTS · ${r.g} G`);
-    case "rich":return P(sk,r=>r.g+r.p/1000,r=>`${r.g} G`);
+    case "rich":return P(sk,r=>r.g,r=>`${r.g} G`);
     /* Hart: a traded player's share of his teams' goals, each team's goals counted for the part of its season he was there (Curtis: traded players show once, under the current GM) */
     case "hart":{const tg=r=>!r.gms?GF[r.gm]||0:r.gms.reduce((a,id)=>{const sp=statsFor(CUR).sk.find(x=>x.n===r.n&&x.gm===id);return a+(sp&&GP[id]?GF[id]*sp.gp/GP[id]:0)},0)||GF[r.gm]||0;
       return P(sk,r=>r.p+.5*r.g+10*(tg(r)?r.p/tg(r):0),r=>`${r.p} PTS · in on ${tg(r)?Math.round(r.p/tg(r)*100):0}% of team goals`)}
@@ -1802,20 +1803,45 @@ function awardRace(k){
   }
   return [];
 }
+/* everyone who wins a decided award: like the NHL, players tied for the most goals share the Richard, and goalies of the same team share the Jennings */
+const SHARED=new Set(["rich","jenn"]),awardWon=k=>{const L=awardRace(k);return SHARED.has(k)?L.filter(x=>x.sc===L[0].sc):L.slice(0,1)};
 const awardLocked=d=>d[5]?seriesOf("Final").some(m=>m.won):seasonOver();
 function awardWinners(){/* locked awards and who won them, for the GM trophy case */
   if(!LG||LG.demo)return [];
-  return AWD.filter(awardLocked).flatMap(d=>{const L=awardRace(d[0]),w=L[0];if(!w)return [];return (d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).map(x=>({d,w:x,gm:x.id||x.r.gm}))});/* Jennings goalies of the same team share it */
+  return AWD.filter(awardLocked).flatMap(d=>{return awardWon(d[0]).map(x=>({d,w:x,gm:x.id||x.r.gm}))});
+}
+function awardRow(x,i,won,sub){const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
+    return `<li class="${won?"win":""}"><span class="ar">${won?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
+      <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(shAb(ab))} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}${sub?`<small>${sub}</small>`:""}</span></li>`}
+/* View finalists (Curtis): how the award is decided, then the top 3 */
+const awardMin=k=>{const SS=statsFor(CUR,"",true),mx=l=>Math.max(0,...l.filter(r=>r.gp).map(r=>r.gp));return k==="vez"||k==="jenn"?Math.max(1,Math.ceil((FMT?Math.max(...standings(CUR).map(t=>totalGames(t.id))):mx(SS.gk))*.4)):Math.max(1,Math.ceil(mx(SS.sk)*.25))};
+const awardWhy=k=>({
+  cup:"Goes to the GM who wins the Final.",
+  pres:"Goes to the GM with the best regular season record, by points percentage.",
+  conn:"Playoff MVP. Skaters are ranked by playoff points. Goalies get 2 for each playoff win and 2 more for each shutout.",
+  hart:"Most valuable player. The award score is points, plus half a point for each goal, plus a bonus of up to 10 for the share of the team's goals the player was in on.",
+  ross:"Most points in the regular season. If players are tied, the one with more goals wins.",
+  rich:"Most goals in the regular season. Players tied for the most all win it.",
+  vez:`Best save percentage. A goalie needs at least ${awardMin(k)} games. If goalies are tied, the lower goals against average wins.`,
+  norris:"Best defenceman. The award score is points plus half of plus/minus.",
+  calder:"Best rookie: the most points by a player with no NHL games before 2026-27.",
+  selke:`Best defensive forward. The award score is plus/minus, plus or minus a bit for faceoffs above or below 50% (at least 20 taken), plus 0.05 for each hit. A player needs at least ${awardMin(k)} games.`,
+  byng:`Skill and clean play. The award score is points minus half of penalty minutes. A player needs at least ${awardMin(k)} games. If players are tied, the one with more goals wins.`,
+  jenn:`Goes to the goalie on the team that allowed the fewest goals per game. A goalie needs at least ${awardMin(k)} games, and goalies on the same team share it.`})[k];
+function awardFinalists(k){
+  const d=AWD.find(x=>x[0]===k);if(!d)return;const lock=awardLocked(d),L=awardRace(k),won=lock?awardWon(k).length:0,sc=["hart","norris","selke","byng"].includes(k);
+  let n=Math.max(3,won);if(k==="rich"&&L[2])n=Math.max(n,Math.min(6,L.filter(x=>x.sc>=L[2].sc).length));/* tied for third on goals: show them all, up to 6 */
+  $("boxBody").innerHTML=`<div class="awhh"><img src="${NHLIMG+d[2]}.png" alt=""><h3>${esc(d[1])}</h3></div>
+  <h4 class="awfh">How it's decided</h4><p class="awfw">${esc(awardWhy(k))}</p>
+  <h4 class="awfh">${lock?"Finalists":"Top 3 so far"}</h4><ol class="arace">${L.slice(0,n).map((x,i)=>awardRow(x,i,i<won,sc?`Score ${x.sc.toFixed(1)}`:"")).join("")}</ol>
+  <button type="button" class="ghost" data-close>Close</button>`;
+  openOv("ovBox");$("boxBody").scrollTop=0;
 }
 function awardCard(d){
-  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=list.slice(0,lock?Math.max(1,list.filter(x=>x.sc===list[0]?.sc&&k==="jenn").length):3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
-  const row=(x,i)=>{const id=x.id||x.r.gm,ab=TEAMOF[CUR][id];
-    return `<li class="${lock&&i===0?"win":""}"><span class="ar">${lock&&i===0?"🏆":i+1}</span>${x.r?headHTML(x.r.n,x.r.ab,"hs hsm"):`<img class="al" src="${logo(ab)}" alt="">`}
-      <span class="an">${x.r?plBtn(x.r.n,x.r.gm,esc(fullName(x.r.n,x.r.ab))):`<button type="button" class="lk" data-gmgo="${id}">${esc(GM[id].n)}</button>`}<small>${x.r?`${esc(shAb(ab))} · ${esc(GM[id].n)}`:esc(TEAM[ab][0])}</small></span><span class="av">${esc(x.v)}</span></li>`};
-  const minNote=k==="vez"||k==="selke"||k==="byng"?(()=>{const SS=statsFor(CUR);const m=k==="vez"?Math.max(1,Math.ceil(Math.max(0,...SS.gk.filter(r=>r.gp).map(r=>r.gp))*.4)):Math.max(1,Math.ceil(Math.max(0,...SS.sk.filter(r=>r.gp).map(r=>r.gp))*.25));return ` Minimum ${m} game${m===1?"":"s"}.`})():"";
+  const [k,name,img,crit,kind,po]=d,list=awardRace(k),lock=awardLocked(d),top=lock?awardWon(k):list.slice(0,3),started=po?playoffs().length:allGames().some(x=>x.s===CUR);
   return `<article class="awd"><div class="awi"><img src="${NHLIMG+img}.png" alt="" loading="lazy" onerror="this.remove()"></div>
-    <div class="awb"><header><h3>${LG&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
-    ${top.length&&started?`<ol class="arace">${top.map(row).join("")}</ol>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 40% of his team's games.":"No goalie has played more than half of his team's games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
+    <div class="awb"><header><h3>${LG&&LIVE>1?`<button type="button" class="awhb" data-awh="${k}" aria-label="${esc(name)} history">${esc(name)} <span aria-hidden="true">›</span></button>`:esc(name)}</h3><span class="pl ${lock&&top.length?"po":""}">${lock?(top.length?top.length>1?"Winners":"Winner":"No winner"):k==="cup"&&!playoffs().length?"Playoffs":"Top 3"}</span></header>
+    ${top.length&&started?`<ol class="arace">${top.map((x,i)=>awardRow(x,i,lock)).join("")}</ol><button type="button" class="ghost awfb" data-awf="${k}" aria-label="${lock?"View finalists":"How it's decided"}, ${esc(name)}">${lock?"View finalists":"How it's decided"}</button>`:`<p class="empty">${started&&(k==="vez"||k==="jenn")?(lock?"No goalie played 40% of his team's games.":"No goalie has played more than half of his team's games yet."):po?"Starts with the playoffs.":"Starts after the first box score."}</p>`}</div></article>`;
 }
 /* All-Star Teams (Curtis): first and second team. LW, C and RW by points (goals break ties), four defencemen by the Norris formula (two per team), goalies by the Vezina race */
 function allStars(){
@@ -2053,7 +2079,7 @@ function honoursOf(n){
   if(!LG)return [];const out=[];
   for(const S of SEASONS)inSeason(S.n,()=>{if(!seasonOver())return;
     allStars().forEach((L,i)=>{if(L.some(x=>x.r.n===n)){const x=L.find(x=>x.r.n===n);out.push({s:S.n,t:`${i?"Second":"First"} Team All-Star`,gm:x.r.gm,ab:x.r.ab})}});
-    AWD.filter(awardLocked).forEach(d=>{const L=awardRace(d[0]),w=L[0];if(!w||!w.r)return;(d[0]==="jenn"?L.filter(x=>x.sc===w.sc):[w]).forEach(x=>{if(x.r.n===n)out.push({s:S.n,t:d[1],img:d[2],gm:x.r.gm,ab:x.r.ab})})})});
+    AWD.filter(awardLocked).forEach(d=>{awardWon(d[0]).forEach(x=>{if(x.r&&x.r.n===n)out.push({s:S.n,t:d[1],img:d[2],gm:x.r.gm,ab:x.r.ab})})})});
   return out.sort((a,b)=>b.s-a.s);
 }
 /* Season in review (Curtis): the top of Awards once a season is over: champion, final standings, leaders, season highs */
@@ -2313,7 +2339,7 @@ $("fSeason").addEventListener("submit",async e=>{
 /* award history: every season's winner of one award */
 function awardHistory(k){
   const d=AWD.find(x=>x[0]===k);if(!d)return;
-  const rows=SEASONS.map(S=>inSeason(S.n,()=>{const ch=LG.demo&&k==="cup"?AW.find(a=>a.s===S.n&&a.a==="Champion"):null;if(ch)return{s:S.n,lock:true,w:{id:ch.gm,v:"Won the Cup"},ab:TEAMOF[S.n][ch.gm]};const lock=awardLocked(d),w=lock?awardRace(k)[0]:null;return{s:S.n,lock,w,ab:w&&!w.id?w.r.ab:w?TEAMOF[S.n][w.id]:""}})).reverse();
+  const rows=SEASONS.slice().reverse().flatMap(S=>inSeason(S.n,()=>{const ch=LG.demo&&k==="cup"?AW.find(a=>a.s===S.n&&a.a==="Champion"):null;if(ch)return[{s:S.n,lock:true,w:{id:ch.gm,v:"Won the Cup"},ab:TEAMOF[S.n][ch.gm]}];const lock=awardLocked(d),W=lock?awardWon(k):[];return(W.length?W:[null]).map(w=>({s:S.n,lock,w,ab:w&&!w.id?w.r.ab:w?TEAMOF[S.n][w.id]:""}))}));
   $("boxBody").innerHTML=`<div class="awhh"><img src="${NHLIMG+d[2]}.png" alt=""><h3>${esc(d[1])}</h3></div>
   <div class="awhl">${rows.map(x=>`<div class="awhr"><span class="mute">Season ${x.s}</span>${x.w?(x.w.id?`<span class="tm">${tm(x.w.id,x.s)}</span>`:`<span class="tm">${headHTML(x.w.r.n,x.ab,"hs sm")}<span><b>${plBtn(x.w.r.n,x.w.r.gm,esc(fullName(x.w.r.n,x.ab)))}</b><br><small class="mute">${esc(GM[x.w.r.gm]?.n||"")} · ${esc(shAb(x.ab))}</small></span></span>`)+`<small class="mute">${esc(x.w.v)}</small>`:`<span class="mute">${x.lock?"No winner":"In progress"}</span><span></span>`}</div>`).join("")}</div>
   <button type="button" class="ghost" data-close>Close</button>`;
@@ -2481,6 +2507,7 @@ document.addEventListener("click",e=>{
   else if(b.dataset.plpo!==undefined){PLPO=b.dataset.plpo;renderPlayerPage()}
   else if(b.dataset.sts!==undefined){const k=b.dataset.sts,lo=["l","o","ga"].includes(k);stSort=!k?null:stSort&&stSort.k===k?{k,dir:-stSort.dir}:{k,dir:lo?1:-1};renderStandings()}
   else if(b.dataset.awh)awardHistory(b.dataset.awh);
+  else if(b.dataset.awf)awardFinalists(b.dataset.awf);
   else if(b.dataset.newseason){if(openLeague(b.dataset.newseason))openNewSeason()}
   else if(b.dataset.gmt){gmTab=b.dataset.gmt;renderGMs()}
   else if(b.dataset.box){closeOv();location.hash="game-"+encodeURIComponent(b.dataset.box)}
