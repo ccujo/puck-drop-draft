@@ -67,6 +67,11 @@ label.chk input{width:20px;height:20px;min-height:0}
 .xfl{display:grid;gap:8px}
 .xfl .xfi{background:var(--soft);border-left:4px solid var(--red);border-radius:8px;padding:8px 12px;font-size:14px;display:flex;gap:12px;align-items:center}
 .xfi img{width:56px;height:56px;flex:none;object-fit:contain}
+/* a GM's own rankings, kept in this browser only */
+.mrbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:12px 0;padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;background:var(--card);font-size:14px}
+.mrbar span{flex:1 1 180px;color:var(--mute)}.mrbar b{color:var(--ink)}
+.mr{display:block;font-size:13px;line-height:1.4;color:var(--mute)}.mr b{color:var(--gold)}.mr .up{color:var(--ok)}.mr .dn{color:#ff7a86}.mr .t{color:var(--gold);font-weight:700}.mr .a{color:#ff7a86;font-weight:700}
+#mrTxt{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:12px}
 /* X-Factor colours from the game: r = red, b = blue, g = gold, none = not known */
 .xc{--xc:var(--mute)}.xc-r{--xc:#ff6a4d}.xc-b{--xc:#8fa8ff}.xc-g{--xc:#e3b352}
 .xfl .xfi.xc{border-left-color:var(--xc)}.xfi.xc small{color:var(--xc);font-weight:700;margin-left:6px}
@@ -244,6 +249,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .monly{display:inline}.monly.nx,.mineIn{display:block}
   .clock{line-height:1.1}.clock[data-r]::after{content:attr(data-r);display:block;font:600 12px/1.2 Inter,sans-serif;color:var(--mute)}
   .pacts{padding:10px 12px;gap:6px}.pacts button,#pActs button{padding:8px 10px;font-size:14px}#pActs{flex:1;gap:6px}#pActs button{flex:1}
+  .mr .w,.mrbar span .w{display:none}.pb .mr .w{display:inline}.mrbar{padding:6px 10px;gap:6px}.mrbar span{flex:1 1 110px;font-size:13px}.mrbar button.sm{padding:6px 8px}
   .fbtn{display:inline-block;padding:8px 14px}#tDraft .filters #q{flex:1 1 calc(100% - 130px);scroll-margin-top:136px}
   #tDraft:not(.fopen) .fx{display:none}.fopen .fdone{display:block;width:100%;margin-bottom:12px}
   .fsum:not(.hide){display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute);margin:-2px 0 6px}
@@ -363,6 +369,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="wrap main hide" id="tDraft">
     <div>
       <div class="note hide" id="capNote" role="alert" style="border-left:4px solid var(--red);margin:12px 0"></div>
+      <div class="mrbar hide" id="mrBar"></div>
       <div class="filters">
         <input id="q" type="search" placeholder="Search players" aria-label="Search players"><button class="ghost fbtn" id="fBtn" type="button" aria-expanded="false" aria-controls="tDraft">Filters</button>
         <select class="fx" id="sort" aria-label="Sort by"><option value="o">Overall</option></select><button class="ghost sm fx" id="dir" type="button" aria-label="Sort direction" title="Sort direction" style="min-height:44px">↓ High to low</button>
@@ -422,6 +429,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </section>
 
 <dialog id="pDlg" class="prof" style="max-height:92vh"><div id="pBody"></div><div class="pacts"><button class="ghost" id="pClose" autofocus>Close</button><button class="ghost" id="pCmp" type="button">Compare</button><span id="pActs"></span></div></dialog>
+<dialog id="mrDlg"><div class="dlgx"><h2 tabindex="-1" id="mrH">Load my rankings</h2><button class="ghost sm" type="button" id="mrX" aria-label="Close">✕</button></div>
+  <p class="small mute">Paste the rankings you copied. They're saved in this browser only. They are never sent to the league, so nobody else in the draft can see them.</p>
+  <textarea id="mrTxt" aria-label="Your rankings" placeholder="Paste here" autocomplete="off" spellcheck="false"></textarea><p class="small" id="mrErr" role="alert" style="color:#ff7a86"></p>
+  <div class="row" style="justify-content:flex-end"><button type="button" id="mrGo">Load rankings</button></div></dialog>
 <dialog id="setDlg"><form id="setForm">
   <div class="dlgx"><h2 tabindex="-1" id="setH">Draft settings</h2><button class="ghost sm" type="button" id="sX" aria-label="Close">✕</button></div>
   <div class="grid2" style="margin-top:12px">
@@ -1335,7 +1346,7 @@ $("more").onclick=()=>{S.limit+=60;renderDraft()};
 
 const ALLSTATS=()=>{const m=new Map();Object.values(GROUPS).flat().concat(Object.values(GGROUPS).flat()).forEach(([k,l])=>{if(!m.has(k))m.set(k,l)});return m};
 function gavg(p,g){const G=p.p==="G"?GGROUPS:GROUPS,rows=G[g];if(!rows||!p.st)return null;const v=rows.map(([k])=>p.st[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
-function val(p,k){if(k==="o")return p.o||null;if(k==="c")return p.c??null;if(k==="a")return p.a??null;if(k==="ht")return p.ht??null;if(k.startsWith("s:"))return p.st?.[k.slice(2)]??null;if(k.startsWith("g:"))return gavg(p,k.slice(2));return null}
+function val(p,k){if(k==="mr"){const m=MR.of(p);return m?-m[0]:null}if(k==="mv"){const m=MR.of(p);return m?m[1]*1e5-(p.c??MIN_SAL):null}if(k==="o")return p.o||null;if(k==="c")return p.c??null;if(k==="a")return p.a??null;if(k==="ht")return p.ht??null;if(k.startsWith("s:"))return p.st?.[k.slice(2)]??null;if(k.startsWith("g:"))return gavg(p,k.slice(2));return null}
 function sortLabel(k){if(k.startsWith("s:"))return ALLSTATS().get(k.slice(2));if(k.startsWith("g:"))return k.slice(2)+" avg";return null}
 S.dir={};
 const numv=id=>{const v=$(id).value;return v===""?null:+v};
@@ -1373,6 +1384,34 @@ function pickBtns(){
     if(snakeTurn)return `<button class="sm${snakeTurn===me||handTurn?"":" red"}" ${snakeTurn===me?"":`title="${handTurn?"Pick":"Force pick"} for ${esc(TM[snakeTurn].name)}"`} data-pick="${esc(id)}" ${snakeTurn!==me?(canAdd(snakeTurn,p)?"":'data-brk="1"'):!fitsCap(snakeTurn,p)?"data-over=\"1\" title=\"Over the cap\"":!tierOk(snakeTurn,p)?"disabled title=\"Over the overall-range limit\"":!posOk(snakeTurn,p)?"disabled title=\"Not allowed by the position rules\"":""}>${snakeTurn===me&&!goalieOk(snakeTurn,p)?`Max ${maxG()} G`:snakeTurn===me?"Draft":handTurn?"Pick":`Force<span class="hidem"> pick</span>`}</button>`;
     if(nomTurn&&String(d.cur?.pid)!==id)return nomTurn===me?`<button class="sm" data-nom="${esc(id)}">Nominate</button>`:`<button class="sm red" data-nom="${esc(id)}" title="Force nomination for ${esc(TM[nomTurn].name)}">Force nominate</button>`;
     return ""}}
+/* My rankings: a GM pastes their own ranking (opened with #ranks) and sees it beside each player. It lives in this browser's
+   localStorage and is only ever read here. Never write it to S.db, chat or analytics.
+   Text: PDR1:{"at":ms,"p":{playerId:[rank, worth in $100K, bid, "t"|"a"|"", note]}} */
+const MR={k:"pd_myranks",d:null,hide:false,
+  of(p){return this.d&&!this.hide?this.d.p[String(p?.id)]||null:null},
+  parse(t){t=String(t||"").trim();if(!t.startsWith("PDR1:"))return null;
+    try{const j=JSON.parse(t.slice(5)),p={};for(const id in j.p){const a=j.p[id];if(Array.isArray(a)&&Number.isFinite(a[0])&&Number.isFinite(a[1])&&Number.isFinite(a[2]))p[id]=[a[0],a[1],a[2],a[3]==="t"||a[3]==="a"?a[3]:"",typeof a[4]==="string"?a[4].slice(0,300):""]}
+      return Object.keys(p).length?{at:Number.isFinite(j.at)?j.at:null,p}:null}catch{return null}},
+  line(p){const m=this.of(p);if(!m)return"";const d=S.d,w=m[1]*1e5,e=Math.round((w-(p.c??MIN_SAL))/1e5)*1e5,auc=d?.mode==="auction";
+    return `<span class="mr">${m[3]==="t"?'<span class="t">Target</span> · ':m[3]==="a"?'<span class="a">Avoid</span> · ':""}<b>#${m[0]}</b> · ${auc?(d.bud?"bid to $"+m[2]:"bid to "+money(w)):`<span class="w">worth ${money(w)} </span>`}${auc&&!d.bud?"":` <span class="${e<0?"dn":"up"}">${e<0?"−":"+"}${money(Math.abs(e))}</span>`}${m[4]?" · note":""}</span>`},
+  bar(){const b=$("mrBar");b.classList.toggle("hide",!this.d);if(!this.d){b.innerHTML="";return}
+    b.innerHTML=`<span><b>My rankings</b> <span class="w">· only on this device</span>${this.d.at?" · copied "+esc(new Date(this.d.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</span><button class="ghost sm" type="button" data-mr="hide">${this.hide?"Show":"Hide"}</button><button class="ghost sm" type="button" data-mr="load">Update</button><button class="ghost sm" type="button" data-mr="off">Remove</button>`},
+  /* the two extra sorts exist only while rankings are loaded and showing */
+  opts(pick){const s=$("sort"),on=this.d&&!this.hide;let g=$("mrOpt");
+    if(on&&!g){g=document.createElement("optgroup");g.id="mrOpt";g.label="My rankings";g.innerHTML='<option value="mr">My ranking</option><option value="mv">My best value</option>';s.prepend(g)}
+    if(!on&&g){const was=s.value;g.remove();if(was==="mr"||was==="mv")s.value="o"}
+    if(on&&pick)s.value="mr";s.dispatchEvent(new Event("input"))},
+  open(){$("mrTxt").value="";$("mrErr").textContent="";if(!$("mrDlg").open)$("mrDlg").showModal();$("mrTxt").focus()},
+  load(){const d=this.parse($("mrTxt").value);if(!d){$("mrErr").textContent="That isn't a copied ranking. Tap Copy for draft room on your board, then paste here.";return}
+    this.d=d;this.hide=false;let ok=true;try{localStorage.setItem(this.k,JSON.stringify(d))}catch{ok=false}
+    $("mrDlg").close();this.bar();this.opts(true);toast(ok?"Your rankings are loaded on this device.":"Loaded, but this browser can't keep them. Paste them again if you reload.")},
+  init(){try{const j=JSON.parse(localStorage.getItem(this.k)||"null");if(j)this.d=this.parse("PDR1:"+JSON.stringify(j))}catch{}
+    this.bar();this.opts(true);
+    $("mrBar").onclick=e=>{const a=e.target.closest("[data-mr]")?.dataset.mr;if(!a)return;if(a==="load")return this.open();
+      if(a==="hide")this.hide=!this.hide;if(a==="off"){this.d=null;this.hide=false;try{localStorage.removeItem(this.k)}catch{}toast("Your rankings are removed from this device.")}
+      this.bar();this.opts(a==="hide")};
+    $("mrX").onclick=()=>$("mrDlg").close();$("mrGo").onclick=()=>this.load();$("mrTxt").addEventListener("paste",()=>setTimeout(()=>{if(this.parse($("mrTxt").value))this.load()},0));
+    const h=()=>{if(location.hash==="#ranks"){history.replaceState(null,"",location.pathname+location.search);this.open()}};addEventListener("hashchange",h);h()}};
 function renderDraft(){
   if(!S.d)return;const d=S.d,me=myTeam(),taken=new Map(S.picks.map(p=>[String(p.pid),p.team]));
   const l=poolList(),shown=l.slice(0,S.limit),q=new Set(me?S.queues[me]||[]:[]);
@@ -1383,7 +1422,7 @@ function renderDraft(){
     const id=String(p.id),tk=taken.get(id);let act="";
     if(tk)act=`<span class="row" style="gap:6px;flex-wrap:nowrap">${badge(tk,1)}<span class="small mute">${gmH(tk)}</span></span>`;
     else act=actOf(p);
-    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(posL(p))} · ${esc(p.t)}</span>${xfRow(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(posL(p))}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
+    return `<tr><td class="num"><span class="ovr ${ovrCls(p.o)}">${p.o||"—"}</span></td><td><button style="background:none;color:inherit;padding:0;min-height:0;text-align:left;display:flex;gap:10px;align-items:center;font-weight:400" data-info="${esc(id)}">${head(p,38)}<span><span class="pname">${esc(p.n)}</span><span class="mpos small mute">${esc(posL(p))} · ${esc(p.t)}</span>${xfRow(p)}${MR.line(p)}</span></button></td>${sl?`<td class="num"><b>${(()=>{const v=val(p,sk);return v==null?"—":Math.round(v)})()}</b></td>`:""}<td class="cpos">${esc(posL(p))}</td><td class="hidem">${esc(p.t)}</td><td class="num hidem">${esc(p.a??"")}</td><td class="num">${money(p.c)}${estTag(p)}</td><td><span class="row" style="flex-wrap:nowrap;justify-content:flex-end">${me&&!tk?`<button class="ghost sm" data-q="${esc(id)}" aria-label="Queue" title="Queue">${q.has(id)?"★":"☆"}</button>`:""}${act}</span></td></tr>`}).join("")||`<tr><td colspan="8" class="mute">No players match.${$("fits").checked?" Uncheck Draftable only to see players you can't take.":""}</td></tr>`;
   $("more").classList.toggle("hide",l.length<=S.limit);$("poolCount").textContent=`${Math.min(S.limit,l.length)} of ${l.length} players`;
   // my panel
   if(me){const r=rosterOf(me),sp=spent(me),nd=needs(me);
@@ -1435,7 +1474,7 @@ function showPlayer(id){id=String(id);
   $("pBody").innerHTML=`<div style="background:linear-gradient(135deg,${c1} 0,${c1}cc 45%,#05070a 100%);color:#fff">
     <div class="ph">${t?`<img class="logo" src="logos/${p.t}.svg" alt="">`:""}${head(p,120)}<div style="padding-bottom:10px"><div class="small" style="opacity:.85">${p.no?"#"+esc(p.no)+" · ":""}${esc(t?.name||p.tl||"Free agent")}</div><h2 style="font-size:clamp(30px,5vw,44px)">${esc(p.n)}</h2>${taken?`<div class="row small" style="margin-top:6px">${badge(taken.team,1)} Drafted by ${esc(TM[taken.team].name)} (${esc(gmOf(taken.team))})</div>`:""}</div><div class="ovrbig" style="padding-bottom:12px;color:${p.o>=90?"#f2b705":"#fff"}">${p.o||"—"}<small>OVR</small></div></div>
     <div class="facts">${facts.map(([k,v])=>`<div><span style="opacity:.7">${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></div>
-    <div class="pb">${p.x?.length?`<div><h3 style="margin-bottom:8px">X-Factors</h3><div class="xfl">${p.x.map((x,i)=>`<div class="xfi xc xc-${xcOf(p,i)}">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="">`:""}<span><b>${esc(x)}</b>${XCN[xcOf(p,i)]?`<small>${XCN[xcOf(p,i)]}</small>`:""}${XF[x]?.[0]?`<br><span class="mute">${esc(XF[x][0].split("\n")[0])}</span>`:""}</span></div>`).join("")}</div></div>`:""}
+    <div class="pb">${(m=>m?`<div class="mrbar" style="margin:0">${MR.line(p)}${m[4]?`<div style="flex:1 1 100%">${esc(m[4])}</div>`:""}</div>`:"")(MR.of(p))}${p.x?.length?`<div><h3 style="margin-bottom:8px">X-Factors</h3><div class="xfl">${p.x.map((x,i)=>`<div class="xfi xc xc-${xcOf(p,i)}">${XF[x]?.[2]?`<img src="xf/${esc(XF[x][2])}.webp" alt="">`:""}<span><b>${esc(x)}</b>${XCN[xcOf(p,i)]?`<small>${XCN[xcOf(p,i)]}</small>`:""}${XF[x]?.[0]?`<br><span class="mute">${esc(XF[x][0].split("\n")[0])}</span>`:""}</span></div>`).join("")}</div></div>`:""}
     ${groups?`<div class="groups">${groups}</div>`:`<p class="mute small">Detailed NHL 27 attributes aren't available for this player, only the overall rating.</p>`}</div>`;
   const dl=$("pDlg");dl.showModal();dl.scrollTop=0;requestAnimationFrame(()=>{dl.scrollTop=0});
 }
@@ -1991,7 +2030,7 @@ $("cMock").onclick=async()=>{
   $("sort").innerHTML=`<optgroup label="General">${base.map(([v,l])=>opt(v,l)).join("")}</optgroup>`+sk+gk;
   const all=[...ALLSTATS()].sort((a,b)=>a[1].localeCompare(b[1]));
   $("rules").innerHTML=[1,2,3,4].map(i=>`<div class="rule"><select id="r${i}s" aria-label="Attribute ${i}"><option value="">Attribute…</option>${all.map(([k,l])=>opt(k,l)).join("")}</select><input id="r${i}v" type="number" min="0" max="99" placeholder="Min" aria-label="Minimum ${i}"></div>`).join("");
-  const setDir=()=>{const k=$("sort").value,asc=S.dir[k]??(k==="a"||k==="n");$("dir").textContent=k==="n"?(asc?"↑ A to Z":"↓ Z to A"):(asc?"↑ Low to high":"↓ High to low")};
+  const setDir=()=>{const k=$("sort").value,asc=S.dir[k]??(k==="a"||k==="n");$("dir").textContent=k==="mr"||k==="mv"?(asc?"↑ Worst first":"↓ Best first"):k==="n"?(asc?"↑ A to Z":"↓ Z to A"):(asc?"↑ Low to high":"↓ High to low")};
   $("dir").onclick=()=>{const k=$("sort").value,asc=S.dir[k]??(k==="a"||k==="n");S.dir[k]=!asc;setDir();S.limit=60;renderDraft()};
   $("sort").addEventListener("input",setDir);
   $("adv").addEventListener("input",()=>{S.limit=60;renderDraft()});
@@ -2001,6 +2040,7 @@ $("cMock").onclick=async()=>{
     const bc=[...new Set(S.players.map(p=>p.bc).filter(Boolean))].sort();$("born").innerHTML+=bc.map(x=>opt(x,x)).join("")};
   fillData();
 }
+MR.init();
 addEventListener("claude:export",e=>e.detail.setRows("#pool",poolList().map(p=>({OVR:p.o||"",Player:p.n,Pos:p.p,Team:p.t,Age:p.a||"","Cap hit":p.c??""}))));
 }
 </script>
