@@ -99,6 +99,7 @@ label.chk input{width:20px;height:20px;min-height:0}
 table{width:100%;border-collapse:collapse}
 th{font-size:13px;color:var(--mute);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.hs{background:none;color:inherit;font:inherit;padding:8px 0;min-height:0;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}.hs:hover,.hs.on{color:var(--ink);background:none}.hs.on::after{content:" " attr(data-ar)}#mrHs .hs{margin-left:14px}@media(max-width:600px){#mrHs:not([hidden]){display:block}#mrHs .hs{margin:0 14px 0 0}#mrHs .hs:last-child{margin:0}}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ovr{display:inline-grid;place-items:center;width:38px;height:30px;border-radius:8px;font-weight:800;font-family:"Saira Condensed";font-size:19px;background:var(--soft);color:var(--ink)}
 .ovr.e{background:var(--gold);color:#111}.ovr.g{background:var(--blue);color:#fff}
@@ -414,7 +415,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button class="fdone" id="fDone" type="button">Show players</button>
       <div class="fsum hide" id="fSum"><span></span><button class="ghost sm" id="fClear" type="button">Clear</button></div>
       <div class="scroll"><table id="pool">
-        <thead><tr><th class="num">OVR</th><th>Player</th><th class="num" id="statH" hidden></th><th class="cpos">Pos</th><th class="hidem">Team</th><th class="num hidem">Age</th><th class="num">Cap hit</th><th></th></tr></thead>
+        <thead><tr><th class="num"><button type="button" class="hs" data-hs="o">OVR</button></th><th><button type="button" class="hs" data-hs="n">Player</button><span id="mrHs" hidden><button type="button" class="hs" data-hs="mr">My rank</button><button type="button" class="hs" data-hs="mv">Value</button></span></th><th class="num" id="statH" hidden><button type="button" class="hs" data-hs=""></button></th><th class="cpos"><button type="button" class="hs" data-hs="p">Pos</button></th><th class="hidem"><button type="button" class="hs" data-hs="t">Team</button></th><th class="num hidem"><button type="button" class="hs" data-hs="a">Age</button></th><th class="num"><button type="button" class="hs" data-hs="c">Cap hit</button></th><th></th></tr></thead>
         <tbody></tbody>
       </table></div>
       <div class="row" style="margin-top:12px"><button class="ghost" id="more">Show more</button><span class="mute small" id="poolCount"></span></div>
@@ -1456,6 +1457,8 @@ $("more").onclick=()=>{S.limit+=60;renderDraft()};
 const ALLSTATS=()=>{const m=new Map();Object.values(GROUPS).flat().concat(Object.values(GGROUPS).flat()).forEach(([k,l])=>{if(!m.has(k))m.set(k,l)});return m};
 function gavg(p,g){const G=p.p==="G"?GGROUPS:GROUPS,rows=G[g];if(!rows||!p.st)return null;const v=rows.map(([k])=>p.st[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 function val(p,k){if(k==="mr"){const m=MR.of(p);return m?-m[0]:null}if(k==="mv"){const m=MR.of(p);return m?m[1]*1e5-(p.c??MIN_SAL):null}if(k==="o")return p.o||null;if(k==="c")return p.c??null;if(k==="a")return p.a??null;if(k==="ht")return p.ht??null;if(k.startsWith("s:"))return p.st?.[k.slice(2)]??null;if(k.startsWith("g:"))return gavg(p,k.slice(2));return null}
+/* names, teams, positions and ages start low to high, everything else high to low */
+const sortAsc=k=>S.dir[k]??["a","n","t","p"].includes(k);
 function sortLabel(k){if(k.startsWith("s:"))return ALLSTATS().get(k.slice(2));if(k.startsWith("g:"))return k.slice(2)+" avg";return null}
 S.dir={};
 const numv=id=>{const v=$(id).value;return v===""?null:+v};
@@ -1478,8 +1481,9 @@ function poolList(){
     &&(oMin==null||(p.o||0)>=oMin)&&(oMax==null||(p.o||0)<=oMax)&&(aMin==null||(p.a??0)>=aMin)&&(aMax==null||(p.a??99)<=aMax)&&(capMax==null||(p.c??MIN_SAL)<=capMax*1e6)&&(hMin==null||(p.ht??0)>=hMin)
     &&(!hand||p.s===hand)&&(!xf||(xf==="*"?p.x?.length:p.x?.includes(xf)))&&xcHit(p,xc,xf)&&(!born||p.bc===born)&&(!role||p.r===role)&&(!ft||taken.has(String(p.id))||canAdd(ft,p))
     &&rules.every(([k,v])=>(p.st?.[k]??-1)>=v));
-  const asc=S.dir[sort]??(sort==="a"||sort==="n");
+  const asc=sortAsc(sort);
   if(sort==="n")l.sort((a,b)=>a.n.split(" ").slice(-1)[0].localeCompare(b.n.split(" ").slice(-1)[0])*(asc?1:-1));
+  else if(sort==="t"||sort==="p"){const k=sort==="t"?p=>p.t||"":p=>String(["C","LW","RW","LD","RD","D","G"].indexOf(posL(p)));l.sort((a,b)=>k(a).localeCompare(k(b))*(asc?1:-1)||(b.o||0)-(a.o||0))}
   else l.sort((a,b)=>{const x=val(a,sort),y=val(b,sort);if(x==null&&y==null)return (b.o||0)-(a.o||0);if(x==null)return 1;if(y==null)return -1;return (asc?x-y:y-x)||(b.o||0)-(a.o||0)});
   return l;
 }
@@ -1533,7 +1537,9 @@ const MR={k:"pd_myranks",d:null,hide:false,
 function renderDraft(){
   if(!S.d)return;const d=S.d,me=myTeam(),taken=new Map(S.picks.map(p=>[String(p.pid),p.team]));
   const l=poolList(),shown=l.slice(0,S.limit),q=new Set(me?S.queues[me]||[]:[]);
-  const sk=$("sort").value,sl=sortLabel(sk);$("statH").hidden=!sl;$("statH").textContent=sl||"";
+  const sk=$("sort").value,sl=sortLabel(sk);$("statH").hidden=!sl;{const b=$("statH").firstElementChild;b.textContent=sl||"";b.dataset.hs=sl?sk:""}
+  $("mrHs").hidden=!MR.d||MR.hide;
+  for(const b of $("pool").tHead.querySelectorAll(".hs")){const on=b.dataset.hs===sk,a=sortAsc(sk);b.classList.toggle("on",on);b.dataset.ar=on?(a?"↑":"↓"):"";b.setAttribute("aria-label",b.textContent+(on?`, sorted ${$("dir").textContent.slice(2).toLowerCase()}. Press to reverse`:", sort by this"))}
   {const ab=d.status==="live"||d.status==="paused"?d.mode==="snake"?(d.pick<totalPicks()?teamAt(d.pick):null):d.cur?null:nominator():null,x=lastResort(ab),n=$("capNote"),h=x?x.html:"";n.classList.toggle("hide",!x);if(n.dataset.h!==h){n.dataset.h=h;n.innerHTML=h}}
   const actOf=pickBtns();
   $("pool").tBodies[0].innerHTML=shown.map(p=>{
@@ -2160,15 +2166,17 @@ $("mkForm").onsubmit=async e=>{
 /* sort + advanced filter setup */
 {
   const opt=(v,l)=>`<option value="${esc(v)}">${esc(l)}</option>`;
-  const base=[["o","Overall"],["c","Cap hit"],["a","Age"],["ht","Height"],["n","Name"]];
+  const base=[["o","Overall"],["c","Cap hit"],["a","Age"],["ht","Height"],["n","Name"],["t","Team"],["p","Position"]];
   const sk=Object.entries(GROUPS).map(([g,r])=>`<optgroup label="${esc(g)}">${opt("g:"+g,g+" average")}${r.map(([k,l])=>opt("s:"+k,l)).join("")}</optgroup>`).join("");
   const gk=Object.entries(GGROUPS).map(([g,r])=>`<optgroup label="Goalie: ${esc(g)}">${opt("g:"+g,g+" average")}${r.filter(([k])=>!["passing","agility","speed"].includes(k)).map(([k,l])=>opt("s:"+k,l)).join("")}</optgroup>`).join("");
   $("sort").innerHTML=`<optgroup label="General">${base.map(([v,l])=>opt(v,l)).join("")}</optgroup>`+sk+gk;
   const all=[...ALLSTATS()].sort((a,b)=>a[1].localeCompare(b[1]));
   $("rules").innerHTML=[1,2,3,4].map(i=>`<div class="rule"><select id="r${i}s" aria-label="Attribute ${i}"><option value="">Attribute…</option>${all.map(([k,l])=>opt(k,l)).join("")}</select><input id="r${i}v" type="number" min="0" max="99" placeholder="Min" aria-label="Minimum ${i}"></div>`).join("");
-  const setDir=()=>{const k=$("sort").value,asc=S.dir[k]??(k==="a"||k==="n");$("dir").textContent=k==="mr"||k==="mv"?(asc?"↑ Worst first":"↓ Best first"):k==="n"?(asc?"↑ A to Z":"↓ Z to A"):(asc?"↑ Low to high":"↓ High to low")};
-  $("dir").onclick=()=>{const k=$("sort").value,asc=S.dir[k]??(k==="a"||k==="n");S.dir[k]=!asc;setDir();S.limit=60;renderDraft()};
+  const setDir=()=>{const k=$("sort").value,asc=sortAsc(k);$("dir").textContent=k==="mr"||k==="mv"?(asc?"↑ Worst first":"↓ Best first"):k==="p"?(asc?"↑ Forwards first":"↓ Goalies first"):k==="n"||k==="t"?(asc?"↑ A to Z":"↓ Z to A"):(asc?"↑ Low to high":"↓ High to low")};
+  $("dir").onclick=()=>{const k=$("sort").value,asc=sortAsc(k);S.dir[k]=!asc;setDir();S.limit=60;renderDraft()};
   $("sort").addEventListener("input",setDir);
+  /* column headers: the first press sorts by that column, the next one reverses it */
+  $("pool").tHead.onclick=e=>{const k=e.target.closest(".hs")?.dataset.hs;if(!k)return;if($("sort").value===k)return $("dir").onclick();delete S.dir[k];$("sort").value=k;$("sort").dispatchEvent(new Event("input"))};
   $("adv").addEventListener("input",()=>{S.limit=60;renderDraft()});
   $("advReset").onclick=()=>{$("adv").querySelectorAll("input,select").forEach(e=>{if(e.type==="checkbox")e.checked=false;else e.value=""});S.limit=60;renderDraft()};
   const fillData=()=>{if(!S.players.length)return setTimeout(fillData,300);
