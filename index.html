@@ -89,6 +89,10 @@ label.chk input{width:20px;height:20px;min-height:0}
 .advg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .rule{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px}
 #rules{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.sel{padding-left:24px;margin:0 0 40px}.sel li{padding:4px 0}
+.selNow{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;background:var(--card)}.selNow.mine{border-color:var(--gold)}
+.selGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px;margin-top:8px}
+.sl{display:flex;gap:10px;align-items:center;text-align:left;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:400}.sl .n{font-size:20px;min-width:24px}button.sl{border-color:var(--blue)}.sl.mine{border-color:var(--gold)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{background:var(--soft);color:var(--ink);min-height:36px;padding:6px 12px;font-size:14px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -973,6 +977,8 @@ async function claim(ab){
     /* a mock is always 32 teams: a team from another league takes the place of a CPU team */
     if(S.mock&&!old&&TM[ab].lg!=="NHL"){const out=[...order()].reverse().find(k=>isAuto(k));if(out)await S.db.doc(`drafts/${S.code}/teams/${out}`).set({gm:null,cpu:false})}
     if(S.mock&&old&&TM[old].lg!=="NHL"&&TM[ab].lg==="NHL"&&cur.cpu){const back=TEAMS.map(t=>t[0]).find(k=>!inDraft().includes(k));if(back)await S.db.doc(`drafts/${S.code}/teams/${back}`).set({gm:null,cpu:true})}
+    if(old&&old!==ab&&S.d.sel?.q?.includes(old)){const x=S.d.sel,got={...x.got};if(got[old]!=null){got[ab]=got[old];delete got[old]}
+      await upd({sel:{...x,q:x.q.filter(k=>k!==ab).map(k=>k===old?ab:k),got},order:(S.d.order||[]).filter(k=>k!==ab).map(k=>k===old?ab:k)}).catch(()=>{})}
     await ref.set({gm:S.uid,cpu:false});
     toast(`You're the GM of the ${TM[ab].name}.`);S.tab="draft";renderAll();
   }catch(e){toast(e?.code==="invalid_argument"?"You need edit access to this page to claim a team.":"Could not claim that team. Try again.")}
@@ -1117,8 +1123,10 @@ async function finalizeLot(){
 /* comm controls */
 async function startDraft(){
   const t=inDraft();if(t.length<2)return toast("You need at least two teams. Have friends claim teams, or assign some yourself.");
+  if(selBlock())return;
   let o=(S.d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});
-  if(S.d.mode==="snake"&&S.d.status==="lobby"&&!S.picks.length&&S.d.lotStart!==false&&!S.d.lottery?.pending){
+  if(selMode()&&S.d.status==="lobby"&&!S.picks.length)o=selInfo().at;
+  if(S.d.mode==="snake"&&!S.d.selOn&&S.d.status==="lobby"&&!S.picks.length&&S.d.lotStart!==false&&!S.d.lottery?.pending){
     for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
     const iv=o.length>16?700:1100,dur=LOT_INTRO+o.length*iv+LOT_HOLD;
     await upd({order:o,lottery:{at:tnow(),order:o,iv,dur,pending:true}});
@@ -1138,6 +1146,30 @@ async function undo(){
   else{if(d.cur){await upd({cur:null,clock:tnow()});return}if(d.lot<=0)return;const k=d.lot-1;await S.db.doc(`drafts/${S.code}/picks/a${k}`).delete();await upd({lot:k,clock:tnow(),status:d.status==="done"?"paused":d.status})}
 }
 async function moveOrder(ab,dir){const o=order().slice(),i=o.indexOf(ab),j=i+dir;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];await upd({order:o})}
+/* GMs choose their slot: d.selOn turns it on, d.sel={q:[teams in choosing order],got:{team:slot index},go:started} */
+const selMode=()=>!!S.d&&S.d.mode==="snake"&&!!S.d.selOn;
+function selInfo(){const t=order(),x=S.d.sel||{},q=(x.q||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!q.includes(k))q.push(k)});
+  const at=Array(t.length).fill(null),got={};q.forEach(k=>{const i=x.got?.[k];if(Number.isInteger(i)&&i>=0&&i<at.length&&!at[i]){at[i]=k;got[k]=i}});
+  const left=q.filter(k=>got[k]==null);return{q,at,got,go:!!x.go,left,turn:x.go&&left.length?left[0]:null,done:!!x.go&&!left.length&&t.length>1}}
+/* the last team takes the only slot left; once every slot is filled it becomes the draft order */
+async function selSave(q,got,go){const o=[...q];
+  if(go){const left=q.filter(k=>got[k]==null);if(left.length===1&&q.length>1){const used=Object.values(got);got={...got,[left[0]]:q.map((_,i)=>i).find(i=>!used.includes(i))}}
+    if(q.every(k=>got[k]!=null))q.forEach(k=>{o[got[k]]=k})}
+  await upd({sel:{q,got,go},...(go&&q.every(k=>got[k]!=null)?{order:o}:{})})}
+async function selTake(i){const x=selInfo(),ab=x.turn;if(!ab||S.d.status!=="lobby"||S.selBusy)return;
+  if(ab!==myTeam()&&!isComm())return toast("It isn't your turn to choose yet.");
+  if(x.at[i])return toast("That pick is already taken.");
+  S.selBusy=true;try{await selSave(x.q,{...x.got,[ab]:i},true)}catch{}finally{S.selBusy=false}}
+async function selUndo(){const x=selInfo(),k=x.q.filter(k=>x.got[k]!=null);if(!isComm()||S.d.status!=="lobby"||!k.length)return;
+  /* the last team was placed automatically, so undo goes back to the last real choice */
+  const n=!x.left.length&&k.length>1?2:1,got={...x.got};k.slice(-n).forEach(a=>delete got[a]);await selSave(x.q,got,true).catch(()=>{})}
+async function selMove(ab,dir){const x=selInfo(),q=x.q,i=q.indexOf(ab),j=i+dir;if(x.go||j<0||j>=q.length)return;[q[i],q[j]]=[q[j],q[i]];await selSave(q,{},false).catch(()=>{})}
+const selBlock=()=>{if(!selMode()||S.d.status!=="lobby"||S.picks.length||selInfo().done)return false;toast("Every team needs to choose its draft slot first. Finish that on the Teams tab, or change how the order is set.");return true};
+function selHtml(comm){const x=selInfo(),me=myTeam(),can=x.turn&&(x.turn===me||comm),who=ab=>`<b>${esc(TM[ab].name)}</b> <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</span>`;
+  const T=x.at.length,picks=i=>`Picks ${i+1}, ${2*T-i}, ${2*T+i+1}`;
+  if(!x.go)return `<p class="small mute" style="margin:0 0 8px">${comm?"Put whoever chooses first at the top, such as last season's worst team. New GMs go wherever you agreed. Then start.":"This is the order GMs will choose in. The commissioner starts it."}</p>${comm?`<button class="sm" data-a="selGo" style="margin-bottom:8px" ${x.q.length<2?"disabled":""}>Start choosing</button>`:""}<ol class="sel">${x.q.map(ab=>`<li><span class="row">${badge(ab,1)} ${who(ab)}${comm?`<button class="ghost sm" data-sup="${ab}" aria-label="Move ${esc(TM[ab].name)} up">↑</button><button class="ghost sm" data-sdn="${ab}" aria-label="Move ${esc(TM[ab].name)} down">↓</button>`:""}</span></li>`).join("")}</ol>`;
+  return `<div class="selNow${x.turn===me&&me?" mine":""}" role="status">${x.turn?`${badge(x.turn)}<div>${x.turn===me?"<b>Your turn. Choose where you want to draft.</b>":`${who(x.turn)}<br>is choosing${can?". You can tap a pick for them.":"…"}`}</div>`:"<b>The order is set.</b>"}</div>${comm?`<div class="row" style="margin:8px 0">${Object.keys(x.got).length?`<button class="ghost sm" data-a="selUndo">Undo last choice</button>`:""}<button class="ghost sm" data-a="selReset">Start over</button></div>`:""}
+  <div class="selGrid">${x.at.map((ab,i)=>ab?`<div class="sl${ab===me?" mine":""}"><b class="n">${i+1}</b>${badge(ab,1)}<span>${who(ab)}</span></div>`:can?`<button class="sl ghost" data-slot="${i}" aria-label="Take pick ${i+1}"><b class="n">${i+1}</b><span>Open<br><span class="mute small">${picks(i)}</span></span></button>`:`<div class="sl"><b class="n">${i+1}</b><span class="mute">Open<br><span class="small">${picks(i)}</span></span></div>`).join("")}</div>${x.left.length>1?`<p class="small mute">Still to choose: ${x.left.slice(x.turn?1:0).map(ab=>esc(TM[ab].name)).join(", ")}</p>`:""}<div style="height:32px"></div>`}
 async function shuffle(){const o=order().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}await upd({order:o})}
 async function toggleQueue(pid){
   const ab=myTeam();if(!ab)return toast("Claim a team to use a queue.");
@@ -1223,6 +1255,7 @@ function renderHead(){
   if(!S.mock)it.push(mi("copylink","Copy invite link"));
   if(isComm()){const r=[];if(d.status!=="done")r.push(mi("autodraft","Auto draft…"));if(!S.mock){r.push(mi("restart","Restart draft…"));r.push(mi("delete","Delete league…","danger"))}
     if(r.length)it.push(`<hr>`,...r)}
+  if(d.status==="lobby"&&me&&selMode()&&selInfo().turn===me)cc.unshift(`<button class="sm" data-a="goslot">Choose your pick</button>`);
   if(d.status==="done"&&me)cc.push(`<button class="ghost sm" data-a="lineup">My lineup</button>`);
   cc.push(`<button class="ghost sm icon" data-a="sound" aria-pressed="${S.sound}" aria-label="${S.sound?"Turn turn alerts off":"Turn turn alerts on"}" title="${S.sound?"Alerts on: sound and tab flash on your turn":"Alerts off"}">${S.sound?"🔔":"🔕"}</button>`);
   if(it.length)cc.push(`<span class="mwrap"><button class="ghost sm icon dots" data-a="menu" aria-haspopup="menu" aria-expanded="${!!S.menuOpen}" aria-label="More options" title="More options">⋯</button>${S.menuOpen?`<div class="menu" role="menu">${it.join("")}</div>`:""}</span>`);
@@ -1285,8 +1318,8 @@ function renderLobby(){
     if(comm&&t.gm&&!mine)act+=`<button class="ghost sm" data-kick="${ab}">Remove</button>`;
     if(mine&&!S.mock&&!locked)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
     return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?nmH(t.gm):t.cpu||t.hand?esc(seatName(ab)):"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
-  const o=order();
-  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<button class="ghost sm" data-a="lotStart" style="margin-bottom:8px">${d.lotStart!==false?"🎱 Lottery draw at start: On":"🎱 Lottery draw at start: Off"}</button><p class="small mute" style="margin:0 0 8px">${d.lotStart!==false?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||d.lotStart===false)?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`:"";
+  const o=order(),om=d.selOn?"sel":d.lotStart!==false?"lot":"hand";
+  $("orderBox").innerHTML=o.length?`<h3>Draft order</h3><p class="mute small">${d.mode==="auction"?"Teams nominate players in this order.":om==="sel"&&d.status==="lobby"?"GMs take turns choosing where they draft. The order reverses every round.":"Round 1 order. It reverses every round."}</p>${comm&&d.status==="lobby"&&d.mode==="snake"?`<div class="chips" role="group" aria-label="How the order is set" style="margin-bottom:8px">${[["lot","🎱 Lottery"],["sel","GMs choose"],["hand","Set by hand"]].map(([k,l])=>`<button data-om="${k}" aria-pressed="${k===om}">${l}</button>`).join("")}</div>${om==="sel"?"":`<p class="small mute" style="margin:0 0 8px">${om==="lot"?"When you press Start draft, everyone watches the lottery balls pick the order. The order below will be replaced.":"The draft uses the order below."}</p>`}`:""}${comm&&d.status==="lobby"&&(d.mode!=="snake"||om==="hand")?`<div class="row" style="margin-bottom:8px"><button class="sm" data-a="lottery">Run draft lottery</button><button class="ghost sm" data-a="shuffle">Quick randomize</button></div>`:""}${om==="sel"&&d.status==="lobby"?selHtml(comm):`<ol style="padding-left:24px;margin:0 0 40px">${o.map((ab,i)=>`<li style="padding:4px 0"><span class="row">${badge(ab,1)} ${esc(TM[ab].name)} <span class="mute small">${S.teams[ab]?.gm?nmH(S.teams[ab].gm):esc(seatName(ab))}</span>${comm&&d.status==="lobby"?`<button class="ghost sm" data-up="${ab}" aria-label="Move up">↑</button><button class="ghost sm" data-down="${ab}" aria-label="Move down">↓</button>`:""}</span></li>`).join("")}</ol>`}`:"";
 }
 /* any team from any league: the NHL cards stay below, other leagues' teams get a card once someone has them */
 $("lgSel").innerHTML=`<option value="NHL">NHL</option>`+XT.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("");
@@ -1320,7 +1353,11 @@ $("tLobby").onclick=e=>{
   if(ds.up)moveOrder(ds.up,-1);if(ds.down)moveOrder(ds.down,1);
   if(ds.a==="shuffle")shuffle();
   if(ds.a==="lottery"&&isComm())runLottery();
-  if(ds.a==="lotStart"&&isComm())upd({lotStart:S.d.lotStart===false}).catch(()=>{});
+  if(ds.om&&isComm())upd({selOn:ds.om==="sel",lotStart:ds.om==="lot"}).catch(()=>{});
+  if(ds.slot!=null)selTake(+ds.slot);
+  if(isComm()){if(ds.sup)selMove(ds.sup,-1);if(ds.sdn)selMove(ds.sdn,1);if(ds.a==="selUndo")selUndo();
+    if(ds.a==="selGo")selSave(selInfo().q,{},true).catch(()=>{});
+    if(ds.a==="selReset")ask({title:"Start choosing over?",yes:"Start over",body:`<p style="margin-top:0">Every slot opens up again, and you can change who chooses first.</p>`,go:()=>selSave(selInfo().q,{},false).catch(()=>{})})}
 };
 
 /* pool */
@@ -1516,6 +1553,7 @@ $("commCtl").onclick=async e=>{
     if(a==="start")await startDraft();if(a==="pause")await pause();if(a==="resume")await resume();if(a==="undo")await undo();
     if(a==="sound"){S.sound=!S.sound;try{localStorage.setItem("pd_sound",S.sound?"1":"0")}catch{}if(S.sound)beep();renderHead()}
     if(a==="copylink"){try{const u=location.href.split("#")[0]+"#d-"+S.code;await navigator.clipboard.writeText(`Join my NHL 27 draft "${S.d.name}": ${u}`);toast("Invite link copied.")}catch{toast("Link: "+location.href.split("#")[0]+"#d-"+S.code)}}
+    if(a==="goslot"){S.tab="lobby";renderAll();$("orderBox").scrollIntoView({block:"start"})}
     if(a==="settings")openSettings();if(a==="lineup")openLineup();
     if(a==="autodraft"&&isComm())openAuto();
     if(a==="menu"){S.menuOpen=!S.menuOpen;renderHead();return}
@@ -1563,7 +1601,8 @@ $("autoForm").onsubmit=async e=>{
   S.autoBusy=true;$("aGo").disabled=true;
   try{
     if(d.status==="lobby"){const t=inDraft();if(t.length<2){$("autoMsg").textContent="You need at least two teams first.";return}
-      let o=(d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});let first=0;if(d.keepOn&&!S.picks.length){const f=await applyKeepers(o);if(d.mode==="snake")while(f.has(first))first++}
+      if(selBlock()){$("autoMsg").textContent="Every team needs to choose its draft slot first.";return}
+      let o=(d.order||[]).filter(k=>t.includes(k));t.forEach(k=>{if(!o.includes(k))o.push(k)});if(selMode()&&!S.picks.length)o=selInfo().at;let first=0;if(d.keepOn&&!S.picks.length){const f=await applyKeepers(o);if(d.mode==="snake")while(f.has(first))first++}
       await upd({order:o,status:"paused",pick:first,lot:0,clock:tnow()});await new Promise(r=>setTimeout(r,1200))}
     else await upd({status:"paused",left:remaining()??0});
     const plan=planAuto(mode);let done=0;
@@ -1796,6 +1835,7 @@ function checkAlert(){
     else if(d.mode==="auction"&&d.cur&&d.cur.nom!==me&&(S.queues[me]||[]).includes(String(d.cur.pid))){key="q"+d.cur.id;msg="A player you queued is up for bids"}
   }
   if(!key&&d&&isComm()&&d.status==="live"&&d.mode==="snake"&&d.pick<totalPicks()){const ab=teamAt(d.pick),t=S.teams[ab];if(t?.hand&&!t.gm&&!isAuto(ab)){key="h"+d.pick;msg=`Pick for ${t.label||"the "+TM[ab].name}`}}
+  if(!key&&d&&me&&d.status==="lobby"&&selMode()&&selInfo().turn===me){key="s"+me;msg="Your turn to choose your draft slot"}
   if(!key){if(S.alertKey){S.alertKey=null;stopFlash()}return}
   if(key===S.alertKey)return;
   S.alertKey=key;if(!S.sound)return;
