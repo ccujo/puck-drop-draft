@@ -251,7 +251,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   .rgrid{grid-template-columns:minmax(0,1fr)}
   /* compact header, clock bar and player rows */
   .monly{display:inline}.monly.nx,.mineIn{display:block}
-  .clock{line-height:1.1}.clock[data-r]::after{content:attr(data-r);display:block;font:600 12px/1.2 Inter,sans-serif;color:var(--mute)}
+  .clock{line-height:1.1}.clock[data-r]::after{content:attr(data-r);display:block;white-space:nowrap;letter-spacing:-.2px;font:600 12px/1.2 Inter,sans-serif;color:var(--mute)}
   .pacts{padding:10px 12px;gap:6px}.pacts button,#pActs button{padding:8px 10px;font-size:14px}#pActs{flex:1;gap:6px}#pActs button{flex:1}
   .mr .w,.mrbar span .w{display:none}.pb .mr .w{display:inline}.mrbar{padding:6px 10px;gap:6px}.mrbar span{flex:1 1 110px;font-size:13px}.mrbar button.sm{padding:6px 8px}
   .fbtn{display:inline-block;padding:8px 14px}#tDraft .filters #q{flex:1 1 calc(100% - 130px);scroll-margin-top:136px}
@@ -1332,7 +1332,7 @@ function renderHead(){
   if(live&&d.mode==="snake"&&d.pick<totalPicks()){
     const ab=teamAt(d.pick),T=order().length,rd=Math.floor(d.pick/T)+1,gm=S.teams[ab]?.gm;
     const nextAb=d.pick+1<totalPicks()?teamAt(d.pick+1):null,away=picksAway(me),mineIn=away===1?"You're next":away>1?`You pick in ${away}`:"";
-    $("clock").dataset.r=`R${rd} P${d.pick%T+1}`;
+    $("clock").dataset.r=`R${rd} P${d.pick%T+1} (${d.pick+1})`;
     oc=`${badge(ab)}<div><div class="cond" style="font-size:24px"><span class="hidem">${esc(TM[ab].name)} on the clock</span><span class="monly">${ab===me?"Your pick":esc(nick(ab))}</span></div><div class="small" style="opacity:.8"><span class="hidem">Round ${rd}, pick ${d.pick%T+1} (overall ${d.pick+1}) · </span>${gm?gmN(ab):esc(seatName(ab))}${nightNote()?` · <b class="mineIn">${nightNote()}</b>`:""}${nextAb?`<span class="hidem"> · next: ${esc(TM[nextAb].name)}</span>`:""}${mineIn?`<span class="hidem"> · </span><b class="mineIn">${mineIn}</b>`:nextAb?`<span class="monly nx">Next: ${esc(nick(nextAb))}</span>`:""}</div></div>`;
     if(ab===me&&d.status==="live")ctl=S.teams[me]?.away?`<span class="pill">CPU simming</span>`:`<span class="pill live hidem">Your pick</span>`;
     else if(live)ctl=autoBtn(ab);
