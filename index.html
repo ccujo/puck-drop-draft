@@ -130,7 +130,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tslot .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .tslot .acts:empty{display:none}
-.tslot .acts button{min-height:32px;padding:4px 10px;font-size:13px;flex:1}
+.tslot .acts button{min-height:32px;padding:4px 10px;font-size:13px;flex:1 0 auto;min-width:max-content;white-space:nowrap}
 .tslot .grow{flex:1;font-size:14px;line-height:1.25}
 .tslot.mine{outline:3px solid var(--gold)}
 .tslot .badge{width:48px;height:48px}
@@ -1368,17 +1368,17 @@ $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){S.tab=b.dataset
 
 function renderLobby(){
   const d=S.d,me=myTeam(),comm=isComm();renderKeepers();
-  $("lobbyNote").innerHTML=d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the team you want to run, from the NHL or any other league. Each team can only have one GM."):(me?`The draft has started, so teams are locked. You're the GM of the <b>${esc(TM[me].name)}</b>.`:`The draft has started. Teams are locked, but you can still take over an open or CPU team.`);
+  $("lobbyNote").innerHTML=S.mock&&me&&d.status==="lobby"?`You're the GM of the <b>${esc(TM[me].name)}</b>, and the CPU runs the other teams. Press Start draft when you're ready.`:d.status==="lobby"?(me?`You're the GM of the <b>${esc(TM[me].name)}</b>. Share the invite link so friends can claim their teams. ${comm?"When everyone's in, set the order and press Start draft.":"The commissioner starts the draft."}`:"Pick the team you want to run, from the NHL or any other league. Each team can only have one GM."):(me?`The draft has started, so teams are locked. You're the GM of the <b>${esc(TM[me].name)}</b>.`:`The draft has started. Teams are locked, but you can still take over an open or CPU team.`);
   renderLgPick();
   const o=order();
-  $("teamGrid").innerHTML=[...inDraft().filter(ab=>TM[ab]?.lg!=="NHL").map(ab=>[ab,TM[ab].name]),...TEAMS].map(([ab,name])=>{
+  $("teamGrid").innerHTML=[...inDraft().filter(ab=>TM[ab]?.lg!=="NHL").map(ab=>[ab,TM[ab].name]),...TEAMS.filter(([ab])=>!S.mock||o.includes(ab))].map(([ab,name])=>{
     const t=S.teams[ab]||{},mine=t.gm&&t.gm===S.uid;
     let act="";
     const locked=d.status!=="lobby"||!!d.lock,shut=!!d.lock&&d.status==="lobby"&&!o.includes(ab);
     if(!t.gm&&!shut&&!(me&&locked))act=`<button class="sm" data-claim="${ab}">${me?"Switch here":"Claim"}</button>`;
     const seat=t.cpu||t.hand;
-    if(comm&&!t.gm&&!shut&&(d.status==="lobby"||seat&&d.status!=="done"))act+=`<button class="ghost sm" data-seat="${ab}">${seat?"Edit":"Assign"}</button>`;
-    if(comm&&!t.gm&&seat&&d.status==="lobby"&&!d.lock)act+=`<button class="ghost sm" data-cpu="${ab}">Remove</button>`;
+    if(comm&&!S.mock&&!t.gm&&!shut&&(d.status==="lobby"||seat&&d.status!=="done"))act+=`<button class="ghost sm" data-seat="${ab}">${seat?"Edit":"Assign"}</button>`;
+    if(comm&&!S.mock&&!t.gm&&seat&&d.status==="lobby"&&!d.lock)act+=`<button class="ghost sm" data-cpu="${ab}">Remove</button>`;
     if(comm&&t.gm&&!mine)act+=`<button class="ghost sm" data-kick="${ab}">Remove</button>`;act+=autoBtn(ab);
     if(mine&&!S.mock&&!locked)act+=`<button class="ghost sm" data-leave="${ab}">Leave team</button>`;
     return `<div class="tslot${mine?" mine":""}">${badge(ab)}<div class="grow"><b>${esc(name)}</b><br><span class="mute">${t.gm?gmN(ab):t.cpu||t.hand?esc(seatName(ab)):"Open"}</span>${d.keepOn&&d.status==="lobby"&&t.gm&&t.keep?.length?`<span class="small mute"> · keeping ${t.keep.length}</span>`:""}</div><div class="acts">${act}</div></div>`}).join("");
