@@ -329,6 +329,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <p class="err" id="cErr"></p>
       <div class="row"><button type="submit" id="cGo" disabled>Create draft</button><button type="button" class="ghost" id="cMock">Mock draft (practice)</button></div>
       <p class="small mute" style="margin:8px 0 0">A mock draft uses these settings against CPU teams. You choose how many teams and where you pick. Nothing is saved and nobody else sees it.</p>
+      <button type="button" class="ghost sm" id="mrHome" style="margin-top:12px">Load my rankings</button>
     </form>
   </div></div>
   <div class="wrap" style="padding-block:24px 48px">
@@ -442,8 +443,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="pDlg" class="prof" style="max-height:92vh"><div id="pBody"></div><div class="pacts"><button class="ghost" id="pClose" autofocus>Close</button><button class="ghost" id="pCmp" type="button">Compare</button><span id="pActs"></span></div></dialog>
 <dialog id="mrDlg"><div class="dlgx"><h2 tabindex="-1" id="mrH">Load my rankings</h2><button class="ghost sm" type="button" id="mrX" aria-label="Close">✕</button></div>
   <p class="small mute">Paste the rankings you copied. They're saved in this browser only. They are never sent to the league, so nobody else in the draft can see them.</p>
+  <button type="button" id="mrClip" style="width:100%;margin-top:12px">Paste my rankings</button>
+  <p class="small mute" style="margin:12px 0 0">Or paste them into this box:</p>
   <textarea id="mrTxt" aria-label="Your rankings" placeholder="Paste here" autocomplete="off" spellcheck="false"></textarea><p class="small" id="mrErr" role="alert" style="color:#ff7a86"></p>
-  <div class="row" style="justify-content:flex-end"><button type="button" id="mrGo">Load rankings</button></div></dialog>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mrGo">Load rankings</button></div></dialog>
 <dialog id="mkDlg"><form id="mkForm">
   <div class="dlgx"><h2 tabindex="-1" id="mkH">Mock draft</h2><button class="ghost sm" type="button" id="mkX" aria-label="Close">✕</button></div>
   <div class="grid2" style="margin-top:12px"><label>Teams<input id="mkN" type="number" min="2" max="32" value="10"></label><label>Your pick<select id="mkSlot"></select></label>
@@ -781,6 +784,7 @@ const gmOf=ab=>S.teams[ab]?.gm?nm(S.teams[ab].gm)+(S.teams[ab].away?" · CPU sim
 /* ---------- routing ---------- */
 function route(){
   const h=location.hash.slice(1);
+  if(h==="ranks"&&S.code)return; /* opened from inside a draft: stay there, MR.init puts the draft's address back */
   if(h==="d-mock"&&!S.mock){location.hash="";return}
   if(h.startsWith("d-")&&S.db)openDraft(h.slice(2));else showHome();
 }
@@ -1311,6 +1315,7 @@ function renderHead(){
     if(d.status==="lobby"||d.status==="paused")it.push(mi("settings","Draft settings"));
     if(d.status!=="lobby")it.push(mi("undo",d.mode==="auction"&&d.cur?"Cancel current lot":"Undo last pick"));
   }
+  it.push(mi("ranks",MR.d?"Update my rankings":"Load my rankings"));
   if(!S.mock)it.push(mi("copylink","Copy invite link"));
   if(isComm()){const r=[];if(d.status!=="done")r.push(mi("autodraft","Auto draft…"));if(!S.mock){r.push(mi("restart","Restart draft…"));r.push(mi("delete","Delete league…","danger"))}
     if(r.length)it.push(`<hr>`,...r)}
@@ -1493,8 +1498,14 @@ function pickBtns(){
    Text: PDR1:{"at":ms,"p":{playerId:[rank, worth in $100K, bid, "t"|"a"|"", note]}} */
 const MR={k:"pd_myranks",d:null,hide:false,
   of(p){return this.d&&!this.hide?this.d.p[String(p?.id)]||null:null},
-  parse(t){t=String(t||"").trim();if(!t.startsWith("PDR1:"))return null;
-    try{const j=JSON.parse(t.slice(5)),p={};for(const id in j.p){const a=j.p[id];if(Array.isArray(a)&&Number.isFinite(a[0])&&Number.isFinite(a[1])&&Number.isFinite(a[2]))p[id]=[a[0],a[1],a[2],a[3]==="t"||a[3]==="a"?a[3]:"",typeof a[4]==="string"?a[4].slice(0,300):""]}
+  /* iPhones take text that starts with "PDR1:" for a web address and percent-encode it (%22, %5B), and chat apps can add text around it,
+     curl its quotes or break its lines. So try it as pasted, then decoded, then tidied */
+  raw(t){t=String(t||"");const out=[];for(let k=0;k<3;k++){out.push(t);const u=t.replace(/(?:%[0-9a-f]{2})+/gi,m=>{try{return decodeURIComponent(m)}catch{return m}});if(u===t)break;t=u}return out},
+  /* the last copy wins, so pasting again under a failed paste works */
+  json(t){const i=t.toUpperCase().lastIndexOf("PDR1:"),z=t.lastIndexOf("}");if(i<0||z<i)return null;t=t.slice(i+5,z+1);
+    for(const v of [t,t.replace(/[\u201c\u201d\u201e\u2033]/g,'"').replace(/[\u00a0\u200b\ufeff\r\n\t]+/g," ")])try{const j=JSON.parse(v);if(j&&j.p)return j}catch{}return null},
+  parse(t){let j=null;for(const v of this.raw(t))if(j=this.json(v))break;if(!j)return null;
+    try{const p={};for(const id in j.p){const a=j.p[id];if(Array.isArray(a)&&Number.isFinite(a[0])&&Number.isFinite(a[1])&&Number.isFinite(a[2]))p[id]=[a[0],a[1],a[2],a[3]==="t"||a[3]==="a"?a[3]:"",typeof a[4]==="string"?a[4].slice(0,300):""]}
       return Object.keys(p).length?{at:Number.isFinite(j.at)?j.at:null,p}:null}catch{return null}},
   line(p){const m=this.of(p);if(!m)return"";const d=S.d,w=m[1]*1e5,e=Math.round((w-(p.c??MIN_SAL))/1e5)*1e5,auc=d?.mode==="auction";
     return `<span class="mr">${m[3]==="t"?'<span class="t">Target</span> · ':m[3]==="a"?'<span class="a">Avoid</span> · ':""}<b>#${m[0]}</b> · ${auc?(d.bud?"bid to $"+m[2]:"bid to "+money(w)):`<span class="w">worth ${money(w)} </span>`}${auc&&!d.bud?"":` <span class="${e<0?"dn":"up"}">${e<0?"−":"+"}${money(Math.abs(e))}</span>`}${m[4]?" · note":""}</span>`},
@@ -1505,17 +1516,20 @@ const MR={k:"pd_myranks",d:null,hide:false,
     if(on&&!g){g=document.createElement("optgroup");g.id="mrOpt";g.label="My rankings";g.innerHTML='<option value="mr">My ranking</option><option value="mv">My best value</option>';s.prepend(g)}
     if(!on&&g){const was=s.value;g.remove();if(was==="mr"||was==="mv")s.value="o"}
     if(on&&pick)s.value="mr";s.dispatchEvent(new Event("input"))},
-  open(){$("mrTxt").value="";$("mrErr").textContent="";if(!$("mrDlg").open)$("mrDlg").showModal();$("mrTxt").focus()},
-  load(){const d=this.parse($("mrTxt").value);if(!d){$("mrErr").textContent="That isn't a copied ranking. Tap Copy for draft room on your board, then paste here.";return}
+  open(){$("mrTxt").value="";$("mrErr").textContent="";if(!$("mrDlg").open)$("mrDlg").showModal();$("mrH").focus({preventScroll:true})},
+  why(t){return !String(t||"").trim()?"Nothing is pasted yet. Copy your rankings first, then paste them here.":!/PDR1:/i.test(t)?"That isn't a copied ranking. Tap Copy for draft room on your board, then paste here.":"Part of the ranking is missing. Copy it again, then paste the whole thing."},
+  async clip(){$("mrErr").textContent="";let t;try{t=await navigator.clipboard.readText()}catch{$("mrErr").textContent="Your browser didn't allow that. Touch and hold in the box below, then tap Paste.";return}
+    $("mrTxt").value=t;this.load()},
+  load(){const d=this.parse($("mrTxt").value);if(!d){$("mrErr").textContent=this.why($("mrTxt").value);return}
     this.d=d;this.hide=false;let ok=true;try{localStorage.setItem(this.k,JSON.stringify(d))}catch{ok=false}
-    $("mrDlg").close();this.bar();this.opts(true);toast(ok?"Your rankings are loaded on this device.":"Loaded, but this browser can't keep them. Paste them again if you reload.")},
+    $("mrDlg").close();this.bar();this.opts(true);if(S.code&&S.d&&S.tab!=="draft"){S.tab="draft";renderAll()}toast(ok?"Your rankings are loaded on this device.":"Loaded, but this browser can't keep them. Paste them again if you reload.")},
   init(){try{const j=JSON.parse(localStorage.getItem(this.k)||"null");if(j)this.d=this.parse("PDR1:"+JSON.stringify(j))}catch{}
     this.bar();this.opts(true);
     $("mrBar").onclick=e=>{const a=e.target.closest("[data-mr]")?.dataset.mr;if(!a)return;if(a==="load")return this.open();
       if(a==="hide")this.hide=!this.hide;if(a==="off"){this.d=null;this.hide=false;try{localStorage.removeItem(this.k)}catch{}toast("Your rankings are removed from this device.")}
       this.bar();this.opts(a==="hide")};
-    $("mrX").onclick=()=>$("mrDlg").close();$("mrGo").onclick=()=>this.load();$("mrTxt").addEventListener("paste",()=>setTimeout(()=>{if(this.parse($("mrTxt").value))this.load()},0));
-    const h=()=>{if(location.hash==="#ranks"){history.replaceState(null,"",location.pathname+location.search);this.open()}};addEventListener("hashchange",h);h()}};
+    $("mrX").onclick=()=>$("mrDlg").close();$("mrGo").onclick=()=>this.load();$("mrClip").onclick=()=>this.clip();$("mrHome").onclick=()=>this.open();$("mrTxt").addEventListener("paste",()=>setTimeout(()=>{if(this.parse($("mrTxt").value))this.load()},0));
+    const h=()=>{if(location.hash==="#ranks"){history.replaceState(null,"",location.pathname+location.search+(S.code?"#d-"+S.code:""));this.open()}};addEventListener("hashchange",h);h()}};
 function renderDraft(){
   if(!S.d)return;const d=S.d,me=myTeam(),taken=new Map(S.picks.map(p=>[String(p.pid),p.team]));
   const l=poolList(),shown=l.slice(0,S.limit),q=new Set(me?S.queues[me]||[]:[]);
@@ -1620,6 +1634,7 @@ $("commCtl").onclick=async e=>{
     if(a==="start")await startDraft();if(a==="pause")await pause();if(a==="resume")await resume();if(a==="undo")await undo();
     if(a==="sound"){S.sound=!S.sound;try{localStorage.setItem("pd_sound",S.sound?"1":"0")}catch{}if(S.sound)beep();renderHead()}
     if(a==="copylink"){try{const u=location.href.split("#")[0]+"#d-"+S.code;await navigator.clipboard.writeText(`Join my NHL 27 draft "${S.d.name}": ${u}`);toast("Invite link copied.")}catch{toast("Link: "+location.href.split("#")[0]+"#d-"+S.code)}}
+    if(a==="ranks"){S.menuOpen=false;renderHead();MR.open();return}
     if(a==="goslot"){S.tab="lobby";renderAll();$("orderBox").scrollIntoView({block:"start"})}
     if(a==="settings")openSettings();if(a==="lineup")openLineup();
     if(a==="autodraft"&&isComm())openAuto();
